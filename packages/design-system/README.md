@@ -24,7 +24,7 @@ Git tree object ID `e08476f2e00d3a63790d2c29d8abe52e56b11964` 是 Git 对象 ID�
   "directory": "Quetzalcoatl design system",
   "commit": "bee7e7bd17dbdf5f2da674034c3d5265c735d0a2",
   "gitTree": "e08476f2e00d3a63790d2c29d8abe52e56b11964",
-  "fileSetSha256": "71b365b98979cd103274747992b039a611fa3268bfce47c22bbeda9f955abd24",
+  "fileSetSha256": "f3430a6e842bf38f14573c96ab6aa961fc1ffd25cfb7059bd2c8ed58f5fbc11d",
   "files": [
     {
       "path": "components/components.css",
@@ -118,8 +118,8 @@ Git tree object ID `e08476f2e00d3a63790d2c29d8abe52e56b11964` 是 Git 对象 ID�
     },
     {
       "path": "tokens/site.css",
-      "bytes": 2443,
-      "sha256": "a7a04ff8d1a2a05dfc9d7eea4dead3e75bfe02f68647368b838a216a681560b5"
+      "bytes": 2336,
+      "sha256": "9f60bc9eb76ff6205bba34cade51f4b7cd6a2018615513300d099892f7375723"
     },
     {
       "path": "tokens/typography.css",

@@ -3,10 +3,10 @@ import { Link } from "react-router";
 import { type Lang, localized } from "~/i18n/core";
 import { Inline } from "./Blocks";
 
-/** 首页一段：居中的身份色小字、标题、一句说明，下面是正文。 */
-export function SiteBlock({ id, head, children }: { id: string; head: { eyebrow: string; title: string; text: string }; children: ReactNode }) {
+/** 首页一段：靠左的小字、标题、一句说明，下面是正文。 */
+export function SiteBlock({ id, head, className = "", children }: { id: string; className?: string; head: { eyebrow: string; title: string; text: string }; children: ReactNode }) {
   return (
-    <section id={id} className="site-block">
+    <section id={id} className={`site-block is-left ${className}`.trim()}>
       <div className="site-block-head" data-skel="section-head">
         <p className="site-eyebrow" data-skel="eyebrow">{head.eyebrow}</p>
         <h2 className="site-h2 is-center" data-skel="h2">{head.title}</h2>
@@ -33,6 +33,21 @@ export function Feats({ cells, numbered = false, lang }: { cells: Feat[]; number
         </li>
       ))}
     </List>
+  );
+}
+
+/** 一列细线分开的条目，不套卡片。 */
+export function Rows({ cells, lang }: { cells: Feat[]; lang: Lang }) {
+  return (
+    <div className="site-rows">
+      {cells.map((cell) => (
+        <div key={cell.title} data-skel="card">
+          <h3 data-skel="card-title">{cell.title}</h3>
+          <p data-skel="card-text"><Inline text={cell.text} lang={lang} /></p>
+          {cell.link ? <ArrowLink to={localized(lang, cell.link.href)} text={cell.link.text} /> : null}
+        </div>
+      ))}
+    </div>
   );
 }
 

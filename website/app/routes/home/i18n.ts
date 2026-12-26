@@ -6,16 +6,15 @@ type Head = { eyebrow: string; title: string; text: string };
 export type HomeMessages = {
   metaTitle: string;
   metaDescription: string;
+  art: { field: string; desk: string; shelf: string; memories: string };
   hero: { title: string; lead: string; download: string; docs: string; meta: string };
   how: Head & {
-    saidLabel: string;
     said: string;
-    quote: [string, string];
     gotLabel: string;
     project: string;
     ask: string;
-    rows: [string, string][];
-    moreLabel: string;
+    saved: string;
+    draft: string;
     more: [string, string][];
   };
   features: Head & { cells: Feat[] };
@@ -27,6 +26,12 @@ export type HomeMessages = {
 const zh: HomeMessages = {
   metaTitle: "GleanIt · 少重复交代背景",
   metaDescription: "让你常用的 AI 工具记住重要偏好，换个会话也能接着做事。GleanIt 接入 Claude Code、Codex、OpenCode，你仍在那里对话。",
+  art: {
+    field: "麦田里，一个人弯腰拾起落下的麦穗",
+    desk: "窗边的旧书桌：摊开的本子、玻璃罐里的麦穗、一台电脑",
+    shelf: "一格一格的旧木柜，拉开的抽屉里收着纸条和麦穗",
+    memories: "GleanIt 管理页：每条往事都写着哪天记下、出处在哪，可以改、不再主动提或抹除",
+  },
   hero: {
     title: "少重复交代背景",
     lead: "让 AI 记住重要偏好，换个会话也能接着做事。你仍在 Claude Code、Codex、OpenCode 里对话。",
@@ -38,20 +43,18 @@ const zh: HomeMessages = {
     eyebrow: "怎么用",
     title: "说一次，下次用上",
     text: "在你平时用的工具里说一句「记住」。换个会话，它会带着这条偏好做事。",
-    saidLabel: "这次，你说",
     said: "记住：给我写邮件时，先说结论，控制在三段以内。",
-    quote: ["「", "」"],
     gotLabel: "下次，新开一个会话",
     project: "使用示例",
     ask: "帮我回复这封邮件",
-    rows: [["带上的", "先说结论，控制在三段以内。"], ["做出的", "一封结论在前的草稿，你少改一遍格式。"]],
-    moreLabel: "想法变了，接着说一句",
+    saved: "记下了。以后替你写邮件，先说结论，不超过三段。",
+    draft: "结论：周三可以交付。这是草稿，三段，第一段就是答复；要改语气跟我说。",
     more: [["纠正一下", "换成新的说法，旧的留作历史"], ["别再提", "以后不再主动提起"], ["忘掉这条", "彻底抹掉，不能恢复"]],
   },
   features: {
     eyebrow: "能做什么",
     title: "把时间留给更重要的事",
-    text: "写作、项目和计划三张是使用示例。具体回答仍取决于你使用的工具和模型。",
+    text: "写作、项目和计划是使用示例。具体回答仍取决于你使用的工具和模型。",
     cells: [
       { title: "写作，少改一遍", text: "「记住：周报按进展、阻碍、下一步来写。」下次写周报，沿用你的结构，把精力放在内容上。" },
       { title: "项目，接着往下做", text: "「记住：这次网站改版先做中文，英文等文案确认后再做。」下次继续，不必从头解释。" },
@@ -94,6 +97,12 @@ const zh: HomeMessages = {
 const en: HomeMessages = {
   metaTitle: "GleanIt · Less explaining, more continuity",
   metaDescription: "Let your AI tools remember important preferences and pick up where you left off. GleanIt connects to Claude Code, Codex and OpenCode. You keep chatting there.",
+  art: {
+    field: "Someone bends down in a wheat field, picking up fallen ears",
+    desk: "An old desk by the window: an open notebook, wheat in a glass jar, a laptop",
+    shelf: "An old wooden cabinet, one drawer open with notes and wheat kept inside",
+    memories: "The GleanIt management page: each memory shows when it was saved and where it came from",
+  },
   hero: {
     title: "Less explaining. More continuity.",
     lead: "Let AI remember what matters to you and pick up where you left off in a new session. You keep chatting in Claude Code, Codex or OpenCode.",
@@ -105,14 +114,12 @@ const en: HomeMessages = {
     eyebrow: "How it works",
     title: "Say it once, use it next time",
     text: "Say “remember” in the tool you already use. In a new session, it works with that preference in mind.",
-    saidLabel: "This time, you say",
     said: "Remember: when drafting emails for me, lead with the conclusion and keep it under three paragraphs.",
-    quote: ["“", "”"],
     gotLabel: "Next time, in a new session",
     project: "Example",
     ask: "Help me reply to this email",
-    rows: [["Brings", "Lead with the conclusion, under three paragraphs."], ["Makes", "A draft that opens with the point, saving you a formatting pass."]],
-    moreLabel: "Changed your mind? Just say so",
+    saved: "Saved. I will lead with the conclusion and stay under three paragraphs.",
+    draft: "Short answer: we can deliver on Wednesday. Here is the draft, three paragraphs, answer first. Tell me if you want another tone.",
     more: [["Correct that", "The new wording takes over, the old one stays as history"], ["Drop it", "It no longer brings this up on its own"], ["Forget this", "Erased for good, with no way back"]],
   },
   features: {

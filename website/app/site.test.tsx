@@ -293,18 +293,22 @@ describe("design system hard rules", () => {
     }
   });
 
-  it("draws every diagram as an inline SVG with a text alternative, and uses no screenshots", () => {
+  it("draws every diagram as an inline SVG with a text alternative; pictures come only from the art folder and say what they show", () => {
     for (const page of pages) {
-      for (const [img] of page.html.matchAll(/<img[^>]*>/g)) expect(img, page.path).toMatch(/src="[^"]*(?:favicon|gleanit-square[^"]*)\.svg(?:\?no-inline)?"/);
+      for (const [img] of page.html.matchAll(/<img[^>]*>/g)) {
+        if (img.includes('src="/art/')) expect(img, page.path).toMatch(/alt="[^"]{12,}"/);
+        else expect(img, page.path).toMatch(/src="[^"]*(?:favicon|gleanit-square[^"]*)\.svg(?:\?no-inline)?"/);
+      }
       for (const match of page.html.matchAll(/<svg[^>]*class="gleanit-diagram"[^>]*>/g)) {
         expect(match[0], page.path).toContain('role="img"');
         expect(match[0], page.path).toMatch(/aria-label="[^"]{20,}"/);
       }
     }
-    // 首页用用户场景取代技术图；共享技术图仍留在文档中。
+    // 首页用画、终端对话与真界面取代技术图；共享技术图仍留在文档中。
     for (const page of pages.filter((p) => p.bare === "/")) {
       expect(count(page.html, 'class="gleanit-diagram"')).toBe(0);
-      expect(count(page.html, 'class="site-feats"')).toBe(2);
+      expect(count(page.html, 'src="/art/')).toBe(3);
+      expect(count(page.html, 'class="site-term"')).toBe(1);
     }
   });
 
@@ -337,7 +341,7 @@ describe("design system hard rules", () => {
 
   it("shows a figure, table, cards or hairline rail on landing and documentation pages", () => {
     for (const page of pages.filter((p) => p.kind === "landing" || p.kind === "doc")) {
-      const structure = count(page.html, 'class="gleanit-diagram"') + count(page.html, /class="gleanit-rail[ "]/g) + count(page.html, "<table") + count(page.html, 'class="site-feats"');
+      const structure = count(page.html, 'class="gleanit-diagram"') + count(page.html, /class="gleanit-rail[ "]/g) + count(page.html, "<table") + count(page.html, 'class="site-feats"') + count(page.html, 'class="site-rows"');
       expect(structure, page.path).toBeGreaterThanOrEqual(1);
     }
   });

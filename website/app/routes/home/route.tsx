@@ -1,6 +1,6 @@
 import { Link } from "react-router";
 import art from "@brand/gleanit-square.svg?url&no-inline";
-import { Arrow, ArrowLink, Faq, Feats, SiteBlock } from "~/components/Family";
+import { Arrow, ArrowLink, Faq, Rows, SiteBlock } from "~/components/Family";
 import { langFromPath, localized, useLang } from "~/i18n/core";
 import { pageMeta } from "~/lib/meta";
 import { messages } from "./i18n";
@@ -16,52 +16,54 @@ export default function Home() {
   const link = (path: string) => localized(lang, path);
   return (
     <>
-      <section className="site-hero" data-skel="hero">
-        <img className="site-hero-icon" src="/favicon.svg" alt="" width={112} height={112} data-skel="hero-icon" />
-        <h1 className="site-h1" data-skel="hero-title">{m.hero.title}</h1>
-        <p className="site-lead" data-skel="hero-sub">{m.hero.lead}</p>
-        <div className="site-actions is-center">
-          <Link to={link("/download")} className="site-btn" data-skel="btn-primary">{m.hero.download}</Link>
-          <Link to={link("/docs")} className="site-btn is-ghost" data-skel="btn-secondary">{m.hero.docs} <Arrow /></Link>
+      <section className="site-gallery site-on-deep" data-skel="hero">
+        <div className="site-gallery-text">
+          <img className="site-hero-icon" src="/favicon.svg" alt="" width={72} height={72} data-skel="hero-icon" />
+          <h1 className="site-h1" data-skel="hero-title">{m.hero.title}</h1>
+          <p className="site-lead" data-skel="hero-sub">{m.hero.lead}</p>
+          <div className="site-actions">
+            <Link to={link("/download")} className="site-btn" data-skel="btn-primary">{m.hero.download}</Link>
+            <Link to={link("/docs")} className="site-btn is-ghost" data-skel="btn-secondary">{m.hero.docs} <Arrow /></Link>
+          </div>
+          <p className="site-meta" data-skel="hero-micro">{m.hero.meta}</p>
         </div>
-        <p className="site-meta" data-skel="hero-micro">{m.hero.meta}</p>
+        <figure className="site-frame-art"><img src="/art/field.webp" alt={m.art.field} width={896} height={704} fetchPriority="high" /></figure>
       </section>
 
       <SiteBlock id="how" head={m.how}>
-        <div className="site-demo" data-skel="demo">
-          <div className="site-demo-said">
-            <p className="site-label">{m.how.saidLabel}</p>
-            <blockquote>
-              <p>
-                <span className="site-quote" aria-hidden="true">{m.how.quote[0]}</span>
-                {m.how.said}
-                <span className="site-quote" aria-hidden="true">{m.how.quote[1]}</span>
-              </p>
-            </blockquote>
+        <div className="site-duo" data-skel="demo">
+          <div className="site-rows">
+            {m.how.more.map(([name, text]) => <div key={name}><h3>{name}</h3><p>{text}</p></div>)}
           </div>
-          <div className="site-demo-got">
-            <p className="site-label">{m.how.gotLabel}</p>
-            <div className="site-note-head">
-              <p className="site-note-project">{m.how.project}</p>
-              <h3 className="site-note-title">{m.how.ask}</h3>
+          <div className="site-term" role="group" aria-label={m.how.project}>
+            <p className="site-term-bar">Claude Code · {m.how.project}</p>
+            <div className="site-term-body">
+              <p className="is-you">&gt; {m.how.said}</p>
+              <p>{m.how.saved}</p>
+              <p className="is-fresh">{m.how.gotLabel}</p>
+              <p className="is-you">&gt; {m.how.ask}</p>
+              <p>{m.how.draft}</p>
             </div>
-            <dl className="site-note-rows">
-              {m.how.rows.map(([name, text]) => (
-                <div key={name}><dt>{name}</dt><dd>{text}</dd></div>
-              ))}
-            </dl>
-            <p className="site-label is-todo">{m.how.moreLabel}</p>
-            <ul className="site-todos">
-              {m.how.more.map(([name, text]) => (
-                <li key={name}><span className="site-todo-when">{name}</span><span>{text}</span></li>
-              ))}
-            </ul>
           </div>
         </div>
       </SiteBlock>
 
-      <SiteBlock id="features" head={m.features}><Feats cells={m.features.cells} lang={lang} /></SiteBlock>
-      <SiteBlock id="control" head={m.control}><Feats cells={m.control.cells} lang={lang} /></SiteBlock>
+      <SiteBlock id="features" className="site-on-wall" head={m.features}>
+        <div className="site-duo">
+          <div className="site-sheet"><Rows cells={m.features.cells} lang={lang} /></div>
+          <figure className="site-frame-art"><img src="/art/desk.webp" alt={m.art.desk} width={1216} height={832} loading="lazy" /></figure>
+        </div>
+      </SiteBlock>
+
+      <SiteBlock id="control" head={m.control}>
+        <div className="site-duo is-wide">
+          <Rows cells={m.control.cells} lang={lang} />
+          {lang === "zh"
+            ? <img className="site-shot" src="/art/memories.webp" alt={m.art.memories} width={1400} height={950} loading="lazy" />
+            : <img className="site-art is-paint" src="/art/shelf.webp" alt={m.art.shelf} width={1216} height={832} loading="lazy" />}
+        </div>
+      </SiteBlock>
+
       <SiteBlock id="faq" head={m.faq}><Faq items={m.faq.items} lang={lang} /></SiteBlock>
 
       <section id="start" className="site-start" data-skel="band">
