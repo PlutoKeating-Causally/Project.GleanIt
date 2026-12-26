@@ -281,6 +281,19 @@ export interface EntryWrite {
   audit_seq: number;
 }
 
+/** 他回想时送给云端模型的一次，原样。 */
+export interface Sent {
+  at_ms: number;
+  hidden: boolean;
+  text: string;
+}
+
+export interface SentView {
+  /** 送之前抹不抹身份；密码一类始终抹掉。 */
+  hide: boolean;
+  last: Sent | null;
+}
+
 export interface PrivateTerms {
   terms: string[];
 }
@@ -320,9 +333,44 @@ export interface AgentStanding {
   } | null;
 }
 
+export type ProductAct =
+  | "login"
+  | "connect"
+  | "renew"
+  | "link"
+  | "same"
+  | "different"
+  | "pause"
+  | "resume"
+  | "disconnect"
+  | "cancel"
+  | "forget"
+  | "open";
+
+/** 能接的一款产品。现状和按钮都由后台程序写好，照着画。 */
+export interface ProductRow {
+  product: string;
+  name: string;
+  state: string;
+  connected: boolean;
+  note: string;
+  /** 要核对的六位数。 */
+  code: string | null;
+  problem: string | null;
+  buttons: { act: ProductAct; label: string; url: string | null }[];
+  /** 在等：隔两秒再问一次。 */
+  waiting: boolean;
+}
+
+export interface ProductsView {
+  products: ProductRow[];
+  /** 刚按下的按钮要在浏览器里打开的地址。 */
+  open: string | null;
+}
+
 export type EntryAbout = "user" | "us" | "world";
 
-/** 十二个读，其余是写。`params: null` 表示这个方法没有参数，请求体不带 `params`。 */
+/** 十四个读，其余是写。`params: null` 表示这个方法没有参数，请求体不带 `params`。 */
 export interface SeaMethods {
   sea_overview: { params: null; result: SeaOverview };
   sea_self: { params: null; result: SeaSelf };
@@ -335,6 +383,8 @@ export interface SeaMethods {
   sea_devices: { params: null; result: DevicesView };
   sea_audit: { params: AuditQuery; result: AuditPage };
   sea_private_terms: { params: null; result: PrivateTerms };
+  sea_products: { params: null; result: ProductsView };
+  sea_product_act: { params: { product: string; act: ProductAct }; result: ProductsView };
   sea_standing: { params: { refresh: boolean }; result: StandingView };
   sea_agent_rate: { params: { agent: string; score: number; reasons: string[] }; result: StandingView };
   sea_agent_rate_withhold: { params: { agent: string }; result: StandingView };
@@ -344,6 +394,8 @@ export interface SeaMethods {
     params: { host: string; category?: AccessCategory; allowed: boolean };
     result: HostsView;
   };
+  sea_sent: { params: null; result: SentView };
+  sea_sent_hide_set: { params: { hide: boolean }; result: SentView };
   sea_private_term_set: { params: { text: string; keep: boolean }; result: PrivateTerms };
   sea_entry_update: { params: { id: string; text: string }; result: EntryWrite };
   sea_entry_mute: { params: { id: string; muted: boolean }; result: EntryWrite };
@@ -370,16 +422,20 @@ export const SEA_READ_METHODS = [
   "sea_devices",
   "sea_audit",
   "sea_private_terms",
+  "sea_products",
+  "sea_sent",
   "sea_standing",
 ] as const satisfies readonly SeaMethod[];
 
 export const SEA_WRITE_METHODS = [
+  "sea_product_act",
   "sea_agent_rate",
   "sea_agent_rate_withhold",
   "sea_entry_add",
   "sea_self_write",
   "sea_host_access_set",
   "sea_private_term_set",
+  "sea_sent_hide_set",
   "sea_entry_update",
   "sea_entry_mute",
   "sea_entry_erase",

@@ -8,11 +8,13 @@ struct GleanItMacApp: App {
             HomeView()
                 .frame(minWidth: 460, minHeight: 300)
         }
-        .windowResizability(.contentSize)
+        .windowResizability(.contentMinSize)
+        .defaultSize(width: 540, height: 640)
     }
 }
 
-/// 唯一的窗口：第一次打开时在后台登记并接上编程工具，之后用来打开管理页、重新接上或停用。
+/// 唯一的窗口：第一次打开时在后台登记并接上编程工具，之后用来打开管理页、重新接上或停用，
+/// 也看得到、改得了送出去之前抹什么。
 struct HomeView: View {
     @State private var status = "正在准备…"
     @State private var busy = true
@@ -22,6 +24,24 @@ struct HomeView: View {
     private var palette: Palette { morning ? .morning : .dark }
 
     var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 28) {
+                controls
+                YourProducts(palette: palette, ready: !busy)
+                BeforeSending(palette: palette, ready: !busy)
+            }
+            .padding(32)
+            .frame(maxWidth: .infinity, alignment: .topLeading)
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .background(palette.void)
+        .preferredColorScheme(morning ? .light : .dark)
+        // 系统语言不是中文时，也用简体的字形与标点。
+        .typesettingLanguage(.init(languageCode: .chinese, script: .hanSimplified))
+        .task { await prepare() }
+    }
+
+    private var controls: some View {
         VStack(alignment: .leading, spacing: 16) {
             HStack {
                 Text("GleanIt")
@@ -57,11 +77,6 @@ struct HomeView: View {
             }
         }
         .disabled(busy)
-        .padding(32)
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-        .background(palette.void)
-        .preferredColorScheme(morning ? .light : .dark)
-        .task { await prepare() }
     }
 
     private func quiet(_ title: String, _ action: @escaping () -> Void) -> some View {
@@ -127,8 +142,14 @@ enum Glit {
         let data = output.fileHandleForReading.readDataToEndOfFile()
         process.waitUntilExit()
         let text = String(decoding: data, as: UTF8.self).trimmingCharacters(in: .whitespacesAndNewlines)
-        guard process.terminationStatus == 0 else { throw Failure(text: text) }
+        guard process.terminationStatus == 0 else { throw Failure(text: said(text)) }
         return text
+    }
+
+    /// 命令行的话搬到窗口里：去掉末尾的错误代号，要敲的命令换成这里的按钮。
+    private static func said(_ text: String) -> String {
+        text.replacing(/\s*\[[A-Z_]+\]$/, with: "")
+            .replacing("再执行 `glit connect`", with: "再点「接上编程工具」")
     }
 
     /// 登记登录自启并接上编程工具。同一版、同一位置只做一次。
@@ -158,10 +179,14 @@ enum Glit {
 
 /// 设计系统的颜色（tokens/colors.css 与 tokens/morning.css）。
 struct Palette {
-    let void, ink, support, inverse: Color
+    let void, ink, support, inverse, line, active: Color
 
-    static let dark = Palette(void: rgb(0x161827), ink: rgb(0xe9e7f2), support: rgb(0xc9c8d8), inverse: rgb(0x0e0f1c))
-    static let morning = Palette(void: rgb(0xf6f5f1), ink: rgb(0x1b1a17), support: rgb(0x4b4740), inverse: rgb(0xf6f5f1))
+    static let dark = Palette(
+        void: rgb(0x161827), ink: rgb(0xe9e7f2), support: rgb(0xc9c8d8), inverse: rgb(0x0e0f1c),
+        line: .white.opacity(0.14), active: .white.opacity(0.1))
+    static let morning = Palette(
+        void: rgb(0xf6f5f1), ink: rgb(0x1b1a17), support: rgb(0x4b4740), inverse: rgb(0xf6f5f1),
+        line: rgb(0xa9a59c), active: rgb(0xe3e0d8))
 
     private static func rgb(_ value: UInt32) -> Color {
         Color(.sRGB, red: Double(value >> 16) / 255, green: Double((value >> 8) & 255) / 255, blue: Double(value & 255) / 255)

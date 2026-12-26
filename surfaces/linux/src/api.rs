@@ -11,6 +11,8 @@ use std::path::PathBuf;
 use std::time::Duration;
 
 use gleanit_daemon::access::Category;
+use gleanit_daemon::product_desk::{ProductAct, ProductsView};
+use gleanit_daemon::reflection::SentView;
 use gleanit_daemon::sea_governance::{
     AuditPage, Baseline, DevicesView, EntryWrite, HostsView, MemoriesPage, MemoryDetail,
     SeaOverview, SeaSelf, SeaUs, SeaUser,
@@ -378,6 +380,23 @@ impl Api {
         );
     }
 
+    pub fn products(&self, done: impl FnOnce(Result<ProductsView, ApiError>) + 'static) {
+        self.call(IpcRequest::SeaProducts, products_view, done);
+    }
+
+    pub fn product_act(
+        &self,
+        product: String,
+        act: ProductAct,
+        done: impl FnOnce(Result<ProductsView, ApiError>) + 'static,
+    ) {
+        self.call(
+            IpcRequest::SeaProductAct { product, act },
+            products_view,
+            done,
+        );
+    }
+
     /// 各个工具的担保与评分。`refresh` 为真才去云端取。
     pub fn standing(
         &self,
@@ -413,6 +432,33 @@ impl Api {
         self.call(
             IpcRequest::SeaAgentRateWithhold { agent },
             standing_view,
+            done,
+        );
+    }
+
+    /// 他上一次回想时送出去的样子，以及送之前抹不抹。
+    pub fn sent(&self, done: impl FnOnce(Result<SentView, ApiError>) + 'static) {
+        self.call(
+            IpcRequest::SeaSent,
+            |r| match r {
+                IpcResponse::SeaSent(v) => Some(v),
+                _ => None,
+            },
+            done,
+        );
+    }
+
+    pub fn sent_hide_set(
+        &self,
+        hide: bool,
+        done: impl FnOnce(Result<SentView, ApiError>) + 'static,
+    ) {
+        self.call(
+            IpcRequest::SeaSentHideSet { hide },
+            |r| match r {
+                IpcResponse::SeaSentHideSet(v) => Some(v),
+                _ => None,
+            },
             done,
         );
     }
@@ -495,6 +541,13 @@ impl Api {
             },
             done,
         );
+    }
+}
+
+fn products_view(response: IpcResponse) -> Option<ProductsView> {
+    match response {
+        IpcResponse::SeaProducts(view) => Some(view),
+        _ => None,
     }
 }
 

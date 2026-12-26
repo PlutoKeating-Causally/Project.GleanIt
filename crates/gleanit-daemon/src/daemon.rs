@@ -1372,9 +1372,11 @@ pub(crate) struct SharedDaemonCore {
     /// 串行化 SayIt 拉取：IPC 手动拉取与后台线程不能交错写连接文件。
     pub(crate) sayit_pull: Mutex<()>,
     pub(crate) product_operations: [Mutex<()>; 3],
-    jellit: Mutex<crate::jellit_behavior::LocalConnections>,
+    /// 界面上正在接的那一次。
+    pub(crate) product_desk: crate::product_desk::Desk,
     /// 用户自己的宿主会话登记表（有自己的锁，读它不需要全局状态锁）。
     pub(crate) host_sessions: crate::host_sessions::HostSessionRegistry,
+    pub(crate) sense: crate::sense::Sense,
     pub(crate) approvals: crate::approvals::ApprovalQueue,
     pub(crate) account: std::sync::OnceLock<crate::network_account::Controller>,
     direct: std::sync::OnceLock<Arc<crate::fabric::RegistryDirect>>,
@@ -2136,53 +2138,6 @@ impl SharedDaemonCore {
                     Err(error) => ipc_error_response(error),
                 }
             }
-            IpcRequest::JellitBehavior { binding, command } => {
-                if self.runtime_info.agent_id != binding.agent_id {
-                    return ipc_error_response(GleanItError::PermissionDenied {
-                        detail: "JellIt 连接不属于当前 Agent".into(),
-                    });
-                }
-                let result = (|| {
-                    let owner_hash = match &command {
-                        crate::jellit_behavior::Command::Authorize { .. }
-                        | crate::jellit_behavior::Command::Pull => {
-                            let root = self
-                                .state
-                                .lock()
-                                .map_err(|_| GleanItError::StorageError {
-                                    detail: "无法读取本机 Agent 身份".into(),
-                                })?
-                                .persisted
-                                .root_pubkey()?;
-                            Some(
-                                crate::registry_pins::LocalPins::at(&self.config.gleanit_home)
-                                    .owner_hash(binding.agent_id, &root)?,
-                            )
-                        }
-                        _ => None,
-                    };
-                    let mut connections =
-                        self.jellit.lock().map_err(|_| GleanItError::StorageError {
-                            detail: "JellIt 连接锁不可用".into(),
-                        })?;
-                    let rt = tokio::runtime::Builder::new_current_thread()
-                        .enable_all()
-                        .build()
-                        .map_err(|_| GleanItError::StorageError {
-                            detail: "JellIt 只读运行时不可用".into(),
-                        })?;
-                    rt.block_on(connections.handle(
-                        &self.config.gleanit_home,
-                        binding,
-                        command,
-                        owner_hash.as_deref(),
-                    ))
-                })();
-                match result {
-                    Ok(status) => (IpcResponse::JellitBehavior(status), false),
-                    Err(e) => ipc_error_response(e),
-                }
-            }
             IpcRequest::SayItPull => match self.pull_sayit() {
                 Ok(report) => (IpcResponse::SayItPull(report), false),
                 Err(err) => (
@@ -2193,12 +2148,16 @@ impl SharedDaemonCore {
                     false,
                 ),
             },
-            IpcRequest::SayItLink { step } => match self.sayit_link(step) {
-                Ok(view) => (IpcResponse::SayItGiving(view), false),
+            IpcRequest::JellItPull => match self.pull_jellit() {
+                Ok(report) => (IpcResponse::JellItPull(report), false),
                 Err(err) => ipc_error_response(err),
             },
-            IpcRequest::SayItGiving => match self.sayit_giving() {
-                Ok(view) => (IpcResponse::SayItGiving(view), false),
+            IpcRequest::ProductLink { purpose, step } => match self.product_link(purpose, step) {
+                Ok(view) => (IpcResponse::ProductGiving(view), false),
+                Err(err) => ipc_error_response(err),
+            },
+            IpcRequest::ProductGiving { purpose } => match self.product_giving(purpose) {
+                Ok(view) => (IpcResponse::ProductGiving(view), false),
                 Err(err) => ipc_error_response(err),
             },
             IpcRequest::ExploreNow => match self.explore_if_due(true) {
@@ -2254,6 +2213,10 @@ impl SharedDaemonCore {
                 self.sea_host_access_set(&host, category.map(|category| (category, allowed))),
                 false,
             ),
+            IpcRequest::SeaProducts => (products_reply(self.products(None)), false),
+            IpcRequest::SeaProductAct { product, act } => {
+                (products_reply(self.product_act(&product, act)), false)
+            }
             IpcRequest::SeaStanding { refresh } => {
                 (standing_reply(self.agent_standing(refresh)), false)
             }
@@ -2269,6 +2232,8 @@ impl SharedDaemonCore {
                 (standing_reply(self.withhold_rating(&agent)), false)
             }
             IpcRequest::SeaPrivateTerms => (self.sea_private_terms(), false),
+            IpcRequest::SeaSent => (self.sea_sent(), false),
+            IpcRequest::SeaSentHideSet { hide } => (self.sea_sent_hide_set(hide), false),
             IpcRequest::SeaPrivateTermSet { text, keep } => {
                 (self.sea_private_term_set(&text, keep), false)
             }
@@ -2453,6 +2418,13 @@ impl Drop for DaemonLifetime {
     }
 }
 
+fn products_reply(answer: Result<crate::product_desk::ProductsView>) -> IpcResponse {
+    match answer {
+        Ok(view) => IpcResponse::SeaProducts(view),
+        Err(err) => crate::sea_governance::from_error(&err),
+    }
+}
+
 fn standing_reply(answer: Result<crate::standing::StandingView>) -> IpcResponse {
     match answer {
         Ok(view) => IpcResponse::SeaStanding(view),
@@ -2603,7 +2575,13 @@ impl DaemonHandle {
         self.background.clear();
         crate::network_account::shutdown_elapsed("periodic_workers_join", stage);
         let stage = std::time::Instant::now();
-        self.core.take();
+        if let Some(core) = self.core.take() {
+            core.product_desk.stop();
+            // 正在向产品发的那一个请求答完再收，最多等五秒。
+            while Arc::strong_count(&core) > 1 && stage.elapsed() < Duration::from_secs(5) {
+                std::thread::sleep(Duration::from_millis(10));
+            }
+        }
         crate::network_account::shutdown_elapsed("core_sqlite_drop", stage);
         let stage = std::time::Instant::now();
         if let Some(lifetime) = self.lifetime.take() {
@@ -2788,10 +2766,11 @@ impl GleanItDaemon {
                 elsewhere,
             }),
             host_sessions: crate::host_sessions::HostSessionRegistry::default(),
+            sense: crate::sense::Sense::default(),
             approvals: crate::approvals::ApprovalQueue::default(),
             sayit_pull: Mutex::new(()),
             product_operations: std::array::from_fn(|_| Mutex::new(())),
-            jellit: Mutex::default(),
+            product_desk: crate::product_desk::Desk::default(),
             account: Default::default(),
             direct: Default::default(),
             _lifetime: lifetime.clone(),
@@ -2838,7 +2817,14 @@ impl GleanItDaemon {
                 },
             )?);
         }
-        // SayIt 自动流入与登记的笔记目录：每隔五分钟各看一次。
+        // 往事的意思先算好，钩子来问时不用等。
+        handle.background.push(PeriodicTask::start(
+            "gleanit-sense",
+            Duration::from_secs(5),
+            &shared_core,
+            |core| core.keep_directions(),
+        )?);
+        // SayIt、JellIt 自动流入与登记的笔记目录：每隔五分钟各看一次。
         {
             handle.background.push(PeriodicTask::start(
                 "gleanit-standing",
@@ -2857,6 +2843,9 @@ impl GleanItDaemon {
                 |core| {
                     if let Err(error) = core.pull_sayit() {
                         eprintln!("gleanitd sayit: {error}");
+                    }
+                    if let Err(error) = core.pull_jellit() {
+                        eprintln!("gleanitd jellit: {error}");
                     }
                     if let Err(error) = core.sync_watched_notes() {
                         eprintln!("gleanitd notes: {error}");

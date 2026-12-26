@@ -73,7 +73,9 @@ sequenceDiagram
 `forget` 要求用户亲口说过，并在对话记录里核对到原话。无痕期间不写入。
 
 用户离开一段时间后，后台程序以非交互方式启动用户自己的编程工具回想最近的对话，模型给出的提议交给自动判断。
-送出去之前，姓名、电话、邮箱、证件号、地址和凭据先在本机换成占位，回答回来再还原，规格见 `spec/redaction.md`。
+送出去之前，姓名、电话、邮箱、证件号、地址和凭据先在本机换成占位，回答回来再还原，规格见 `spec/redaction.md`；
+别人的名字、单位、学校和地点由随包的小模型认出，见[本机小模型](LOCAL_MODELS.md)。模型读不出来就不送。
+上次送出去的原样留在本机，`glit reflect --show-sent` 或管理页「我」里能看，也能在那里关掉抹除；凭据始终抹掉。
 一次回想只看得到一段相处，所以看法先记成「正在成形」（`leanings.rs`，只在本机），在几段相处里都看到以后才交给自动判断。
 `glit reflect` 可以立即运行一次。
 
@@ -159,10 +161,11 @@ sequenceDiagram
 
 **来历。** 每条往事、核心、性情和身份条目都由 `origin.rs` 按写入记录给出来历：谁写的、在哪个工具里、是不是回想得来。
 
-召回看三样东西：共同的词（拉丁字母与数字按单词切分，中日韩文字按相邻两字切分，按稀有度加权）、日常同义词表
-（`crates/gleanit-ewave/src/synonyms.txt`）、每条往事自己的「别的说法」（`triggers`，回想时由模型写下）。
-主动查时，`recall` 工具可以带上几种问法一起查。[同词的数字](bench/recall-eval-2026-12-26.md)、
-[换说法的数字](bench/recall-paraphrase-2026-12-26.md)。检索图是本机索引，可以由良知重建。
+召回看四样东西：共同的词（拉丁字母与数字按单词切分，中日韩文字按相邻两字切分，按稀有度加权）、日常同义词表
+（`crates/gleanit-ewave/src/synonyms.txt`）、每条往事自己的「别的说法」（`triggers`，回想时由模型写下）、意思相近
+（[本机小模型](LOCAL_MODELS.md)，写入后在后台算好）。
+主动查时，`recall` 工具可以带上几种问法一起查。[同词的数字](bench/recall-eval-2026-12-27.md)、
+[换说法的数字](bench/recall-paraphrase-2026-12-27.md)。检索图是本机索引，可以由良知重建。
 
 ### 原子来源 journal
 
@@ -218,8 +221,9 @@ debug 构建设置 `GLEANIT_SYNC_DIAGNOSTIC=stages` 后，把同步阶段、计�
 - `glit bring --undo <批次>` 抹除整批内容。
 - `glit export` 带走，`glit import` 恢复到空目录，见 [PROTOCOL.md](PROTOCOL.md#92-本地导出与恢复)。
 - `glit sayit pull` 从 SayIt 拉取授权范围内的结构，合进图，并让每条记录成为一条往事（`sayit_memory.rs`）。
-- 本版本只从 SayIt 读，不往回送。`product_giving.rs` 里有交回的实现，正式版里入口关着。
-- JellIt 还没开放连接；以前建立的可以查看和断开。
+- `glit jellit connect` 接上 JellIt，`glit jellit link` 核对六位数。之后把他记得的、关于用户的几类封好交过去（`product_giving.rs`），
+  并把用户在 JellIt 里做完或放下的事各记成一条往事（`jellit_pull.rs`）。用户在 JellIt 里删掉的卡片不再送。
+- SayIt 只读，不往回送：交回的实现与 JellIt 共用，正式版里 SayIt 那一侧的入口关着。
   产品连接的字段与失败处理见 [Product connections](contracts/product-connections.md)。
 
 ## 11. 编程工具接入
@@ -249,7 +253,7 @@ debug 构建设置 `GLEANIT_SYNC_DIAGNOSTIC=stages` 后，把同步阶段、计�
 
 - **管理页**：Web 版在 `surfaces/web`，Linux 原生版在 `surfaces/linux`。可以查看，可以修改、压下或抹除条目，
   亲手写一条「我们」，改自述，拨每个工具的开关，调整偏重与节律，移除设备。名字和底线只读。
-- **系统外壳**：`surfaces/macos` 登记自启、接上编程工具并打开管理页；Windows 由托盘与安装包承担同样的事。
+- **系统外壳**：`surfaces/macos` 登记自启、接上编程工具并打开管理页；Windows 的登记与接入由安装包做，`surfaces/windows` 的窗口与托盘打开管理页。
 - **托盘**：显示后台程序状态，可以启动、停止或打开管理页。
 
 这些界面都没有聊天输入框。

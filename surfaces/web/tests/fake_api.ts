@@ -18,11 +18,14 @@ import type {
   MemoryItem,
   MemorySource,
   PrivateTerms,
+  SentView,
   SeaMethod,
   SeaOverview,
   SeaSelf,
   SeaUs,
   SeaUser,
+  ProductAct,
+  ProductsView,
   StandingView,
 } from "../src/api/types.js";
 
@@ -66,6 +69,7 @@ export interface Fixture {
   memories: MemoryDetail[];
   us: SeaUs;
   privateTerms: string[];
+  sent: SentView;
   baseline: Baseline;
   hosts: HostsView;
   devices: DevicesView;
@@ -169,6 +173,7 @@ export function fullFixture(): Fixture {
     ],
     memories,
     privateTerms: ["栗子路"],
+    sent: { hide: true, last: { at_ms: NOW - 3 * HOUR, hidden: true, text: "用户：⟦NAME_1⟧下周搬家" } },
     us: {
       moments: [
         memory("us-1", "约好每次发版之前先一起看一遍变更说明。", 40, { topic: "你们", source: GREW }),
@@ -262,6 +267,7 @@ export function freshFixture(): Fixture {
     facts: [],
     memories: [],
     privateTerms: [],
+    sent: { hide: true, last: null },
     us: { moments: [], relations: [], focus: { self_weight: 0.5, us_weight: 0.5, floor_self: 0.2, floor_locked: true } },
     baseline: {
       directives: [],
@@ -287,6 +293,37 @@ export interface Call {
   method: SeaMethod;
   params: unknown;
 }
+
+export const productsFixture = (): ProductsView => ({
+  products: [
+    {
+      product: "jellit",
+      name: "JellIt",
+      state: "没接",
+      connected: false,
+      note: "他记得的人和事，在 JellIt 里也问得到。",
+      code: null,
+      problem: null,
+      buttons: [{ act: "connect", label: "接上", url: null }],
+      waiting: false,
+    },
+    {
+      product: "sayit",
+      name: "SayIt",
+      state: "已接上",
+      connected: true,
+      note: "每几分钟去 SayIt 看一次。",
+      code: null,
+      problem: null,
+      buttons: [
+        { act: "pause", label: "停用", url: null },
+        { act: "disconnect", label: "断开", url: null },
+      ],
+      waiting: false,
+    },
+  ],
+  open: null,
+});
 
 export const standingFixture = (): StandingView => ({
   fetched_ms: null,
@@ -329,6 +366,9 @@ export const standingFixture = (): StandingView => ({
 
 export class FakeApi implements SeaApi {
   ratings: StandingView = standingFixture();
+  productRows: ProductsView = productsFixture();
+  /** 按了某个按钮之后变成什么样。 */
+  onProduct: (act: ProductAct) => void = () => undefined;
   data: Fixture;
   readonly calls: Call[] = [];
   /** 守护进程联系不上。 */
@@ -465,6 +505,17 @@ export class FakeApi implements SeaApi {
     });
   }
 
+  products(): Promise<ProductsView> {
+    return this.#run("sea_products", null, () => ({ ...this.productRows, open: null }));
+  }
+
+  productAct(product: string, act: ProductAct): Promise<ProductsView> {
+    return this.#run("sea_product_act", { product, act }, () => {
+      this.onProduct(act);
+      return this.productRows;
+    });
+  }
+
   standing(refresh: boolean): Promise<StandingView> {
     return this.#run("sea_standing", { refresh }, () => {
       if (refresh) this.ratings.fetched_ms = NOW;
@@ -486,6 +537,17 @@ export class FakeApi implements SeaApi {
   #mine(agent: string, mine: AgentStanding["mine"]): StandingView {
     this.ratings.agents = this.ratings.agents.map((item) => (item.id === agent ? { ...item, mine } : item));
     return this.ratings;
+  }
+
+  sent(): Promise<SentView> {
+    return this.#run("sea_sent", null, () => ({ ...this.data.sent }));
+  }
+
+  sentHideSet(hide: boolean): Promise<SentView> {
+    return this.#run("sea_sent_hide_set", { hide }, () => {
+      this.data.sent = { ...this.data.sent, hide };
+      return this.data.sent;
+    });
   }
 
   privateTerms(): Promise<PrivateTerms> {

@@ -9,9 +9,18 @@ GleanIt 给你的 AI 一份属于他自己的记忆和性格，换工具、换�
 - **他自己长大。** 名字、自述、底线都由他自己写，你在管理页里看得到。
 - **不占你的窗口。** GleanIt 没有聊天框，想和他说话，打开你平时用的编程工具就行。
 
-当前版本 `4.3.0`，提供 Linux x64 和 arm64 安装包。命令叫 `glit`，后台程序叫 `gleanitd`，数据默认放在 `~/.gleanit`（可用 `GLEANIT_HOME` 改）。
+当前版本 `4.4.0`，提供 Linux（x64、arm64）、macOS 14+ 和 Windows 10 / 11（x64）安装包。命令叫 `glit`，后台程序叫 `gleanitd`，数据默认放在 `~/.gleanit`（可用 `GLEANIT_HOME` 改）。
 
 ## 1. 安装
+
+**macOS、Windows**：到 [gleanit.causally.xyz/download](https://gleanit.causally.xyz/download) 下载，打开就装。
+
+- macOS：把 GleanIt 拖进「应用程序」再打开。第一次打开会被系统拦下，到「系统设置 → 隐私与安全性」里点「仍要打开」。
+- Windows：系统提示「未知发布者」时点「更多信息 → 仍要运行」。不需要管理员，装完从开始菜单打开 GleanIt。
+
+第一次打开时后台程序会启动，本机上找得到的编程工具也会接好。Windows 上 `glit` 已经在 PATH 里；macOS 上它在 `/Applications/GleanIt.app/Contents/Resources/bin/glit`。
+
+**Linux**：
 
 ```bash
 curl -fsSL https://gleanit.causally.xyz/install | bash
@@ -35,9 +44,9 @@ glit doctor     # 看每个编程工具接得通不通
 | `--uninstall` | 卸载，保留 `~/.gleanit` 里的记忆 |
 | `--uninstall --purge` | 卸载，并删掉全部记忆 |
 
-升级就是重跑一次安装命令。有多台设备时，请都升到同一个版本。各版本的变化见 [CHANGELOG.md](CHANGELOG.md)。
+升级就是重跑一次安装命令，或者装一遍新的安装包。有多台设备时，请都升到同一个版本。各版本的变化见 [CHANGELOG.md](CHANGELOG.md)。
 
-安装包里有命令行、后台程序、托盘和网页版管理页。Linux 桌面界面只有源码，不在安装包里。Windows 与 macOS 的安装包能从源码构建，做法见[发版手册](docs/RELEASE.md)。
+安装包里有命令行、后台程序和网页版管理页；Linux 与 Windows 带托盘，macOS 与 Windows 带窗口。Linux 桌面界面只有源码，不在安装包里。
 
 ## 2. 支持的编程工具
 
@@ -70,7 +79,7 @@ glit doctor     # 看每个编程工具接得通不通
 
 某个目录永远不想被记录，就在里面放一个名为 `.gleanit-off-record` 的空文件，子目录也一起生效。
 
-找往事靠词，也认日常的同义说法；他回想时会给每件事另外写下几种叫法。完全换一种问法，仍有一部分不会自动带出来，这时他会换几种说法去查。具体数字见 [召回评测](docs/bench/recall-paraphrase-2026-12-26.md)。
+找往事靠词，也认日常的同义说法；他回想时会给每件事另外写下几种叫法。完全换一种问法，仍有一部分不会自动带出来，这时他会换几种说法去查。具体数字见 [召回评测](docs/bench/recall-paraphrase-2026-12-27.md)。
 
 ### 命令一览
 
@@ -103,6 +112,8 @@ glit doctor     # 看每个编程工具接得通不通
 | `glit approve` | 列出等你决定的事；`glit approve <编号>` 同意，加 `--deny` 不要 |
 | `glit reflect` | 让他现在就回想一次；`--explore` 让他去读一件自己好奇的事 |
 | `glit reflect --quiet`、`--speak-first` | 不让、允许他开场先提一件事 |
+| `glit reflect --show-sent` | 看他上次回想时送给云端模型的原样 |
+| `glit reflect --send-plain`、`--hide` | 回想前不抹、先抹掉人名地点等身份（默认先抹） |
 | `glit reflect --quiet-hours 23-8` | 设定不打扰的时段，`off` 取消 |
 
 **多台设备**
@@ -113,7 +124,7 @@ glit doctor     # 看每个编程工具接得通不通
 | `glit pair` | 加设备、移除设备，步骤见下一节 |
 | `glit nodes` | 看有哪些设备、怎么连着的 |
 
-每个命令的完整参数用 `glit <命令> --help` 查看。另外，`glit sayit connect --all-projects` 可以接入 SayIt 的记录，每条记录成为一条往事；`glit sayit disconnect` 断开。
+每个命令的完整参数用 `glit <命令> --help` 查看。SayIt 与 JellIt 可以在管理页「工具」里点「接上」，也可以用命令：`glit sayit connect --all-projects` 接入 SayIt 的记录，每条记录成为一条往事；`glit sayit disconnect` 断开。`glit jellit connect` 接上 JellIt，再用 `glit jellit link` 核对六位数，他记得的人和事在 JellIt 里也问得到。
 
 ## 4. 加一台设备
 
@@ -218,7 +229,8 @@ bash scripts/tests/docs_links.test.sh
 | [docs/RELEASE.md](docs/RELEASE.md) | 发版、安装脚本与回滚 |
 | [docs/ACCESSIBILITY_CHECKLIST.md](docs/ACCESSIBILITY_CHECKLIST.md) | 无障碍检查清单 |
 | [docs/ORIGIN_GOAL.md](docs/ORIGIN_GOAL.md) | 这个项目为谁而做 |
-| [docs/bench/recall-eval-2026-12-26.md](docs/bench/recall-eval-2026-12-26.md) | 召回评测 |
+| [docs/LOCAL_MODELS.md](docs/LOCAL_MODELS.md) | 随包的两个小模型：来源、体积、量到的数字 |
+| [docs/bench/recall-eval-2026-12-27.md](docs/bench/recall-eval-2026-12-27.md) | 召回评测 |
 | [docs/bench/conscience-bench-2026-11-25.md](docs/bench/conscience-bench-2026-11-25.md) | 性格与底线稳定性评测 |
 
 ## 10. 许可证
