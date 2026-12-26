@@ -8,7 +8,7 @@ export const DEFAULT_LANG: Lang = "zh";
 export const HTML_LANG: Record<Lang, string> = { zh: "zh-CN", en: "en" };
 
 export const SITE_ORIGIN = "https://gleanit.causally.xyz";
-export const GITHUB_URL = "https://github.com/PlutoKeating/Project.GleanIt";
+export const GITHUB_URL = "https://github.com/PlutoKeating-Causally/Project.GleanIt";
 /** 还没到用户手里的功能从哪一版开始有。新版安装包就位以后才合并官网，见 docs/RELEASE.md。 */
 export const NEXT = "4.3.0";
 /** 匿名反馈的网页。官网自己不提交，也不带别的参数。 */

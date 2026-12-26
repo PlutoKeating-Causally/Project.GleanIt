@@ -163,7 +163,7 @@ describe("page shell", () => {
       const t = chrome[page.lang].footer;
       const footer = page.html.split("<footer")[1] ?? "";
       expect([...footer.matchAll(/<a [^>]*href="([^"]+)"/g)].map((m) => m[1])).toEqual([
-        localized(page.lang, "/"), localized(page.lang, "/docs"), "https://github.com/PlutoKeating/Project.GleanIt",
+        localized(page.lang, "/"), localized(page.lang, "/docs"), "https://github.com/PlutoKeating-Causally/Project.GleanIt",
         // 反馈合同：只有 product、platform、lang 三个参数，官网自己不提交。
         `https://id.causally.xyz/experience?product=gleanit&amp;platform=web&amp;lang=${page.lang}`,
         localized(page.lang, "/about"), localized(page.lang, "/privacy"), localized(page.lang, "/terms"),
@@ -330,7 +330,7 @@ describe("design system hard rules", () => {
       expect(page.html, page.path).toContain('<!--email_off--><a href="mailto:support@causally.xyz">');
       if (page.bare === "/terms") {
         expect(page.text).toContain("MITNC-1.0");
-        expect(page.html).toContain("https://github.com/PlutoKeating/Project.GleanIt/blob/main/LICENSE");
+        expect(page.html).toContain("https://github.com/PlutoKeating-Causally/Project.GleanIt/blob/main/LICENSE");
       }
     }
   });

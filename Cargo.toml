@@ -23,7 +23,7 @@ version = "4.3.0"
 edition = "2024"
 rust-version = "1.99"
 license = "LicenseRef-MITNC-1.0"
-repository = "https://github.com/PlutoKeating/Project.GleanIt"
+repository = "https://github.com/PlutoKeating-Causally/Project.GleanIt"
 
 [workspace.lints.rust]
 unsafe_code = "forbid"

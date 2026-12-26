@@ -257,7 +257,7 @@ npm run dev:devices
 
 ## Workers Builds 与发布镜像验收
 
-2026-12-06 已在 Cloudflare **Workers Builds** 为正式 Worker `gleanit-api` 连接 GitHub `PlutoKeating/Project.GleanIt` 的 `main`。推送到该分支触发服务构建；预览构建关闭。Pages 的 Git 设置独立管理。
+2026-12-06 已在 Cloudflare **Workers Builds** 为正式 Worker `gleanit-api` 连接 GitHub `PlutoKeating-Causally/Project.GleanIt` 的 `main`。推送到该分支触发服务构建；预览构建关闭。Pages 的 Git 设置独立管理。
 
 | 构建设置 | 值 |
 |---|---|
