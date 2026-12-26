@@ -198,7 +198,7 @@ fn run_up(args: &[String]) -> Result<()> {
                 "{how} 已启动，但 {} 秒内后台程序没有就绪；查看：{}",
                 UP_READY_TIMEOUT.as_secs(),
                 if cfg!(target_os = "macos") {
-                    "launchctl print gui/$(id -u)/beer.plutokeating.gleanit"
+                    "launchctl print gui/$(id -u)/org.gleanit.daemon"
                 } else {
                     "journalctl --user -u gleanitd"
                 }

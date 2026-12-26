@@ -7,7 +7,7 @@ use std::process::{Command, Stdio};
 use crate::InstallError;
 
 /// 用户代理的名字，也是属性表的文件名。
-pub const LAUNCHD_LABEL: &str = "beer.plutokeating.gleanit";
+pub const LAUNCHD_LABEL: &str = "org.gleanit.daemon";
 
 fn xml(value: &Path) -> Result<String, InstallError> {
     let text = value

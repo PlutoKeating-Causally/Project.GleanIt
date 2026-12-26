@@ -36,6 +36,8 @@ struct HomeView: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(palette.void)
         .preferredColorScheme(morning ? .light : .dark)
+        // 系统语言不是中文时，也用简体的字形与标点。
+        .typesettingLanguage(.init(languageCode: .chinese, script: .hanSimplified))
         .task { await prepare() }
     }
 
@@ -140,8 +142,14 @@ enum Glit {
         let data = output.fileHandleForReading.readDataToEndOfFile()
         process.waitUntilExit()
         let text = String(decoding: data, as: UTF8.self).trimmingCharacters(in: .whitespacesAndNewlines)
-        guard process.terminationStatus == 0 else { throw Failure(text: text) }
+        guard process.terminationStatus == 0 else { throw Failure(text: said(text)) }
         return text
+    }
+
+    /// 命令行的话搬到窗口里：去掉末尾的错误代号，要敲的命令换成这里的按钮。
+    private static func said(_ text: String) -> String {
+        text.replacing(/\s*\[[A-Z_]+\]$/, with: "")
+            .replacing("再执行 `glit connect`", with: "再点「接上编程工具」")
     }
 
     /// 登记登录自启并接上编程工具。同一版、同一位置只做一次。

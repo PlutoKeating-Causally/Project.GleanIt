@@ -532,7 +532,7 @@ fn macos_user_agent_runs_the_daemon_for_one_home() {
     let path = gleanit_install::write_macos_user_agent(&user, &home, daemon).expect("写属性表");
     assert_eq!(
         path,
-        user.join("Library/LaunchAgents/beer.plutokeating.gleanit.plist")
+        user.join("Library/LaunchAgents/org.gleanit.daemon.plist")
     );
     let text = std::fs::read_to_string(&path).expect("读属性表");
     assert!(text.contains(&format!(
