@@ -16,6 +16,7 @@ public sealed partial class MainWindow : Window
     private const string PreferenceKey = @"HKEY_CURRENT_USER\Software\GleanIt\Appearance";
     private const string DarkTheme = "dark";
     private const string LightTheme = "light";
+    private bool _light;
 
     public MainWindow()
     {
@@ -25,7 +26,7 @@ public sealed partial class MainWindow : Window
         var scale = GetDpiForWindow(WinRT.Interop.WindowNative.GetWindowHandle(this)) / 96.0;
         AppWindow.Resize(new((int)(560 * scale), (int)(760 * scale)));
         var saved = ReadTheme();
-        ThemeToggle.IsChecked = saved is LightTheme or "morning";
+        _light = saved is LightTheme or "morning";
         ApplyTheme();
         if (saved == "morning") SaveTheme(LightTheme);
         Activated += (_, e) =>
@@ -38,7 +39,7 @@ public sealed partial class MainWindow : Window
 
     private void ApplyTheme()
     {
-        var light = ThemeToggle.IsChecked == true;
+        var light = _light;
         Shell.RequestedTheme = light ? ElementTheme.Light : ElementTheme.Dark;
         SunGlyph.Visibility = light ? Visibility.Collapsed : Visibility.Visible;
         MoonGlyph.Visibility = light ? Visibility.Visible : Visibility.Collapsed;
@@ -91,8 +92,9 @@ public sealed partial class MainWindow : Window
 
     private void OnThemeClick(object sender, RoutedEventArgs e)
     {
+        _light = !_light;
         ApplyTheme();
-        SaveTheme(ThemeToggle.IsChecked == true ? LightTheme : DarkTheme);
+        SaveTheme(_light ? LightTheme : DarkTheme);
     }
 
     private void OnOpenGovernance(object sender, RoutedEventArgs e)

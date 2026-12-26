@@ -19,13 +19,14 @@
                 FontSize="26"
                 FontWeight="Medium"
                 Foreground="{ThemeResource InkBrush}" />
-            <ToggleButton
+            <Button
                 x:Name="ThemeToggle"
                 Width="44"
                 Height="44"
                 Padding="12"
                 HorizontalAlignment="Right"
-                AutomationProperties.Name="浅色主题"
+                AutomationProperties.Name="切换深色与浅色"
+                Style="{StaticResource PlainButton}"
                 Click="OnThemeClick">
                 <Viewbox Width="20" Height="20">
                     <Grid Width="24" Height="24">
@@ -50,7 +51,7 @@
                             Visibility="Collapsed" />
                     </Grid>
                 </Viewbox>
-            </ToggleButton>
+            </Button>
         </Grid>
         <TextBlock
             Text="他在这台电脑上，打开你的编程工具就能说话。"
