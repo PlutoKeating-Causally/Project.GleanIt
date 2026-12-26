@@ -1,6 +1,6 @@
 # 发版手册（Release）
 
-GleanIt 的安装包用共用发行工具 `@plutokeating/release-kit`（规范 v3，见该包的发行规范 SPEC.md）发行，和 eWave 的其他产品走同一条流程：发版 → 验收 → 晋升 → 清理。安装包只从私有 R2 桶 `gleanit-releases` 经 `gleanit-api` 分发，公开存档在 `PlutoKeating-Causally/GleanIt-releases`。安装包的发版（本文）在开发机上执行；线上部署由 Cloudflare 连 Git 自动完成：官网与 `/install` 由 Pages 跟随 `main` 构建，`gleanit-api` 由 Workers Builds 跟随 `main` 部署（设置见 `services/gleanit-api/README.md`）。仓库不放 GitHub Actions。
+GleanIt 的安装包用共用发行工具 `@plutokeating/release-kit`（规范 v3，见该包的发行规范 SPEC.md）发行，和 eWave 的其他产品走同一条流程：发版 → 验收 → 晋升 → 清理。安装包只从私有 R2 桶 `gleanit-releases` 经 `gleanit-api` 分发，公开存档在 `PlutoKeating-Causally/GleanIt-releases`。安装包的发版（本文）在开发机上执行；线上部署由 Cloudflare 连 Git 自动完成：官网与 `/install` 由 Pages 跟随 `main` 构建，`gleanit-api` 由 Workers Builds 跟随 `main` 部署（设置见 `services/gleanit-api/README.md`）。GitHub Actions 只有 release-kit 生成的 `release-accept.yml`，手动触发。
 
 各版本说明见 [CHANGELOG.md](../CHANGELOG.md)。
 
@@ -53,7 +53,7 @@ GleanIt 的安装包用共用发行工具 `@plutokeating/release-kit`（规范 v
 
 Windows 包先用 `bash scripts/tests/windows_installer.test.sh <安装包>` 在一次性的 wine 目录里走完安装、升级、接入与卸载，窗口要在真的 Windows 上看。两个包都没有平台证书签名：Windows 会提示「未知发布者」，macOS 第一次要在「系统设置 → 隐私与安全性」里允许打开。来源由签名清单证明。
 
-release-kit 只要配置里有 `exe`，`release` 与 `accept` 就要求默认分支上有它的 `release-accept.yml`，在 GitHub 的 Windows 运行器上验收。本仓库不放 GitHub Actions，所以这两步在 release-kit 能改用 `windows.ssh` 验收之前会停下。
+release-kit 只要配置里有 `exe`，`release` 与 `accept` 就要求默认分支上有它的 `release-accept.yml`，内容由 `release-kit sync` 写入，不手改。Windows 安装包可以在自己的 Windows 机器上按同一套步骤验，再用 `accept --platform windows --manual` 记下结果。
 
 ## 4. Linux 安装脚本合同
 

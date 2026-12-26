@@ -24,6 +24,8 @@ export function meta({ location }: { location: { pathname: string } }) {
 }
 
 const ARCH_LABEL: Record<PlatformId, string> = {
+  macos: "macOS 14 +",
+  windows: "Windows 10 / 11",
   linuxx64: "Linux x64",
   linuxarm64: "Linux ARM64",
 };
@@ -69,7 +71,7 @@ export async function loadOffers(channel: Channel): Promise<Offers> {
   return parseOffers(await res.json());
 }
 
-/** 一个架构的安装包：状态、版本与日期、下载、SHA-256 与签名清单。 */
+/** 一个平台的安装包：状态、版本与日期、下载、SHA-256 与签名清单。 */
 function PackageCard({ platform, state, m }: { platform: PlatformId; state: LoadState; m: DownloadMessages }) {
   const offer = state.status === "ready" ? state.offers[platform] : null;
   const manifest = offer ? manifestLinks(SITE_ORIGIN, offer.version) : null;
@@ -90,11 +92,11 @@ function PackageCard({ platform, state, m }: { platform: PlatformId; state: Load
   );
 }
 
-/** 两个架构的安装包，并排两张卡。 */
+/** 各平台的安装包；读到清单后，这个频道没有的平台不画。 */
 export function ReleasePanel({ state, m, onRetry }: { state: LoadState; m: DownloadMessages; onRetry: () => void }) {
   return (
     <div className="site-dl-grid is-2" {...releaseRegionProps(state.status === "loading")}>
-      {PLATFORMS.map((platform) => (
+      {PLATFORMS.filter((platform) => state.status !== "ready" || state.offers[platform]).map((platform) => (
         <PackageCard key={platform} platform={platform} state={state} m={m} />
       ))}
       {state.status === "error" ? (

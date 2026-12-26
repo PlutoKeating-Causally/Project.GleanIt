@@ -96,9 +96,9 @@ describe("ReleasePanel", () => {
     expect(html).not.toContain(messages.zh.release.fallback);
   });
 
-  it("says a platform has no package when its value is null", async () => {
+  it("leaves out a platform whose value is null", async () => {
     const html = await render({ linuxx64: entry("2.3.4", "x64"), linuxarm64: null });
-    expect(html).toContain(messages.zh.release.missing);
+    expect(html).not.toContain("Linux ARM64");
     expect(html).toContain("gleanit-2.3.4-linux-x64.tar.gz");
     expect(html).not.toContain("linux-arm64.tar.gz");
   });

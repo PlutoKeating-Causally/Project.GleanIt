@@ -25,17 +25,17 @@ export type DownloadMessages = {
 
 const zh: DownloadMessages = {
   metaTitle: "下载",
-  metaDescription: "在 Linux 上安装 GleanIt，再接入你常用的 AI 工具。稳定版与预览版各有安装命令。免费，源码公开。",
+  metaDescription: "在 macOS、Windows 或 Linux 上安装 GleanIt，再接入你常用的 AI 工具。免费，源码公开。",
   title: "下载",
-  lead: "在 Linux 终端运行一行命令。安装器会识别 x64 或 arm64，先核对签名，再写入文件。免费，源码公开。",
+  lead: "选你电脑的系统，装好以后它会接上你已经在用的 AI 工具。免费，源码公开。",
   install: {
-    title: "用一条命令安装",
-    text: "默认安装稳定版。想先试较新的改动，切换到预览版，下面的命令会随之变化。",
+    title: "Linux 用一条命令安装",
+    text: "安装器会识别 x64 或 arm64，先核对签名，再写入文件。想先试较新的改动，切换到预览版。",
     channel: "版本频道",
   },
   packages: {
-    title: "或者自己下载安装包",
-    text: "两个架构各一份，都附签名与校验值。多台设备请都升到同一个版本。",
+    title: "下载安装包",
+    text: "macOS 打开 dmg，把 GleanIt 拖进「应用程序」，第一次打开到「系统设置 → 隐私与安全性」里允许；Windows 直接运行，提示「未知发布者」时点「仍要运行」。每份都附签名与校验值。",
   },
   steps: {
     title: "装好以后",
@@ -48,30 +48,30 @@ const zh: DownloadMessages = {
   release: {
     stable: "稳定版（推荐）",
     preview: "预览版",
-    fallback: "稳定版暂无该架构安装包，本次提供预览版",
+    fallback: "稳定版暂无这个系统的安装包，本次提供预览版",
     loading: "正在读取版本信息",
     failed: "暂时无法验证发行信息，请稍后重试。",
     retry: "重试",
-    archive: "下载压缩包",
+    archive: "下载",
     version: "版本",
     size: "大小",
-    missing: "所选频道暂时没有这个架构的安装包。",
+    missing: "所选频道暂时没有这个系统的安装包。",
   },
 };
 
 const en: DownloadMessages = {
   metaTitle: "Download",
-  metaDescription: "Install GleanIt on Linux, then connect your usual AI tool. Stable and preview each have an install command. Free, with public source code.",
+  metaDescription: "Install GleanIt on macOS, Windows or Linux, then connect your usual AI tool. Free, with public source code.",
   title: "Download",
-  lead: "Run one command in a Linux terminal. The installer detects x64 or arm64 and checks the signature before it writes anything. Free, with public source code.",
+  lead: "Pick your system. Once installed, it connects to the AI tools you already use. Free, with public source code.",
   install: {
-    title: "Install with one command",
-    text: "The default installs the stable release. To try newer changes first, switch to preview and the command changes with it.",
+    title: "One command on Linux",
+    text: "The installer detects x64 or arm64 and checks the signature before it writes anything. To try newer changes first, switch to preview.",
     channel: "Release channel",
   },
   packages: {
-    title: "Or download a package yourself",
-    text: "One for each architecture, with a signature and checksums. Keep all your devices on the same version.",
+    title: "Download a package",
+    text: "On macOS, open the dmg, drag GleanIt into Applications, and allow it under System Settings → Privacy & Security the first time. On Windows, run the installer and choose Run anyway if it mentions an unknown publisher. Each one comes with a signature and checksums.",
   },
   steps: {
     title: "Once it is installed",
@@ -84,14 +84,14 @@ const en: DownloadMessages = {
   release: {
     stable: "Stable (recommended)",
     preview: "Preview",
-    fallback: "No stable package for this architecture. Offering preview",
+    fallback: "No stable package for this system. Offering preview",
     loading: "Reading release information",
     failed: "Release information could not be verified. Please retry later.",
     retry: "Retry",
-    archive: "Download the archive",
+    archive: "Download",
     version: "Version",
     size: "Size",
-    missing: "The selected channel has no package for this architecture yet.",
+    missing: "The selected channel has no package for this system yet.",
   },
 };
 

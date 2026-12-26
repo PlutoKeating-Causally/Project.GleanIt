@@ -1,7 +1,7 @@
 // 下载页读取 release-kit 的 `GET /api/version`：键是平台，值是该平台推荐的安装包或 null。
 // 这里只放纯函数：校验响应形状、只放行同源 /dl/ 下载地址、格式化展示。
 
-export const PLATFORMS = ["linuxx64", "linuxarm64"] as const;
+export const PLATFORMS = ["macos", "windows", "linuxx64", "linuxarm64"] as const;
 export type PlatformId = (typeof PLATFORMS)[number];
 
 export const CHANNELS = ["stable", "preview"] as const;
@@ -60,14 +60,12 @@ function parseOffer(value: unknown): Offer | null {
   };
 }
 
-/** 校验整份响应：每个平台都必须出现，值为 null 或完整的安装包；任何一处不对就整体拒绝。 */
+/** 校验整份响应：没出现或为 null 的平台表示这个频道没有它的包；出现的必须完整，任何一处不对就整体拒绝。 */
 export function parseOffers(data: unknown): Offers {
   if (!data || typeof data !== "object" || Array.isArray(data)) throw new Error("Invalid release response");
   const record = data as Record<string, unknown>;
-  const entries = PLATFORMS.map((platform) => {
-    if (!(platform in record)) throw new Error(`Missing platform ${platform}`);
-    return [platform, parseOffer(record[platform])] as const;
-  });
+  if (!PLATFORMS.some((platform) => platform in record)) throw new Error("No known platform in release response");
+  const entries = PLATFORMS.map((platform) => [platform, parseOffer(record[platform] ?? null)] as const);
   return Object.fromEntries(entries) as Offers;
 }
 

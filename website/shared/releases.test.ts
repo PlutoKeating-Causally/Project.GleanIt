@@ -31,6 +31,8 @@ describe("versionEndpoint", () => {
 describe("parseOffers", () => {
   it("keeps the fields the page shows and allows null platforms", () => {
     expect(parseOffers({ linuxx64: offer(), linuxarm64: null })).toEqual({
+      macos: null,
+      windows: null,
       linuxx64: {
         version: "2.3.4",
         date: "2026-12-21",
@@ -52,8 +54,8 @@ describe("parseOffers", () => {
     expect(parsed.linuxarm64?.fallbackReason).toBe("stable_package_unavailable");
   });
 
-  it("rejects responses with a missing platform or malformed fields", () => {
-    expect(() => parseOffers({ linuxx64: offer() })).toThrow();
+  it("rejects responses with no known platform or malformed fields", () => {
+    expect(() => parseOffers({ error: "not_found" })).toThrow();
     expect(() => parseOffers([])).toThrow();
     expect(() => parseOffers(null)).toThrow();
     for (const bad of [

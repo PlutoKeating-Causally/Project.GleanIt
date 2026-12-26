@@ -8,7 +8,7 @@ export const messages: Messages = {
     metaTitle: "安装",
     doc: {
       title: "安装",
-      lead: "在 Linux 上选版本、安装，再确认你常用的 AI 工具已接入。你仍在原来的工具里对话。",
+      lead: "在 Linux 上用一条命令安装，macOS 与 Windows 从[下载页](/download)取安装包，再确认你常用的 AI 工具已接入。你仍在原来的工具里对话。",
       blocks: [
         { kind: "h2", id: "run", step: 1, text: "选择版本并安装" },
         {
@@ -19,7 +19,7 @@ export const messages: Messages = {
         { kind: "cmd", label: "Linux · preview：", head: "Terminal", text: `${INSTALL_COMMAND} -s -- --channel preview` },
         {
           kind: "p",
-          text: "Linux 安装器自动识别 x64 或 arm64，先验证签名和文件内容再安装。目前只提供 Linux（x64、arm64）。",
+          text: "Linux 安装器自动识别 x64 或 arm64，先验证签名和文件内容再安装。",
         },
 
         { kind: "h2", id: "connect", step: 2, text: "检查后台服务" },
@@ -49,6 +49,8 @@ export const messages: Messages = {
           kind: "table",
           head: ["平台", "现状"],
           rows: [
+            ["macOS 14 以上", "从下载页取 dmg，把 GleanIt 拖进「应用程序」；第一次打开到「系统设置 → 隐私与安全性」里允许，它会登记登录自启并接上编程工具"],
+            ["Windows 10 / 11", "从下载页取安装程序，不需要管理员权限；提示「未知发布者」时点「更多信息」再点「仍要运行」"],
             ["Linux x64", "按下载页选择已发布的安装包；安装后确认后台运行与记忆读写，自动 systemd 自启与工具接入需在本机检查"],
             ["Linux arm64", "按下载页查看是否有签名安装包；发布不等于已在你的设备上验证"],
           ],
@@ -74,7 +76,7 @@ export const messages: Messages = {
     metaTitle: "Install",
     doc: {
       title: "Install",
-      lead: "Choose a release, install on Linux, then check that your usual AI tool is connected. Keep chatting in that tool.",
+      lead: "Install with one command on Linux, or get the macOS or Windows package from the [download page](/download), then check that your usual AI tool is connected. Keep chatting in that tool.",
       blocks: [
         { kind: "h2", id: "run", step: 1, text: "Choose a release and install" },
         {
@@ -85,7 +87,7 @@ export const messages: Messages = {
         { kind: "cmd", label: "Linux · preview:", head: "Terminal", text: `${INSTALL_COMMAND} -s -- --channel preview` },
         {
           kind: "p",
-          text: "The Linux installer detects x64 or arm64 and checks the signature and file contents before installing. Only Linux (x64, arm64) is available for now.",
+          text: "The Linux installer detects x64 or arm64 and checks the signature and file contents before installing.",
         },
 
         { kind: "h2", id: "connect", step: 2, text: "Check the background service" },
@@ -115,6 +117,8 @@ export const messages: Messages = {
           kind: "table",
           head: ["Platform", "Today"],
           rows: [
+            ["macOS 14 or later", "get the dmg from the download page and drag GleanIt into Applications; allow it under System Settings → Privacy & Security the first time, and it registers itself at login and connects your coding tools"],
+            ["Windows 10 / 11", "get the installer from the download page, no administrator rights needed; if it mentions an unknown publisher, choose More info, then Run anyway"],
             ["Linux x64", "choose a published package on the download page; after installation, check background operation and memory reads and writes, plus automatic systemd startup and tool connections on your machine"],
             ["Linux arm64", "check the download page for a signed package; a published release has not necessarily been verified on your device"],
           ],

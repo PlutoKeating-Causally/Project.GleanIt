@@ -408,7 +408,7 @@ describe("copy matches the product", () => {
     const m = downloadMessages.zh;
     expect(releaseStatus({ status: "loading" }, null, m)).toBe(m.release.loading);
     expect(releaseStatus({ status: "error" }, null, m)).toBe(m.release.failed);
-    const ready = { status: "ready", offers: { linuxx64: null, linuxarm64: null } } as const;
+    const ready = { status: "ready", offers: { macos: null, windows: null, linuxx64: null, linuxarm64: null } } as const;
     expect(releaseStatus(ready, null, m)).toBe(m.release.missing);
     const offer = {
       version: "1.2.3",
@@ -436,7 +436,7 @@ describe("copy matches the product", () => {
   it("explains channel selection and asks users to check their tool connection", () => {
     for (const lang of LANGS) {
       const download = downloadMessages[lang];
-      expect(download.install.text).toMatch(/稳定版.*预览版|stable.*preview/);
+      expect(download.install.text).toMatch(/预览版|preview/);
       expect(download.steps.cells).toHaveLength(3);
       expect(download.steps.cells[1]?.text).toMatch(/记住|remember/i);
       const install = JSON.stringify(installMessages[lang]);
