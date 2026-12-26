@@ -1,6 +1,6 @@
 # 发版手册（Release）
 
-GleanIt 的安装包用共用发行工具 `@plutokeating/release-kit`（规范 v3，见该包的发行规范 SPEC.md）发行，和 eWave 的其他产品走同一条流程：发版 → 验收 → 晋升 → 清理。安装包只从私有 R2 桶 `gleanit-releases` 经 `gleanit-api` 分发，公开存档在 `PlutoKeating/GleanIt-releases`。安装包的发版（本文）在开发机上执行；线上部署由 Cloudflare 连 Git 自动完成：官网与 `/install` 由 Pages 跟随 `main` 构建，`gleanit-api` 由 Workers Builds 跟随 `main` 部署（设置见 `services/gleanit-api/README.md`）。仓库不放 GitHub Actions。
+GleanIt 的安装包用共用发行工具 `@plutokeating/release-kit`（规范 v3，见该包的发行规范 SPEC.md）发行，和 eWave 的其他产品走同一条流程：发版 → 验收 → 晋升 → 清理。安装包只从私有 R2 桶 `gleanit-releases` 经 `gleanit-api` 分发，公开存档在 `PlutoKeating-Causally/GleanIt-releases`。安装包的发版（本文）在开发机上执行；线上部署由 Cloudflare 连 Git 自动完成：官网与 `/install` 由 Pages 跟随 `main` 构建，`gleanit-api` 由 Workers Builds 跟随 `main` 部署（设置见 `services/gleanit-api/README.md`）。仓库不放 GitHub Actions。
 
 各版本说明见 [CHANGELOG.md](../CHANGELOG.md)。
 
@@ -33,7 +33,7 @@ GleanIt 的安装包用共用发行工具 `@plutokeating/release-kit`（规范 v
 
 1. 改 `Cargo.toml` 的 workspace 版本（及 `Cargo.lock` 里的本仓库 crate）、`release.json`、`CHANGELOG.md`，提交，在该提交打标签 `gleanit-<版本>`；`gleanit-api` 有改动时先部署。
 2. `npx release-kit release --dry-run`：不取密钥、不构建，校验配置与声明、运行检查、用一次性密钥演练签名与封存。四个包已经构建好时加 `--from <放包的目录>`，连包的身份、版本与架构一起核对。
-3. `npx release-kit release`：构建四个包 → 封存并签名清单 → 推送标签 → 存档到 `PlutoKeating/GleanIt-releases` → 上传到 R2 preview。中途失败修好原因后 `npx release-kit github` 或 `npx release-kit r2` 只重跑失败的一步。
+3. `npx release-kit release`：构建四个包 → 封存并签名清单 → 推送标签 → 存档到 `PlutoKeating-Causally/GleanIt-releases` → 上传到 R2 preview。中途失败修好原因后 `npx release-kit github` 或 `npx release-kit r2` 只重跑失败的一步。
 4. 用本次的安装包接上真实的 Claude Code、Codex、OpenCode 与 dsh，各走一遍[规范第 7 节](../spec/README.md)的第 1、3、7 条；不通过的先从担保名册撤下或修好。
 5. `npx release-kit accept`：在与包同架构的一次性 Ubuntu 容器里（arm64 经 binfmt 模拟），以普通用户用线上 `/install` 先装 stable、再装本次，运行 `glit --version` 核对版本；macOS 在 Mac 构建机上装一遍、打开一遍；证据写到批次旁。
 6. `npx release-kit promote`：四个平台都有本批次的通过证据才把 preview 晋升 stable，证据附到存档。

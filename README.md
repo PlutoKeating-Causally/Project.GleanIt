@@ -235,6 +235,6 @@ bash scripts/tests/docs_links.test.sh
 
 ## 10. 许可证
 
-GleanIt 由 PlutoKeating 个人维护，源码公开。自 3.0.0 起，项目自有内容采用 [MIT + NO CLAUDE（MITNC-1.0）](LICENSE)，标识为 `LicenseRef-MITNC-1.0`，文本来自 [the-shop/mitnc](https://github.com/the-shop/mitnc)。
+GleanIt 由 Causally Inc. 开发和运营，免费，源码公开。自 3.0.0 起，项目自有内容采用 [MIT + NO CLAUDE（MITNC-1.0）](LICENSE)，标识为 `LicenseRef-MITNC-1.0`，文本来自 [the-shop/mitnc](https://github.com/the-shop/mitnc)。
 
 除许可第 2 条列出的 Anthropic 及相关主体外，使用者可以按许可使用、修改、分发和商用。分发时请保留版权与许可声明，并把第 2 条的限制传给下游。独立用户可以为自己的目的选用 Claude 等工具。旧版本按各自随附的许可使用，第三方依赖和字体保留原许可。

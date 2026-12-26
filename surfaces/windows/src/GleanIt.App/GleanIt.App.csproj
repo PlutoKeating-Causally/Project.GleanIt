@@ -18,6 +18,7 @@
     <SelfContained>true</SelfContained>
     <ApplicationIcon>..\..\..\..\crates\gleanit-tray\resources\gleanit.ico</ApplicationIcon>
     <Product>GleanIt</Product>
+    <Company>Causally Inc.</Company>
     <PublishSingleFile>false</PublishSingleFile>
     <DefineConstants>$(DefineConstants);DISABLE_XAML_GENERATED_MAIN</DefineConstants>
   </PropertyGroup>
