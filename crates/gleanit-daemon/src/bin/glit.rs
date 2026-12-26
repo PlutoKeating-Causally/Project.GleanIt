@@ -660,6 +660,7 @@ fn account_words<'a>(state: &'a str, home: &Path) -> &'a str {
             "登录失效了。重新登录：glit login"
         }
         "auth_required" => "没登录，只在这台设备上",
+        "cancelled" => "上次登录没办完。再来一次：glit login",
         "unavailable" => "连不上，稍后会自己再试",
         "root_unlock_required" => "等你输口令：glit login",
         "pairing_required" => "已登录，等着和你的另一台设备配对：glit pair",
