@@ -3,16 +3,30 @@
 :root {
   --site-font: var(--gleanit-font-display);
   --site-mono: var(--gleanit-font-mono);
-  --site-bg: var(--gleanit-void);
-  --site-ink: var(--gleanit-ink);
-  --site-ink-bright: white;
-  --site-on-ink: var(--gleanit-ink-invert);
-  --site-sub: var(--gleanit-ink-secondary);
-  --site-line: var(--gleanit-border);
-  --site-line-strong: var(--gleanit-border-strong);
-  --site-panel: var(--gleanit-surface);
-  --site-accent: var(--gleanit-ice);
-  --site-accent-bright: var(--gleanit-ink);
+  --site-bg: var(--gleanit-site-bg);
+  --site-ink: var(--gleanit-site-ink);
+  --site-ink-bright: var(--gleanit-site-ink-bright);
+  --site-on-ink: var(--gleanit-site-on-ink);
+  --site-sub: var(--gleanit-site-sub);
+  --site-line: var(--gleanit-site-line);
+  --site-line-strong: var(--gleanit-site-line-strong);
+  --site-panel: var(--gleanit-site-panel);
+  --site-accent: var(--gleanit-site-accent);
+  --site-accent-bright: var(--gleanit-site-accent-bright);
+  --site-tint: var(--gleanit-site-tint);
+  --site-shadow: var(--gleanit-site-shadow);
+  --site-btn: var(--gleanit-site-btn);
+  --site-btn-hover: var(--gleanit-site-btn-hover);
+  --site-on-btn: var(--gleanit-site-on-btn);
+  --site-deep: var(--gleanit-site-deep);
+  --site-deep-low: var(--gleanit-site-deep-low);
+  --site-glow: var(--gleanit-site-glow);
+  --site-deep-ink: var(--gleanit-site-deep-ink);
+  --site-deep-sub: var(--gleanit-site-deep-sub);
+  --site-deep-line: var(--gleanit-site-deep-line);
+  --site-deep-line-strong: var(--gleanit-site-deep-line-strong);
+  --site-deep-panel: var(--gleanit-site-deep-panel);
+  --site-deep-accent: var(--gleanit-site-deep-accent);
   --site-pad: 80px;
   --site-gap: 136px;
   --site-radius: 20px;
@@ -266,3 +280,26 @@ body:has(.site-doc) .site-header { height: 65px; }
 .site-segment button { min-height: 40px; padding: 4px 18px; border: 0; border-radius: 8px; background: none; color: var(--site-sub); font: inherit; font-size: 15px; cursor: pointer; }
 .site-segment button[aria-pressed="true"] { background: var(--site-panel); color: var(--site-ink); }
 @media (max-width: 760px) { .site-dl-grid.is-2 { grid-template-columns: minmax(0, 1fr); } }
+
+/* ═══ 深浅两层：页头、首屏与收尾卡用深一档的主题色，其余在带主题色的浅底上 ═══ */
+.site-page { isolation: isolate; background: var(--site-bg); }
+.site-header, .site-hero, .site-start {
+  --site-bg: var(--site-deep); --site-ink: var(--site-deep-ink); --site-sub: var(--site-deep-sub);
+  --site-line: var(--site-deep-line); --site-line-strong: var(--site-deep-line-strong); --site-panel: var(--site-deep-panel);
+  --site-accent: var(--site-deep-accent); --site-accent-bright: var(--site-deep-ink);
+  --site-btn: var(--site-deep-accent); --site-btn-hover: var(--site-deep-ink); --site-on-btn: var(--site-deep);
+  color: var(--site-ink);
+}
+.site-header, .site-hero { position: relative; }
+.site-header::before, .site-hero::before, #features::before { content: ""; position: absolute; z-index: -1; inset: 0 calc(50% - 50vw); }
+.site-header::before { background: var(--site-deep); }
+.site-hero { padding-bottom: 112px; }
+.site-hero::before { background: radial-gradient(640px 270px at 50% 210px, var(--site-glow), transparent 72%), linear-gradient(var(--site-deep), var(--site-deep-low)); }
+.site-start { border-color: transparent; background: radial-gradient(520px 420px at 82% 50%, var(--site-glow), transparent 72%), linear-gradient(120deg, var(--site-deep), var(--site-deep-low)); }
+.site-btn { border-color: var(--site-btn); background: var(--site-btn); color: var(--site-on-btn); }
+.site-btn:hover { border-color: var(--site-btn-hover); background: var(--site-btn-hover); color: var(--site-on-btn); }
+.site-demo, .site-faq, .site-feat, .site-card, .site-dl-card, .site-prose { box-shadow: var(--site-shadow); }
+.site-demo-said { background: var(--site-tint); }
+#features { position: relative; padding: 96px 0; }
+#features::before { background: var(--site-tint); }
+@media (max-width: 760px) { .site-hero { padding-bottom: 72px; } #features { padding: 64px 0; } }

@@ -1,0 +1,55 @@
+/* 官网的取值：页头、首屏与收尾卡用深一档的靛蓝（deep），正文用带主题色的浅底。
+   只由官网在 styles.css 之后加载，连同下面对 morning 中性色的替换；管理页不受影响。 */
+html[data-theme="morning"] {
+  --gleanit-site-bg: #f0f1f9;
+  --gleanit-site-ink: #212440;
+  --gleanit-site-ink-bright: #171a33;
+  --gleanit-site-on-ink: #f6f6fd;
+  --gleanit-site-sub: #565a7b;
+  --gleanit-site-line: #d7d9ec;
+  --gleanit-site-line-strong: #b0b4d6;
+  --gleanit-site-panel: #fbfbfe;
+  --gleanit-site-accent: #4950c2;
+  --gleanit-site-accent-bright: #373ca0;
+  --gleanit-site-tint: #e4e6f5;
+  --gleanit-site-shadow: 0 14px 36px -18px rgb(47 52 104 / 24%);
+  --gleanit-site-btn: #4950c2;
+  --gleanit-site-btn-hover: #373ca0;
+  --gleanit-site-on-btn: #f6f6fd;
+  --gleanit-site-deep: #24274d;
+  --gleanit-site-deep-low: #323768;
+  --gleanit-site-glow: rgb(124 131 242 / 30%);
+  --gleanit-site-deep-ink: #f0f0fb;
+  --gleanit-site-deep-sub: #c0c3e0;
+  --gleanit-site-deep-line: #40457a;
+  --gleanit-site-deep-line-strong: #666ca8;
+  --gleanit-site-deep-panel: #363b6e;
+  --gleanit-site-deep-accent: #b3b8ff;
+
+  --gleanit-void: var(--gleanit-site-bg);
+  --gleanit-ink: var(--gleanit-site-ink);
+  --gleanit-ink-bright: var(--gleanit-site-ink-bright);
+  --gleanit-ink-soft: var(--gleanit-site-ink);
+  --gleanit-ink-support: var(--gleanit-site-sub);
+  --gleanit-ink-subtle: var(--gleanit-site-sub);
+  --gleanit-ink-secondary: var(--gleanit-site-sub);
+  --gleanit-ink-quiet: var(--gleanit-site-sub);
+  --gleanit-ink-muted: var(--gleanit-site-sub);
+  --gleanit-ink-invert: var(--gleanit-site-on-ink);
+  --gleanit-glass-bar: var(--gleanit-site-panel);
+  --gleanit-glass-control: var(--gleanit-site-panel);
+  --gleanit-glass: var(--gleanit-site-panel);
+  --gleanit-surface: var(--gleanit-site-panel);
+  --gleanit-stage-glass: var(--gleanit-site-panel);
+  --gleanit-well: var(--gleanit-site-tint);
+  --gleanit-fill-active: var(--gleanit-site-tint);
+  --gleanit-hairline: var(--gleanit-site-line);
+  --gleanit-border: var(--gleanit-site-line);
+  --gleanit-line-frame: var(--gleanit-site-line);
+  --gleanit-line-rail: var(--gleanit-site-line);
+  --gleanit-line-control: var(--gleanit-site-line-strong);
+  --gleanit-line-mark: var(--gleanit-site-line-strong);
+  --gleanit-ice: var(--gleanit-site-accent);
+  --gleanit-focus: var(--gleanit-site-accent);
+  --gleanit-link-hover: var(--gleanit-site-accent-bright);
+}

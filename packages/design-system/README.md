@@ -14,7 +14,7 @@
 
 ## 发布来源清单
 
-Git tree object ID `e08476f2e00d3a63790d2c29d8abe52e56b11964` 是 Git 对象 ID，不是 SHA-256。2026-11-28 的历史导入提交是 `52c6cd5b3e49cf34481a4f807ae0a9dfe65a484b`；发布来源仍是完整的 `bee7e7bd17dbdf5f2da674034c3d5265c735d0a2`。当前 GleanIt 制品明确包含产品例外：`components/components.css`、`styles.css`、`tokens/base.css`、`tokens/colors.css`、`tokens/optics.css` 是治理面扩展，`scripts/theme.js` 与 `tokens/product.css` 是新增产品文件。其余列出的上游文件保持获批字节。2026-12-12 按 eWave 产品家族定稿统一配色、字体与字标，`components/components.css`、`tokens/colors.css`、`tokens/morning.css`、`tokens/optics.css`、`tokens/product.css`、`tokens/typography.css` 随之改动，`fileSetSha256` 与 `SHA256SUMS` 已重算；上游 `tokens/morning.css` 与 `tokens/typography.css` 因此也成为产品例外。2026-12-26 `components/components.css` 加了工具评分的五档条与几处表单间距，`.gleanit-deflist dd` 加 `position: relative`（开关里看不见的勾选框以它定位，不再把页面撑长），摘要随之重算。下面的 `fileSetSha256` 锁定含这些已记录例外的本地发布制品，按排序后的 `path\0sha256\n` 行计算。
+Git tree object ID `e08476f2e00d3a63790d2c29d8abe52e56b11964` 是 Git 对象 ID，不是 SHA-256。2026-11-28 的历史导入提交是 `52c6cd5b3e49cf34481a4f807ae0a9dfe65a484b`；发布来源仍是完整的 `bee7e7bd17dbdf5f2da674034c3d5265c735d0a2`。当前 GleanIt 制品明确包含产品例外：`components/components.css`、`styles.css`、`tokens/base.css`、`tokens/colors.css`、`tokens/optics.css` 是治理面扩展，`scripts/theme.js` 与 `tokens/product.css` 是新增产品文件。其余列出的上游文件保持获批字节。2026-12-12 按 eWave 产品家族定稿统一配色、字体与字标，`components/components.css`、`tokens/colors.css`、`tokens/morning.css`、`tokens/optics.css`、`tokens/product.css`、`tokens/typography.css` 随之改动，`fileSetSha256` 与 `SHA256SUMS` 已重算；上游 `tokens/morning.css` 与 `tokens/typography.css` 因此也成为产品例外。2026-12-26 `components/components.css` 加了工具评分的五档条与几处表单间距，`.gleanit-deflist dd` 加 `position: relative`（开关里看不见的勾选框以它定位，不再把页面撑长），摘要随之重算。2026-12-27 新增 `tokens/site.css`，是官网自己的一组取值。下面的 `fileSetSha256` 锁定含这些已记录例外的本地发布制品，按排序后的 `path\0sha256\n` 行计算。
 
 <!-- design-source-v1 -->
 ```json
@@ -24,7 +24,7 @@ Git tree object ID `e08476f2e00d3a63790d2c29d8abe52e56b11964` 是 Git 对象 ID�
   "directory": "Quetzalcoatl design system",
   "commit": "bee7e7bd17dbdf5f2da674034c3d5265c735d0a2",
   "gitTree": "e08476f2e00d3a63790d2c29d8abe52e56b11964",
-  "fileSetSha256": "f959a2739354670c181cb2a315f71e9c3083f3e928a74c1085721c409ce897a3",
+  "fileSetSha256": "71b365b98979cd103274747992b039a611fa3268bfce47c22bbeda9f955abd24",
   "files": [
     {
       "path": "components/components.css",
@@ -117,6 +117,11 @@ Git tree object ID `e08476f2e00d3a63790d2c29d8abe52e56b11964` 是 Git 对象 ID�
       "sha256": "2c29e1087264fd963753e7e66bb3a72e68f4e59e3fe5ffc9e13f1f75f7c0eefa"
     },
     {
+      "path": "tokens/site.css",
+      "bytes": 2443,
+      "sha256": "a7a04ff8d1a2a05dfc9d7eea4dead3e75bfe02f68647368b838a216a681560b5"
+    },
+    {
       "path": "tokens/typography.css",
       "bytes": 2966,
       "sha256": "c2fd45bc50c3f010f095a2fed14a08fea1fef574d94d5fba8595181d84394f8a"
@@ -139,7 +144,8 @@ GleanIt 是家族里的深色产品。定稿只规定下面几项，其余版式
 - **字标：** 「Glean」用身份色、「It」用文字色，Sora 500，字距 -0.02em。
 - **标志：** 卷起的浪在蓝紫色日食前（产品家族复古未来标志），源文件与位图见仓库根的 `design/brand/`。
 - **状态：** 不用状态圆点。状态词是等宽文字，中性用次要色，需要人的用琥珀；导航旁的信号是琥珀短词。
-- **背景：** 产品页面（官网、各端治理面）是纯底色，不放光学地平线，也不放橙、紫锥形光与暖色光带（原 `tokens/dusk.css` 已删）；层次只靠分隔线与留白。`.gleanit-optical-horizon` 只留给本目录 `Showcase.html` 演示原始光学。
+- **官网：** 页头、首屏与收尾卡用深靛蓝，带一点身份色的光；正文用浅底，卡片再亮一档。取值只在 `tokens/site.css`。
+- **背景：** 治理面是纯底色，不放光学地平线，也不放橙、紫锥形光与暖色光带（原 `tokens/dusk.css` 已删）；层次只靠分隔线与留白。`.gleanit-optical-horizon` 只留给本目录 `Showcase.html` 演示原始光学。
 
 身份色沿用历史 token 名 `--gleanit-ice`（信号「已验证、激活、焦点」），字标另有别名 `--gleanit-identity`。琥珀 `#E5A03D` 仍是唯一的提醒色。
 

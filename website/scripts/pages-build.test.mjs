@@ -7,9 +7,11 @@ const output = new URL('../pages-build/client/', import.meta.url);
 const read = (name) => readFileSync(new URL(name, output), 'utf8');
 const canonical = 'https://gleanit.causally.xyz';
 
-test('the shipped styles hold one dark palette', () => {
+test('every page uses the light palette, whatever the system prefers', () => {
   const css = readdirSync(new URL('assets/', output)).filter(f => f.endsWith('.css')).map(f => read(`assets/${f}`)).join('\n');
-  assert.doesNotMatch(css, /morning|prefers-color-scheme|\[data-theme/i);
+  assert.match(css, /\[data-theme="?morning/);
+  assert.doesNotMatch(css, /prefers-color-scheme/i);
+  for (const page of ['index.html', 'en/index.html', 'docs/index.html']) assert.match(read(page), /<html[^>]*data-theme="morning"/);
 });
 
 test('footer destinations and home sections exist in the static output in both languages', () => {

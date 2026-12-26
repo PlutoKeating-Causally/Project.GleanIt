@@ -4,6 +4,7 @@ import { isRouteErrorResponse, Link, Links, Meta, Outlet, Scripts, ScrollRestora
 import sora400 from "@design/fonts/sora-latin-400-normal.woff2?url";
 import sora500 from "@design/fonts/sora-latin-500-normal.woff2?url";
 import opticsSrc from "@design/scripts/optics.js?url&no-inline";
+import paletteHref from "@design/tokens/site.css?url";
 import systemHref from "@design/styles.css?url";
 import { PageHead } from "./components/Family";
 import { Grain, SiteShell } from "./components/SiteShell";
@@ -21,6 +22,7 @@ export function links() {
     { rel: "preload", href: sora500, as: "font", type: "font/woff2", crossOrigin: "anonymous" as const },
     { rel: "preload", href: sora400, as: "font", type: "font/woff2", crossOrigin: "anonymous" as const },
     { rel: "stylesheet", href: systemHref },
+    { rel: "stylesheet", href: paletteHref },
     { rel: "stylesheet", href: familyHref },
     { rel: "stylesheet", href: siteHref },
   ];
@@ -48,7 +50,7 @@ export function Layout({ children }: { children: ReactNode }) {
   const enHref = `${SITE_ORIGIN}${alternatePath(pathname, "en")}`;
   useOpticsOnNavigation(pathname);
   return (
-    <html lang={HTML_LANG[lang]} dir="ltr">
+    <html lang={HTML_LANG[lang]} dir="ltr" data-theme="morning">
       <head>
         <meta charSet="utf-8" />
         <meta name="viewport" content="width=device-width, initial-scale=1" />

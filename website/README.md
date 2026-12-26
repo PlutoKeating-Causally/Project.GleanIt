@@ -19,7 +19,7 @@ GleanIt 的静态官网。Pages 提供官网和安装脚本；发行接口由 re
 
 ## 视觉语言
 
-配色、字体与组件来自 `../packages/design-system`：深色底 `#161827`、文字 `#E9E7F2`、身份色 `#9097F5`，Sora 加 Noto Sans SC，官网只有这一套深色。版面骨架与 Causally Inc. 其他产品的官网相同：页头（字标、怎么用、能做什么、常见问题、下载、中英切换）、首页各段的次序、下载卡、关于我们、隐私政策和条款的版式，以及页脚。
+配色、字体与组件来自 `../packages/design-system`：页头、首屏与收尾卡是深靛蓝 `#24274D`，正文是带主题色的浅底 `#F0F1F9`，身份色在浅底上用 `#4950C2`、深底上用 `#B3B8FF`，取值都在 `../packages/design-system/tokens/site.css`；Sora 加 Noto Sans SC，官网只有这一套配色。版面骨架与 Causally Inc. 其他产品的官网相同：页头（字标、怎么用、能做什么、常见问题、下载、中英切换）、首页各段的次序、下载卡、关于我们、隐私政策和条款的版式，以及页脚。
 
 - 骨架：`app/family.css`，尺寸写像素，颜色与字体由开头的 `--site-*` 变量引用设计系统的 token。元素上的 `data-skel` 供跨站对齐检查。
 - 样式：`app/root.tsx` 直接引入设计系统的 `styles.css`（tokens 与全部 `.gleanit-*` 组件）。
