@@ -24,6 +24,7 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <Content Include="$(ApplicationIcon)" Link="gleanit.ico" CopyToOutputDirectory="PreserveNewest" />
     <PackageReference Include="Microsoft.WindowsAppSDK" Version="1.7.260224002" />
   </ItemGroup>
 
