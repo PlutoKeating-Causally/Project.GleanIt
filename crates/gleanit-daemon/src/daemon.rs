@@ -3012,11 +3012,9 @@ mod product_token_recovery_boundary_tests {
                 state.persisted.root_pubkey()?,
             )
         };
-        crate::registry_pins::LocalPins::at(&home.0).confirm(
-            &[42; 32],
-            agent_id,
-            &root,
-            &gleanit_crypto::roster::Checkpoint::default(),
+        fs::write(
+            home.0.join(crate::product_connections::TEST_OWNER),
+            gleanit_crypto::hex_encode(&[42; 32]),
         )?;
         // Use the production master IPC handler to persist an actual management
         // record, not an arbitrary blob carrying the same prefix.

@@ -35,7 +35,7 @@ const KEEP_OPEN_EVERY: Duration = Duration::from_secs(5);
 impl Network {
     pub async fn bind(actor: &Actor, registry: Option<&Arc<RegistryWitness>>) -> Result<Self> {
         // 没有登录会话就不绑定直连节点。
-        if actor.session.is_none() {
+        if actor.session.get().is_none() {
             return Err(error("auth_required"));
         }
         let core = actor.core.upgrade().ok_or_else(|| error("stopped"))?;

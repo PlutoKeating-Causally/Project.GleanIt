@@ -6,13 +6,14 @@ pub use controller::pairing::{Invitation, PairCommand, PairStatus};
 pub mod login;
 mod operation;
 
+use crate::account_session::AccountSession;
 use gleanit_fabric::ControlPlaneConfig;
 use gleanit_types::{AgentId, DeviceId, GleanItError, Result};
 use serde::{Deserialize, Serialize};
 use std::{
     fmt,
     sync::{
-        Arc, Mutex,
+        Arc, Mutex, OnceLock,
         atomic::{AtomicU64, Ordering},
         mpsc,
     },
@@ -137,6 +138,8 @@ pub(crate) struct Controller {
     cancel: tokio::sync::mpsc::Sender<Request>,
     status: Arc<Mutex<Status>>,
     opened: Arc<Opened>,
+    /// 和账号线程是同一份：登录时打开，之后不换。
+    session: Arc<OnceLock<Arc<AccountSession>>>,
 }
 /// 界面隔了一阵又来问状态，就是用户打开了它。
 #[derive(Default)]
@@ -152,6 +155,15 @@ impl Controller {
             .lock()
             .map(|s| s.clone())
             .map_err(|_| error("status unavailable"))
+    }
+    /// 登录确认过的账号，接产品时认的就是它。
+    pub(crate) fn confirmed_owner(&self, agent: AgentId, root: &[u8; 32]) -> Result<[u8; 32]> {
+        self.session
+            .get()
+            .and_then(|session| session.confirmed_owner(agent, root).ok())
+            .ok_or_else(|| GleanItError::PermissionDenied {
+                detail: "这台机器还没有登录确认过的账号".into(),
+            })
     }
     /// 用户正看着界面。隔了一阵才又来看，就立刻去问一次云端。
     pub(crate) fn looked_at(&self) {

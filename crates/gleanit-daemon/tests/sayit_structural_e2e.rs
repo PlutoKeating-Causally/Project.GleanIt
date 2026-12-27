@@ -409,7 +409,7 @@ fn start(
     server: &product::Server,
 ) -> Result<(DaemonHandle, IpcClient), Box<dyn Error>> {
     let (daemon, client) = product::start(home, server)?;
-    product::connect(home, &daemon, &client, json!({"project_ids":null}));
+    product::connect(home, &client, json!({"project_ids":null}));
     Ok((daemon, client))
 }
 

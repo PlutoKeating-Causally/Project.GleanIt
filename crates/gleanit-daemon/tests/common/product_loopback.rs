@@ -2,11 +2,11 @@
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic, dead_code)]
 
 use base64::{Engine as _, engine::general_purpose::URL_SAFE_NO_PAD};
-use gleanit_crypto::{AccountRootKey, hex_decode_fixed, hex_encode, roster::Checkpoint};
+use gleanit_crypto::hex_encode;
 use gleanit_daemon::{
-    DaemonConfig, DaemonHandle, GleanItDaemon, IpcClient, IpcRequest, registry_pins::LocalPins,
+    DaemonConfig, DaemonHandle, GleanItDaemon, IpcClient, IpcRequest,
+    product_connections::TEST_OWNER,
 };
-use gleanit_fabric::registry_witness::RegistryPinStore;
 use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
 use std::{
@@ -319,24 +319,11 @@ pub fn start(
     let client = IpcClient::connect_from_home(home)?.ok_or("missing IPC")?;
     Ok((daemon, client))
 }
-pub fn pin(home: &Path, daemon: &DaemonHandle) {
-    let keys: Value =
-        serde_json::from_slice(&fs::read(home.join("identity/keys.json")).unwrap()).unwrap();
-    let root = AccountRootKey::from_bytes(
-        hex_decode_fixed::<32>("root", keys["root_key_hex"].as_str().unwrap()).unwrap(),
-    );
-    let pins = LocalPins::at(home);
-    let owner = Sha256::digest(SUB).into();
-    if RegistryPinStore::load(&pins, &owner, daemon.runtime_info().agent_id).is_ok() {
-        return;
-    }
-    pins.confirm(
-        &owner,
-        daemon.runtime_info().agent_id,
-        &root.verifying_key_bytes().unwrap(),
-        &Checkpoint::default(),
-    )
-    .unwrap();
+pub fn pin(home: &Path) {
+    own(home, &Sha256::digest(SUB).into());
+}
+pub fn own(home: &Path, owner: &[u8; 32]) {
+    fs::write(home.join(TEST_OWNER), hex_encode(owner)).unwrap();
 }
 pub fn call(client: &IpcClient, command: Value) -> Value {
     call_for(client, "glean_it_structure", command)
@@ -368,8 +355,8 @@ pub fn authorize_for(client: &IpcClient, operation: Value, purpose: &str) -> Val
     )
 }
 /// 同意把一部分交回去的连接。
-pub fn connect_giving_back(home: &Path, daemon: &DaemonHandle, client: &IpcClient) {
-    pin(home, daemon);
+pub fn connect_giving_back(home: &Path, client: &IpcClient) {
+    pin(home);
     let begun = call(
         client,
         json!({"action":"begin","kind":"connect","resource_scope":{"project_ids":null},"give_back":true}),
@@ -381,8 +368,8 @@ pub fn connect_giving_back(home: &Path, daemon: &DaemonHandle, client: &IpcClien
     assert_eq!(reply["data"]["state"], "active", "{reply}");
     assert_eq!(reply["data"]["give_back"], true, "{reply}");
 }
-pub fn connect(home: &Path, daemon: &DaemonHandle, client: &IpcClient, scope: Value) {
-    pin(home, daemon);
+pub fn connect(home: &Path, client: &IpcClient, scope: Value) {
+    pin(home);
     let op = begin(client, "connect", Some(scope));
     let reply = authorize(client, op);
     assert_eq!(reply["data"]["state"], "active", "{reply}");

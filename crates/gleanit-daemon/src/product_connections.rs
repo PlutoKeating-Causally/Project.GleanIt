@@ -17,13 +17,16 @@ use crate::{
     product_tokens::{
         ProductConnectionId, ProductTarget, ProductToken, ProductTokenFamily, ProductTokenVault,
     },
-    registry_pins::LocalPins,
 };
 
 pub use crate::product_tokens::ProductTokenPurpose as Purpose;
 
 /// 交回 SayIt、向 JellIt 写反馈都还没有可用的对端：正式版不新建这两种。
 const EVERYTHING_OPEN: bool = cfg!(feature = "product-test-support");
+
+/// 只在测试里有：不经登录，直接指定是哪个账号。
+#[cfg(any(test, feature = "product-test-support"))]
+pub const TEST_OWNER: &str = "product-test-owner";
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -569,14 +572,25 @@ impl SharedDaemonCore {
         result
     }
 
+    /// 登录时确认过的账号，全程只有账号那一处记着。
+    fn product_owner(&self, agent: AgentId, root: &[u8; 32]) -> Result<[u8; 32]> {
+        #[cfg(any(test, feature = "product-test-support"))]
+        if let Ok(owner) = std::fs::read_to_string(self.config.gleanit_home.join(TEST_OWNER)) {
+            return gleanit_crypto::hex_decode_fixed("owner", &owner);
+        }
+        self.account
+            .get()
+            .ok_or_else(|| denied("账号还没有准备好"))?
+            .confirmed_owner(agent, root)
+    }
     fn product_pin(&self, state: &DaemonMutableState) -> Result<(AgentId, String, String)> {
         let agent = state.kernel.spine().agent_id();
         if agent != self.runtime_info.agent_id {
             return Err(storage());
         }
         let root = state.persisted.root_pubkey()?;
-        let owner = LocalPins::at(&self.config.gleanit_home).owner_hash(agent, &root)?;
-        Ok((agent, hex_encode(&root), owner))
+        let owner = self.product_owner(agent, &root)?;
+        Ok((agent, hex_encode(&root), hex_encode(&owner)))
     }
 
     fn product_record(

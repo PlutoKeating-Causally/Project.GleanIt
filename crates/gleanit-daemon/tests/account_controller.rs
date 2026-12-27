@@ -212,6 +212,37 @@ fn public_pair_transfers_material_restarts_adopts_and_acknowledges_without_ident
     Ok(())
 }
 
+/// 正式登录走完，接产品的那一侧就认得这个账号，重启之后也一样。
+#[test]
+fn product_connections_see_the_account_that_logged_in() -> TestResult {
+    use gleanit_daemon::{IpcClient, IpcRequest, IpcResponse};
+    let acts = |home: &Home| -> Result<Vec<String>, Box<dyn std::error::Error>> {
+        let client = IpcClient::connect_from_home(&home.0)?.ok_or("no daemon")?;
+        let IpcResponse::SeaProducts(view) = client.call(&IpcRequest::SeaProducts)? else {
+            return Err("unexpected reply".into());
+        };
+        Ok(view
+            .products
+            .iter()
+            .flat_map(|row| &row.buttons)
+            .map(|button| format!("{:?}", button.act))
+            .collect())
+    };
+    let fixture = Fixture::new()?;
+    let home = Home::new()?;
+    assert!(home.cli(&["up"])?.status.success());
+    assert_eq!(acts(&home)?, ["Login", "Login"]);
+    assert_eq!(
+        successful(fixture.login(&home)?)?["state"],
+        "registry_active"
+    );
+    assert_eq!(acts(&home)?, ["Connect", "Connect"]);
+    assert!(home.cli(&["down"])?.status.success());
+    assert!(home.cli(&["up"])?.status.success());
+    assert_eq!(acts(&home)?, ["Connect", "Connect"]);
+    Ok(())
+}
+
 #[test]
 fn losing_the_account_store_only_asks_for_a_new_login() -> TestResult {
     let fixture = Fixture::new()?;

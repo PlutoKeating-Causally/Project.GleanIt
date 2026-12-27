@@ -426,6 +426,10 @@ impl AccountSession {
     ) -> SessionResult<()> {
         self.inner.store()?.confirm_pin(agent, root, checkpoint)
     }
+    /// 登录确认过、并且锚着本机这把根的那个账号。登录过期不改变是谁，断网也读得到。
+    pub fn confirmed_owner(&self, agent: AgentId, root: &[u8; 32]) -> SessionResult<[u8; 32]> {
+        self.inner.store()?.confirmed_owner(agent, root)
+    }
     /// Captures authority + verified owner; request `sub` can never choose an owner.
     pub fn pin_store(&self) -> SessionResult<AccountPinStore> {
         let owner = self.inner.store()?.pin_owner()?;

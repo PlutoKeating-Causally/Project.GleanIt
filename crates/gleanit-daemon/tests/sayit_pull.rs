@@ -303,7 +303,7 @@ fn start(
     server: &product::Server,
 ) -> Result<(DaemonHandle, IpcClient), Box<dyn Error>> {
     let (daemon, client) = product::start(home, server)?;
-    product::connect(home, &daemon, &client, json!({"project_ids":null}));
+    product::connect(home, &client, json!({"project_ids":null}));
     Ok((daemon, client))
 }
 
@@ -1518,8 +1518,7 @@ fn each_data_http_releases_global_lock_gates_management_and_fences_late_results(
             1
         );
         assert_eq!(server.remote.lock().map_err(|_| "lock")?.oauth_requests, 2);
-        let db = rusqlite::Connection::open(home.join("fabric/registry-trust.sqlite3"))?;
-        db.execute("UPDATE pins SET sub=?", ["11".repeat(32)])?;
+        product::own(&home, &[0x11; 32]);
         *server.pause.lock().map_err(|_| "lock")? = None;
         let result = pending.join().map_err(|_| "thread")??;
         assert_eq!(serde_json::to_value(result)?["kind"], "error");
@@ -1531,10 +1530,7 @@ fn each_data_http_releases_global_lock_gates_management_and_fences_late_results(
             // Ack is already in flight; its earlier local commit is retained, not rolled back.
             assert_eq!(connection(&home)?["cursor"], 1);
         }
-        db.execute(
-            "UPDATE pins SET sub=?",
-            [gleanit_crypto::hex_encode(&Sha256::digest(product::SUB))],
-        )?;
+        product::pin(&home);
         assert_eq!(
             product::call(&client, json!({"action":"status"}))["data"]["state"],
             "active"

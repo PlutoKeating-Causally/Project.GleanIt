@@ -95,8 +95,8 @@ fn personal_token_connect_is_hard_stopped_before_any_business_request() {
 #[cfg(feature = "product-test-support")]
 mod lifecycle {
     use super::*;
-    use gleanit_crypto::{AccountRootKey, hex_decode_fixed, roster::Checkpoint};
-    use gleanit_daemon::{DaemonHandle, registry_pins::LocalPins};
+    use gleanit_crypto::hex_decode_fixed;
+    use gleanit_daemon::{DaemonHandle, product_connections::TEST_OWNER};
     use sha2::{Digest, Sha256};
     use std::{
         io::{Read, Write},
@@ -339,20 +339,11 @@ mod lifecycle {
         let client = IpcClient::connect_from_home(&home.0).unwrap().unwrap();
         (daemon, client)
     }
-    fn pin(home: &Home, daemon: &DaemonHandle) {
-        let keys: Value =
-            serde_json::from_slice(&fs::read(home.0.join("identity/keys.json")).unwrap()).unwrap();
-        let root = AccountRootKey::from_bytes(
-            hex_decode_fixed::<32>("root", keys["root_key_hex"].as_str().unwrap()).unwrap(),
-        );
-        LocalPins::at(&home.0)
-            .confirm(
-                &Sha256::digest(SUB).into(),
-                daemon.runtime_info().agent_id,
-                &root.verifying_key_bytes().unwrap(),
-                &Checkpoint::default(),
-            )
-            .unwrap();
+    fn pin(home: &Home) {
+        own(home, &Sha256::digest(SUB).into());
+    }
+    fn own(home: &Home, owner: &[u8; 32]) {
+        fs::write(home.0.join(TEST_OWNER), gleanit_crypto::hex_encode(owner)).unwrap();
     }
     fn call(client: &IpcClient, command: Value) -> Value {
         call_for(client, "behavior", command)
@@ -389,7 +380,7 @@ mod lifecycle {
         let home = Home::new();
         let server = Server::new();
         let (mut daemon, client) = start(&home, &server);
-        pin(&home, &daemon);
+        pin(&home);
         let cli = |args: &[&str]| {
             std::process::Command::new(env!("CARGO_BIN_EXE_glit"))
                 .args(args)
@@ -476,7 +467,7 @@ mod lifecycle {
         let home = Home::new();
         let server = Server::new();
         let (mut daemon, client) = start(&home, &server);
-        pin(&home, &daemon);
+        pin(&home);
         let op = begin(&client, "connect");
         let before = rows(&home);
         let db = rusqlite::Connection::open(home.0.join("spine/spine.sqlite")).unwrap();
@@ -502,7 +493,7 @@ mod lifecycle {
         let home = Home::new();
         let server = Server::new();
         let (mut daemon, client) = start(&home, &server);
-        pin(&home, &daemon);
+        pin(&home);
         let op = begin(&client, "connect");
         server.state.lock().unwrap().drop_reply = true;
         assert_eq!(authorize(&client, op.clone())["kind"], "error");
@@ -530,7 +521,7 @@ mod lifecycle {
         let home = Home::new();
         let server = Server::new();
         let (mut daemon, client) = start(&home, &server);
-        pin(&home, &daemon);
+        pin(&home);
         let create = json!({"action":"begin","kind":"connect","resource_scope":{"project_ids":["project-a"]}});
         let op =
             call_for(&client, "glean_it_structure", create.clone())["data"]["operation"].clone();
@@ -584,7 +575,7 @@ mod lifecycle {
         let home = Home::new();
         let server = Server::new();
         let (mut daemon, client) = start(&home, &server);
-        pin(&home, &daemon);
+        pin(&home);
         let operation = begin(&client, "connect");
         server.state.lock().unwrap().drop_reply = true;
         let lost = authorize(&client, operation.clone());
@@ -632,7 +623,7 @@ mod lifecycle {
         let home = Home::new();
         let server = Server::new();
         let (mut daemon, client) = start(&home, &server);
-        pin(&home, &daemon);
+        pin(&home);
         let operation = begin(&client, "connect");
         let mut wrong = operation.clone();
         wrong["agent_id"] = json!(uuid::Uuid::new_v4());
@@ -713,7 +704,7 @@ mod lifecycle {
         let home = Home::new();
         let server = Server::new();
         let (mut daemon, client) = start(&home, &server);
-        pin(&home, &daemon);
+        pin(&home);
         let create = begin(&client, "connect");
         assert_eq!(authorize(&client, create)["data"]["generation"], 1);
         let rotate = begin(&client, "reauthorize");
@@ -733,7 +724,7 @@ mod lifecycle {
             let home = Home::new();
             let server = Server::new();
             let (mut daemon, client) = start(&home, &server);
-            pin(&home, &daemon);
+            pin(&home);
             if kind == "reauthorize" {
                 let op = begin(&client, "connect");
                 assert_eq!(authorize(&client, op)["data"]["generation"], 1);
@@ -771,7 +762,7 @@ mod lifecycle {
         let home = Home::new();
         let server = Server::new();
         let (mut daemon, client) = start(&home, &server);
-        pin(&home, &daemon);
+        pin(&home);
         let op = begin(&client, "connect");
         let before = rows(&home);
         let intent = opened_record(&home);
@@ -796,7 +787,7 @@ mod lifecycle {
             let home = Home::new();
             let server = Server::new();
             let (mut daemon, client) = start(&home, &server);
-            pin(&home, &daemon);
+            pin(&home);
             let resource = if purpose == "glean_it_structure" {
                 json!({"project_ids":["project-a","project-b"]})
             } else {
@@ -869,32 +860,18 @@ mod lifecycle {
     }
 
     #[test]
-    fn ambiguous_pin_wrong_root_and_changed_owner_fail_closed() {
-        for mutation in ["root", "owner", "ambiguous"] {
+    fn missing_or_changed_owner_fails_closed() {
+        for changed in [false, true] {
             let home = Home::new();
             let server = Server::new();
             let (mut daemon, client) = start(&home, &server);
-            pin(&home, &daemon);
+            pin(&home);
             let op = begin(&client, "connect");
             let before = rows(&home);
-            let db =
-                rusqlite::Connection::open(home.0.join("fabric/registry-trust.sqlite3")).unwrap();
-            match mutation {
-                "root" => {
-                    db.execute("UPDATE pins SET root=?", ["00".repeat(32)])
-                        .unwrap();
-                }
-                "owner" => {
-                    db.execute("UPDATE pins SET sub=?", ["11".repeat(32)])
-                        .unwrap();
-                }
-                _ => {
-                    db.execute(
-                        "INSERT INTO pins SELECT ?,agent,root,height,tip FROM pins",
-                        ["22".repeat(32)],
-                    )
-                    .unwrap();
-                }
+            if changed {
+                own(&home, &[0x11; 32]);
+            } else {
+                fs::remove_file(home.0.join(TEST_OWNER)).unwrap();
             }
             assert_eq!(authorize(&client, op.clone())["kind"], "error");
             assert_eq!(cancel(&client, op)["kind"], "error");
@@ -910,7 +887,7 @@ mod lifecycle {
         let home = Home::new();
         let server = Server::new();
         let (mut daemon, client) = start(&home, &server);
-        pin(&home, &daemon);
+        pin(&home);
         let op = begin(&client, "connect");
         assert_eq!(authorize(&client, op)["data"]["generation"], 1);
         let rotate = begin(&client, "reauthorize");
@@ -932,7 +909,7 @@ mod lifecycle {
         let home = Home::new();
         let server = Server::new();
         let (mut daemon, client) = start(&home, &server);
-        pin(&home, &daemon);
+        pin(&home);
         let op = begin(&client, "connect");
         assert_eq!(authorize(&client, op)["data"]["state"], "active");
         let revoke = begin(&client, "disconnect");
@@ -977,7 +954,7 @@ mod lifecycle {
         let home = Home::new();
         let server = Server::new();
         let (mut daemon, client) = start(&home, &server);
-        pin(&home, &daemon);
+        pin(&home);
         let op = begin(&client, "connect");
         let before = rows(&home);
         let intent = opened_record(&home);
@@ -1005,9 +982,7 @@ mod lifecycle {
             2,
             "competing operation cannot redeem another grant"
         );
-        let db = rusqlite::Connection::open(home.0.join("fabric/registry-trust.sqlite3")).unwrap();
-        db.execute("UPDATE pins SET sub=?", ["11".repeat(32)])
-            .unwrap();
+        own(&home, &[0x11; 32]);
         server.pause.store(false, Ordering::Relaxed);
         assert_eq!(pending.join().unwrap()["kind"], "error");
         assert_only_attempt_advanced(&home, &before, intent);
@@ -1020,7 +995,7 @@ mod lifecycle {
         let home = Home::new();
         let server = Server::new();
         let (mut daemon, client) = start(&home, &server);
-        pin(&home, &daemon);
+        pin(&home);
         let script = r#"
 import os,sys,socket,subprocess,pty,select,time,json,urllib.parse,termios
 root,binary,home=sys.argv[1:]
@@ -1174,9 +1149,7 @@ print('CLI deny/accept/status: hidden callback, fixed scope, output canaries abs
                 .unwrap(),
         );
         let _daemon = GleanItDaemon::start(config).unwrap();
-        if !home.0.join("fabric/registry-trust.sqlite3").exists() {
-            pin(&home, &_daemon);
-        }
+        pin(&home);
         fs::write(home.0.join("ready"), b"ready").unwrap();
         loop {
             thread::park();
@@ -1188,7 +1161,7 @@ print('CLI deny/accept/status: hidden callback, fixed scope, output canaries abs
         let home = Home::new();
         let server = Server::new();
         let (mut daemon, client) = start(&home, &server);
-        pin(&home, &daemon);
+        pin(&home);
         let op = begin(&client, "connect");
         let proof = request(
             json!({"purpose":"behavior","command":{"action":"authorize","operation":op,"owner":{"code":"owner","verifier":"VERIFIER_CANARY_task2b3"},"grant":{"code":"business","verifier":"VERIFIER_CANARY_task2b3"}}}),

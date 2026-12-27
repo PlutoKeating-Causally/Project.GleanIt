@@ -228,7 +228,7 @@ fn a_record_becomes_one_memory_that_follows_its_source() -> TestResult {
         )?),
     );
     let (daemon, client) = product::start(&home, &server)?;
-    product::connect(&home, &daemon, &client, json!({"project_ids": null}));
+    product::connect(&home, &client, json!({"project_ids": null}));
     pull(&client)?;
 
     let kept = memories(&client)?;
@@ -351,7 +351,7 @@ fn what_he_knows_goes_back_sealed_only_after_the_owner_agrees() -> TestResult {
         "sea_entry_mute",
         json!({"id": quiet, "muted": true}),
     )?;
-    product::connect_giving_back(&home, &daemon, &client);
+    product::connect_giving_back(&home, &client);
 
     // 接口还没开：拉取照常，一条都不交。
     lock(&state)?.closed = true;
@@ -620,7 +620,7 @@ fn what_he_knows_goes_back_sealed_only_after_the_owner_agrees() -> TestResult {
     assert_eq!(giving["given"], json!([]));
     assert_eq!(giving["generation"], Value::Null);
     assert!(giving["refused"].as_array().is_some_and(|r| !r.is_empty()));
-    product::connect_giving_back(&home, &daemon, &client);
+    product::connect_giving_back(&home, &client);
     let view = ask(
         &client,
         "product_giving",

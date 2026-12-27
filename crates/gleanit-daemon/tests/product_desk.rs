@@ -158,7 +158,7 @@ fn jellit_is_linked_paused_and_disconnected_from_the_buttons() -> TestResult {
     std::fs::write(&enrolled, "{}")?;
     assert_eq!(until(&client, "没接")?["buttons"][0]["label"], "重新登录");
     std::fs::remove_file(&enrolled)?;
-    product::pin(&home, &daemon);
+    product::pin(&home);
     for text in ["「薛哥」指的是陈雪", "不吃香菜"] {
         ask(
             &client,

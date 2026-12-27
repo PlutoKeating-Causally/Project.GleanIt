@@ -35,10 +35,7 @@ impl Actor {
         passphrase: Option<String>,
     ) -> Result<Reply> {
         self.reconcile(None, false).await?;
-        let session = self
-            .session
-            .as_ref()
-            .ok_or_else(|| error("auth_required"))?;
+        let session = self.session.get().ok_or_else(|| error("auth_required"))?;
         let access = session.access().await.map_err(session_error)?;
         let registry = self
             .registry

@@ -82,6 +82,17 @@ impl Store {
             params![pin.profile.authority.as_slice(),pin.owner.as_slice(),pin.agent.to_string(),encoded])?;
         Ok(())
     }
+    pub(super) fn confirmed_owner(
+        &self,
+        agent: AgentId,
+        root: &[u8; 32],
+    ) -> SessionResult<[u8; 32]> {
+        let owner = self.current()?.ok_or(SessionError::AuthRequired)?.subject;
+        self.load_pin(&owner, agent)?
+            .filter(|pin| pin.root == *root)
+            .map(|pin| pin.owner)
+            .ok_or(SessionError::PinConflict)
+    }
     pub(super) fn confirm_pin(
         &mut self,
         agent: AgentId,

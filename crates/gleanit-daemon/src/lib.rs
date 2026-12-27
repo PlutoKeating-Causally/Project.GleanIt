@@ -32,7 +32,6 @@ pub mod product_desk;
 pub mod product_giving;
 pub mod product_tokens;
 pub mod reflection;
-pub mod registry_pins;
 mod sayit_memory;
 pub mod sayit_pull;
 pub mod sea_archive;

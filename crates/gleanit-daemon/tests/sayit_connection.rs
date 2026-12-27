@@ -44,7 +44,7 @@ fn only_a_token_meant_for_this_client_alone_is_sent_on() -> TestResult {
     let home = root.join("h");
     let server = serve()?;
     let (daemon, client) = product::start(&home, &server)?;
-    product::pin(&home, &daemon);
+    product::pin(&home);
     let operation = product::begin(&client, "connect", everything());
     let set = |audience: Option<Value>| -> TestResult {
         server.remote.lock().map_err(|_| "remote")?.audience = audience;
@@ -83,7 +83,7 @@ fn a_product_that_is_not_open_yet_leaves_nothing_stuck() -> TestResult {
     let home = root.join("h");
     let server = serve()?;
     let (daemon, client) = product::start(&home, &server)?;
-    product::pin(&home, &daemon);
+    product::pin(&home);
     let answer = |reply: Option<(u16, Value)>| -> TestResult {
         server.remote.lock().map_err(|_| "remote")?.management = reply;
         Ok(())
@@ -133,7 +133,7 @@ fn disconnecting_in_sayit_first_still_lets_him_let_go_here() -> TestResult {
     let home = root.join("h");
     let server = serve()?;
     let (daemon, client) = product::start(&home, &server)?;
-    product::connect(&home, &daemon, &client, json!({"project_ids": null}));
+    product::connect(&home, &client, json!({"project_ids": null}));
 
     // 对方说状态变过，但连接还在：换一个操作键，下一次就能断开。
     let operation = product::begin(&client, "disconnect", None);
@@ -167,7 +167,7 @@ fn letting_go_of_only_this_machine_needs_no_network() -> TestResult {
     let home = root.join("h");
     let server = serve()?;
     let (daemon, client) = product::start(&home, &server)?;
-    product::connect_giving_back(&home, &daemon, &client);
+    product::connect_giving_back(&home, &client);
     let _pending = product::begin(&client, "disconnect", None);
     let before = {
         let remote = server.remote.lock().map_err(|_| "remote")?;

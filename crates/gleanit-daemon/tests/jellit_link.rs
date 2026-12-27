@@ -129,7 +129,7 @@ fn jellit_gets_what_he_remembers_and_tells_what_got_done() -> TestResult {
         Err(_) => product::response(500, json!({})),
     })?;
     let (daemon, client) = product::start(&home, &server)?;
-    product::pin(&home, &daemon);
+    product::pin(&home);
     for text in ["「薛哥」指的是陈雪", "不吃香菜"] {
         ask(
             &client,

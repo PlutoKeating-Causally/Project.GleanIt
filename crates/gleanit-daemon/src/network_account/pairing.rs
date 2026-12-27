@@ -335,10 +335,7 @@ impl Actor {
         &self,
         invitation: Option<&Invitation>,
     ) -> Result<crate::account_session::AccountAccess> {
-        let session = self
-            .session
-            .as_ref()
-            .ok_or_else(|| error("auth_required"))?;
+        let session = self.session.get().ok_or_else(|| error("auth_required"))?;
         if let Some(invitation) = invitation {
             invitation.verify()?;
             let profile = session.profile();
@@ -362,7 +359,7 @@ impl Actor {
     fn pair_client(&self) -> Result<MetadataClient> {
         let profile = self
             .session
-            .as_ref()
+            .get()
             .ok_or_else(|| error("auth_required"))?
             .profile();
         MetadataClient::new(&profile.config, profile.custom_ca_der.as_deref())
@@ -382,7 +379,7 @@ impl Actor {
             Err(MetadataError::AuthRequired) => {
                 access = self
                     .session
-                    .as_ref()
+                    .get()
                     .ok_or_else(|| error("auth_required"))?
                     .refresh_rejected(access.generation())
                     .await
@@ -479,7 +476,7 @@ impl Actor {
         } else {
             let profile = self
                 .session
-                .as_ref()
+                .get()
                 .ok_or_else(|| error("auth_required"))?
                 .profile();
             let mut nonce = [0; 32];
@@ -845,7 +842,7 @@ impl Actor {
             if matches!(&sent, Err(GleanItError::CredentialRejected { .. })) {
                 let _ = self
                     .session
-                    .as_ref()
+                    .get()
                     .ok_or_else(|| error("auth_required"))?
                     .refresh_rejected(access.generation())
                     .await
@@ -1124,7 +1121,7 @@ impl Actor {
         let access = self.pair_access(Some(&intent.invitation)).await?;
         let profile = self
             .session
-            .as_ref()
+            .get()
             .ok_or_else(|| error("auth_required"))?
             .profile();
         let root =
@@ -1272,9 +1269,7 @@ impl Actor {
                 .await?;
             crate::pair_adopt::acknowledge_adoption_with_history(
                 &self.home,
-                self.session
-                    .as_ref()
-                    .ok_or_else(|| error("auth_required"))?,
+                self.session.get().ok_or_else(|| error("auth_required"))?,
                 &mut channel,
                 &root,
                 &snapshot.entries,

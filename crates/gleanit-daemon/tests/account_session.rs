@@ -574,7 +574,13 @@ async fn pins_are_confirmed_immutable_monotonic_and_bound_to_current_owner() -> 
         tip: "01".repeat(32),
     };
     assert!(pins.load(&access.subject_hash(), agent).is_err());
+    assert!(session.confirmed_owner(agent, &[4; 32]).is_err());
     session.confirm_pin(agent, [4; 32], cp.clone())?;
+    assert_eq!(
+        session.confirmed_owner(agent, &[4; 32])?,
+        access.subject_hash()
+    );
+    assert!(session.confirmed_owner(agent, &[5; 32]).is_err());
     assert_eq!(
         pins.load(&access.subject_hash(), agent)?,
         ([4; 32], cp.clone())

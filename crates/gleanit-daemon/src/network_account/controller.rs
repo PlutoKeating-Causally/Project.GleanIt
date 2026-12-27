@@ -24,7 +24,7 @@ use rand_core::{OsRng, RngCore};
 use std::{
     fs,
     path::PathBuf,
-    sync::Weak,
+    sync::{OnceLock, Weak},
     time::{Duration, Instant},
 };
 
@@ -54,7 +54,7 @@ struct Actor {
     device: DeviceIdentity,
     root: [u8; 32],
     epoch: u64,
-    session: Option<Arc<AccountSession>>,
+    session: Arc<OnceLock<Arc<AccountSession>>>,
     attempt: Option<Attempt>,
     operation: Operation,
     adoption: crate::pair_adopt::AdoptionGate,
@@ -85,6 +85,7 @@ pub(crate) fn start(
     let session = AccountSession::reopen(&home, agent, device.clone())
         .map_err(session_error)?
         .map(Arc::new);
+    let session = Arc::new(session.map_or_else(OnceLock::new, OnceLock::from));
     let operation = Operation::load(&home)?;
     let status = Arc::new(Mutex::new(Status {
         state: operation
@@ -95,9 +96,9 @@ pub(crate) fn start(
                 "adoption_awaiting_pin"
             })
             .into(),
-        configured: session.is_some(),
+        configured: session.get().is_some(),
         origin: session
-            .as_ref()
+            .get()
             .map(|s| s.profile().config.control_origin().to_owned()),
         agent_id: agent,
         device_id: device.device_id(),
@@ -107,6 +108,7 @@ pub(crate) fn start(
         network: None,
         pair: None,
     }));
+    let shared_session = session.clone();
     let actor = Actor {
         home,
         agent,
@@ -157,7 +159,7 @@ pub(crate) fn start(
                             actor.expire();
                             if actor.changed() { (failures, retry_at) = (0, Instant::now()); }
                             if let Err(e) = actor.refresh_pair_view() { actor.failed(&e); }
-                            if actor.session.is_some() && actor.attempt.is_none() && actor.operation.status().is_none() && Instant::now() >= retry_at {
+                            if actor.session.get().is_some() && actor.attempt.is_none() && actor.operation.status().is_none() && Instant::now() >= retry_at {
                                 match perform(&mut actor, Command::Tick, &mut cancellations).await {
                                     Outcome::Done(Err(e)) => {
                                         actor.failed(&e);
@@ -208,6 +210,7 @@ pub(crate) fn start(
             cancel,
             status,
             opened,
+            session: shared_session,
         },
         Runtime {
             stop: Some(stop),
@@ -311,10 +314,10 @@ impl Actor {
             if status.state != "root_unlock_required" {
                 status.state = "unavailable".into();
             }
-            if self.session.is_none()
+            if self.session.get().is_none()
                 || self
                     .session
-                    .as_ref()
+                    .get()
                     .and_then(|s| s.status().ok())
                     .is_some_and(|s| s.state == crate::account_session::SessionState::AuthRequired)
             {
@@ -364,7 +367,7 @@ impl Actor {
                 if self.attempt.is_some() {
                     return Err(error("login already pending"));
                 }
-                if let Some(ref session) = self.session {
+                if let Some(session) = self.session.get() {
                     if let Some(deployment) = deployment {
                         let profile = session.profile();
                         if profile.config != deployment.config()?
@@ -378,22 +381,18 @@ impl Actor {
                         Some(d) => (d.config()?, d.ca_der),
                         None => (ControlPlaneConfig::official(), None),
                     };
-                    self.session = Some(Arc::new(
-                        AccountSession::open(
-                            &self.home,
-                            self.agent,
-                            self.device.clone(),
-                            config,
-                            1,
-                            ca,
-                        )
-                        .map_err(session_error)?,
-                    ));
+                    let session = AccountSession::open(
+                        &self.home,
+                        self.agent,
+                        self.device.clone(),
+                        config,
+                        1,
+                        ca,
+                    )
+                    .map_err(session_error)?;
+                    let _ = self.session.set(Arc::new(session));
                 }
-                let session = self
-                    .session
-                    .as_ref()
-                    .ok_or_else(|| error("auth_required"))?;
+                let session = self.session.get().ok_or_else(|| error("auth_required"))?;
                 let profile = session.profile();
                 if let Ok(mut s) = self.status.lock() {
                     s.configured = true;
@@ -440,7 +439,11 @@ impl Actor {
                     .attempt
                     .take()
                     .ok_or_else(|| error("invalid login operation"))?;
-                let session = self.session.clone().ok_or_else(|| error("auth_required"))?;
+                let session = self
+                    .session
+                    .get()
+                    .cloned()
+                    .ok_or_else(|| error("auth_required"))?;
                 if attempt.authorization.is_login_interrupted(&callback) {
                     // CausallyID returns here with the original state when the user
                     // resumes an interrupted login. The browser already has a
@@ -534,7 +537,12 @@ impl Actor {
     /// 启动后先凭本机留下的名册连上其他设备，再去问注册表：注册表连不上时，
     /// 同一网段里的设备照样同步。没有留下名册、或它不属于现在的账号与 Agent 时什么都不做。
     async fn connect_from_saved_roster(&mut self) -> Result<()> {
-        let Some(session) = self.session.clone().filter(|_| self.network.is_none()) else {
+        let Some(session) = self
+            .session
+            .get()
+            .cloned()
+            .filter(|_| self.network.is_none())
+        else {
             return Ok(());
         };
         let Ok(bytes) = fs::read(self.home.join(SAVED_ROSTER)) else {
@@ -619,7 +627,7 @@ impl Actor {
             .upgrade()
             .ok_or_else(|| error("stopped"))?
             .resync_sea_from_spine()?;
-        if let (Some(session), Some(registry)) = (&self.session, &self.registry) {
+        if let (Some(session), Some(registry)) = (self.session.get(), &self.registry) {
             let access = session.access().await.map_err(session_error)?;
             registry.update_access(access.metadata(), access.access_token())?;
         }
@@ -645,10 +653,7 @@ impl Actor {
             .resync_sea_from_spine()?;
         self.connect_from_saved_roster().await?;
         self.pace.asked(crate::daemon::now_unix_ms());
-        let session = self
-            .session
-            .as_ref()
-            .ok_or_else(|| error("auth_required"))?;
+        let session = self.session.get().ok_or_else(|| error("auth_required"))?;
         let mut access = session.access().await.map_err(session_error)?;
         let profile = session.profile();
         let metadata = MetadataClient::new(&profile.config, profile.custom_ca_der.as_deref())
