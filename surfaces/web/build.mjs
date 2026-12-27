@@ -31,6 +31,9 @@ await build({
   logLevel: "info",
 });
 
+// 等宽字只带常规一档：控制台里 500 只落在步骤编号上，不值 22 KB 的安装包。
+const unused = "jetbrains-mono-latin-500";
+
 // 设计系统的入口、控制台的组件，连同它们引用的字体一起打包；字体保留原文件名。
 async function bundleCss(contents) {
   const result = await build({
@@ -48,9 +51,10 @@ async function bundleCss(contents) {
     write: false,
   });
   for (const file of result.outputFiles) {
-    if (file.path.endsWith(".woff2")) await writeFile(file.path, file.contents);
+    if (file.path.endsWith(".woff2") && !file.path.includes(unused)) await writeFile(file.path, file.contents);
   }
-  return result.outputFiles.find((file) => file.path.endsWith(".css")).text;
+  const css = result.outputFiles.find((file) => file.path.endsWith(".css")).text;
+  return css.replace(/@font-face\{[^}]*\}/gu, (face) => (face.includes(unused) ? "" : face));
 }
 
 const base = await bundleCss('@import "./styles.css"; @import "./components/console.css";');
