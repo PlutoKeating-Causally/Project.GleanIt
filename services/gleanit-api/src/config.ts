@@ -22,6 +22,8 @@ export interface Env {
   /** production 时只认 ALLOWED_HOSTS；localhost 仅在非生产放行。 */
   APP_ENV?: string;
   APP_VERSION?: string;
+  /** 部署时写入的提交号，/health 照它答。 */
+  BUILD_COMMIT?: string;
   /** 私有发行专桶 `gleanit-releases`（release-kit 规范 §4），不能绑定用户数据桶。 */
   RELEASES?: R2Bucket;
   /** release-kit 写入端的发布令牌（Bitwarden 笔记 gleanit-release 的 publish-token）。 */

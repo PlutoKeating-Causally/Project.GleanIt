@@ -234,17 +234,20 @@ npm run dev:devices
 
 ## Workers Builds 与发布镜像验收
 
-2026-12-06 已在 Cloudflare **Workers Builds** 为正式 Worker `gleanit-api` 连接 GitHub `PlutoKeating-Causally/Project.GleanIt` 的 `main`。推送到该分支触发服务构建；预览构建关闭。Pages 的 Git 设置独立管理。
+正式 Worker `gleanit-api`（公司 Cloudflare）经 **Workers Builds** 连着 GitHub `PlutoKeating-Causally/Project.GleanIt` 的 `main`：推送里有本目录的改动就自动部署，预览构建关闭。Pages 的 Git 设置独立管理。
 
 | 构建设置 | 值 |
 |---|---|
 | Root directory | `services/gleanit-api` |
+| 触发路径 | `services/gleanit-api/*` |
 | Node | 构建变量 `NODE_VERSION=24`（含 `node:sqlite`） |
 | 共用包 | 构建变量 `NODE_AUTH_TOKEN`（密文）：只有 `read:packages` 的 GitHub 经典令牌，`.npmrc` 用它从 GitHub Packages 装 `@plutokeating/*` |
 | Build command | `npm ci`（只使用本目录 `package-lock.json`；Wrangler 在部署步骤打包。类型检查与测试在本地跑：`npm run build:worker`） |
-| Deploy command | `npm run deploy -- --keep-vars`（展开为 `wrangler deploy -c wrangler.production.jsonc --keep-vars`，保留现网 vars；既有 Secret 不写入仓库） |
+| Deploy command | `npm run deploy`（`scripts/deploy.mjs`：`wrangler deploy -c wrangler.production.jsonc --keep-vars`，把提交号写进 `/health` 的 `commit`，再只读核对线上三处） |
 
-部署凭据引用 Cloudflare 已有 Workers Builds token，不创建新令牌、不复制令牌值。构建不运行 Rust、官网或原生发行流程，不执行 D1 迁移。首次连接只保存配置，首个成功构建仍需核对构建日志的 Git SHA 与实际 Worker version；不能以连接成功代替部署验收。
+部署凭据引用账号里已有的 Workers Builds token。构建不运行 Rust、官网或原生发行流程，不执行 D1 迁移。
+
+**失败怎么知道**：任何一步失败，这次构建记为失败，GitHub 上那个提交旁边是红叉，线上留在上一个版本或 `/health` 的 `commit` 对不上。推送 `main` 之后在本目录跑 `npm run deployed`：它等到线上包含服务端最近一次改动才返回成功，约七分钟等不到就以非零退出。
 
 部署变量 `CAUSALLY_ISSUER` 必须和 CausallyID 发现文档里的 `issuer` 逐字一致（现在是 `https://id.causally.xyz`，末尾没有斜杠）；不一致时所有令牌都会被拒。本地测试与 dry-run 不修改线上变量。
 

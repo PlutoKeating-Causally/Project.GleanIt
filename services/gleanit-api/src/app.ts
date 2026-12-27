@@ -104,7 +104,7 @@ export function makeApp(env: Env): Hono<AppEnv> {
   app.use("*", cors({ origin: csv(env.CORS_ORIGINS ?? DEFAULTS.CORS_ORIGINS) }));
 
   app.get("/health", (c) =>
-    c.json({ status: "ok", name: "gleanit-api", version: c.env.APP_VERSION ?? DEFAULTS.APP_VERSION }),
+    c.json({ status: "ok", name: "gleanit-api", version: c.env.APP_VERSION ?? DEFAULTS.APP_VERSION, commit: c.env.BUILD_COMMIT ?? null }),
   );
 
   // 公共 STUN 清单：只含服务器地址，不含任何账号或设备信息，所以不要求登录。
