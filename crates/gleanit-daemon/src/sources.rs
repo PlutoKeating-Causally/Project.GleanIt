@@ -99,9 +99,18 @@ struct Source {
 
 /// 清单与索引文件同一时间只由一处读写。
 static FILES: Mutex<()> = Mutex::new(());
+/// 同一时间只重建一份索引。重建很慢，不能占着 `FILES`，否则查往事要跟着等。
+static BUILDING: Mutex<()> = Mutex::new(());
 
 fn files() -> MutexGuard<'static, ()> {
     FILES.lock().unwrap_or_else(PoisonError::into_inner)
+}
+
+/// 抹掉认得出的密码与密钥，别的原样留着。
+fn without_secrets(text: &str) -> String {
+    let mut redactor = gleanit_redact::Redactor::default();
+    let hidden = redactor.redact(text);
+    redactor.restore(&hidden)
 }
 
 fn failed(detail: impl Into<String>) -> GleanItError {
@@ -199,7 +208,32 @@ fn register(home: &Path, kind: SourceKind, location: &str) -> Result<String> {
 }
 
 /// 把读到的写进索引。读的途中被移除了，就什么都不写。
-fn keep(home: &Path, id: &str, got: Result<Option<Gathered>>, now_ms: u64) -> Result<()> {
+fn keep(
+    home: &Path,
+    id: &str,
+    got: Result<Option<Gathered>>,
+    now_ms: u64,
+    stop: &AtomicBool,
+) -> Result<()> {
+    let path = index_path(home, id);
+    let _building = BUILDING.lock().unwrap_or_else(PoisonError::into_inner);
+    let got = got.and_then(|got| {
+        if let Some(got) = &got {
+            index::build(&path, &got.passages, stop)?;
+        }
+        Ok(got)
+    });
+    let kept = if stop.load(Ordering::Relaxed) {
+        Ok(())
+    } else {
+        settle(home, id, got, now_ms)
+    };
+    // 换上去之后这里已经没有文件；没换上的不留。
+    let _ = fs::remove_file(index::fresh_path(&path));
+    kept
+}
+
+fn settle(home: &Path, id: &str, got: Result<Option<Gathered>>, now_ms: u64) -> Result<()> {
     let _held = files();
     let mut sources = load(home)?;
     let Some(source) = sources.iter_mut().find(|one| one.view.id == id) else {
@@ -208,7 +242,7 @@ fn keep(home: &Path, id: &str, got: Result<Option<Gathered>>, now_ms: u64) -> Re
     source.tried_ms = now_ms;
     let kept = got.and_then(|got| {
         if let Some(got) = got {
-            index::build(&index_path(home, id), &got.passages)?;
+            index::swap_in(&index_path(home, id))?;
             source.view.items = got.items;
             source.view.name = got.name.unwrap_or_else(|| source.view.name.clone());
             source.view.problem = got.note;
@@ -248,22 +282,19 @@ pub(crate) fn recall_lines(home: &Path, phrasings: &[&str], limit: usize) -> Vec
     }
     found.sort_by(|a, b| b.0.total_cmp(&a.0));
     found.truncate(limit.min(MAX_FOUND));
-    // 笔记里写着的密码与密钥不送出去；换回来时唯独凭据不还原。
-    let mut redactor = gleanit_redact::Redactor::default();
-    let mut one_line = |text: &str| {
-        let hidden = redactor.redact(text);
-        let kept = redactor.restore(&hidden);
+    // 标题与正文合起来再抹一次：标题写着「密码」、正文只有密码的，分开就认不出。
+    let one_line = |text: &str| {
+        let kept = without_secrets(text);
         kept.split_whitespace().collect::<Vec<_>>().join(" ")
     };
     found
         .into_iter()
         .map(|(_, name, Passage { title, place, text })| {
             format!(
-                "[外部资料 {} · {}] {}：{}",
+                "[外部资料 {} · {}] {}",
                 one_line(&name),
                 one_line(&place),
-                one_line(&title),
-                one_line(&text)
+                one_line(&format!("{title}：{text}"))
             )
         })
         .collect()
@@ -360,7 +391,11 @@ impl SharedDaemonCore {
             })
         };
         let got = match view.kind {
-            SourceKind::Folder => read::folder(Path::new(&view.location), mark.as_deref()),
+            SourceKind::Folder => read::folder(
+                Path::new(&view.location),
+                mark.as_deref(),
+                &self.sources_stop.0,
+            ),
             SourceKind::Feed => online(None).map(Some),
             SourceKind::Notion => self
                 .on_state(|state| state.source_token(id))
@@ -369,7 +404,7 @@ impl SharedDaemonCore {
         if self.sources_stop.0.load(Ordering::Relaxed) {
             return Ok(());
         }
-        keep(home, id, got, now_unix_ms())
+        keep(home, id, got, now_unix_ms(), &self.sources_stop.0)
     }
 
     /// 到时候了的各读一遍。
@@ -460,13 +495,13 @@ impl SharedDaemonCore {
                 self.on_state(|state| state.drop_source_token(id))?;
             }
             let path = index_path(home, id);
-            for path in [path.with_extension("new"), path] {
-                match fs::remove_file(&path) {
-                    Err(e) if e.kind() != std::io::ErrorKind::NotFound => {
-                        return Err(failed(format!("索引删不掉: {e}")));
-                    }
-                    _ => {}
+            // 正在重建时可能删不掉，重建的那一头发现这处没了会自己删。
+            let _ = fs::remove_file(index::fresh_path(&path));
+            match fs::remove_file(&path) {
+                Err(e) if e.kind() != std::io::ErrorKind::NotFound => {
+                    return Err(failed(format!("索引删不掉: {e}")));
                 }
+                _ => {}
             }
             save(home, &sources)
         };

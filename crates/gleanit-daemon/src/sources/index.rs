@@ -2,7 +2,8 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
-use std::path::Path;
+use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicBool, Ordering};
 
 use gleanit_ewave::{RecallQuery, index_keys};
 use gleanit_types::{GleanItError, Result};
@@ -22,9 +23,14 @@ fn broken(error: impl std::fmt::Display) -> GleanItError {
     }
 }
 
-/// 整份重建，写好了再换上去。
-pub(super) fn build(path: &Path, passages: &[Passage]) -> Result<()> {
-    let fresh = path.with_extension("new");
+/// 还没换上去的新索引放在这里。
+pub(super) fn fresh_path(path: &Path) -> PathBuf {
+    path.with_extension("new")
+}
+
+/// 整份重建，写在旁边，由调用者换上去。后台程序要停时不再写完。
+pub(super) fn build(path: &Path, passages: &[Passage], stop: &AtomicBool) -> Result<()> {
+    let fresh = fresh_path(path);
     match fs::remove_file(&fresh) {
         Err(e) if e.kind() != std::io::ErrorKind::NotFound => return Err(broken(e)),
         _ => {}
@@ -46,6 +52,9 @@ pub(super) fn build(path: &Path, passages: &[Passage]) -> Result<()> {
             .prepare("INSERT INTO keys VALUES (?1, ?2)")
             .map_err(broken)?;
         for (n, one) in (0i64..).zip(passages) {
+            if stop.load(Ordering::Relaxed) {
+                return Err(broken("后台程序要停了"));
+            }
             let (keys, words) = index_keys(&format!("{}\n{}", one.title, one.text));
             let words = i64::try_from(words).map_err(broken)?;
             passage
@@ -56,9 +65,12 @@ pub(super) fn build(path: &Path, passages: &[Passage]) -> Result<()> {
             }
         }
     }
-    batch.commit().map_err(broken)?;
-    drop(db);
-    fs::rename(&fresh, path).map_err(broken)
+    batch.commit().map_err(broken)
+}
+
+/// 把写好的新索引换上去。
+pub(super) fn swap_in(path: &Path) -> Result<()> {
+    fs::rename(fresh_path(path), path).map_err(broken)
 }
 
 /// 按几种问法一起查，每段取对得最好的那一种的分数，最相关的在前。
@@ -123,7 +135,8 @@ pub(super) fn search(path: &Path, phrasings: &[&str], limit: usize) -> Result<Ve
 
 #[cfg(test)]
 mod tests {
-    use super::{Passage, build, search};
+    use super::{Passage, build, search, swap_in};
+    use std::sync::atomic::AtomicBool;
 
     #[test]
     fn a_rebuilt_index_answers_with_the_new_text_only()
@@ -139,11 +152,19 @@ mod tests {
         build(
             &path,
             &[passage("藜麦耐盐碱，播种要浅"), passage("水稻要水")],
+            &AtomicBool::new(false),
         )?;
+        swap_in(&path)?;
         let found = search(&path, &["藜麦播种多深", "没有的词"], 5)?;
         assert_eq!(found.len(), 1, "{found:?}");
         assert_eq!(found[0].1.text, "藜麦耐盐碱，播种要浅");
-        build(&path, &[passage("水稻要水")])?;
+        build(&path, &[passage("水稻要水")], &AtomicBool::new(false))?;
+        assert_eq!(
+            search(&path, &["藜麦播种多深"], 5)?.len(),
+            1,
+            "换上之前仍查旧的"
+        );
+        swap_in(&path)?;
         assert!(search(&path, &["藜麦播种多深"], 5)?.is_empty());
         assert_eq!(std::fs::read_dir(&dir)?.count(), 1, "旁边不留别的文件");
         std::fs::remove_dir_all(&dir)?;

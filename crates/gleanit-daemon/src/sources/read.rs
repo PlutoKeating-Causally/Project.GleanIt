@@ -63,7 +63,8 @@ impl Gathered {
         if text.trim().is_empty() && title.trim().is_empty() {
             return;
         }
-        for text in passages_of(text) {
+        // 先抹掉密码与密钥再切段：切开之后，后半截就认不出来了。
+        for text in passages_of(&super::without_secrets(text)) {
             if self.full() {
                 self.note = Some(String::from(PARTLY));
                 return;
@@ -102,16 +103,31 @@ fn passages_of(text: &str) -> Vec<String> {
 }
 
 /// 目录下的 Markdown 文件，隐藏的与符号链接都不看：链接可能指到目录外面去。
-fn markdown_files(dir: &Path, out: &mut Vec<PathBuf>) -> std::io::Result<()> {
+/// 打不开的子目录跳过，记在 `closed` 里。
+fn markdown_files(
+    dir: &Path,
+    stop: &AtomicBool,
+    out: &mut Vec<PathBuf>,
+    closed: &mut usize,
+) -> std::io::Result<()> {
     let mut entries: Vec<fs::DirEntry> = fs::read_dir(dir)?.collect::<std::io::Result<_>>()?;
     entries.sort_by_key(fs::DirEntry::file_name);
     for entry in entries {
+        if stop.load(Ordering::Relaxed) {
+            break;
+        }
         if entry.file_name().to_string_lossy().starts_with('.') {
             continue;
         }
-        let (path, kind) = (entry.path(), entry.file_type()?);
+        let path = entry.path();
+        let Ok(kind) = entry.file_type() else {
+            *closed += 1;
+            continue;
+        };
         if kind.is_dir() {
-            markdown_files(&path, out)?;
+            if markdown_files(&path, stop, out, closed).is_err() {
+                *closed += 1;
+            }
         } else if kind.is_file()
             && path.extension().is_some_and(|ext| {
                 ext.eq_ignore_ascii_case("md") || ext.eq_ignore_ascii_case("markdown")
@@ -123,15 +139,22 @@ fn markdown_files(dir: &Path, out: &mut Vec<PathBuf>) -> std::io::Result<()> {
     Ok(())
 }
 
-/// 读一个目录。和上次一模一样时返回 `None`。
-pub(super) fn folder(root: &Path, last_mark: Option<&str>) -> Result<Option<Gathered>> {
-    let unreadable = |e: std::io::Error| failed(format!("读不到这个目录: {e}"));
-    let mut files = Vec::new();
-    markdown_files(root, &mut files).map_err(unreadable)?;
+/// 读一个目录。和上次一模一样时返回 `None`。后台程序要停时提前返回，读到的不算数。
+pub(super) fn folder(
+    root: &Path,
+    last_mark: Option<&str>,
+    stop: &AtomicBool,
+) -> Result<Option<Gathered>> {
+    let (mut listed, mut closed) = (Vec::new(), 0);
+    markdown_files(root, stop, &mut listed, &mut closed)
+        .map_err(|e| failed(format!("读不到这个目录: {e}")))?;
     let mut seen = blake3::Hasher::new();
-    let mut stats = Vec::new();
-    for file in &files {
-        let meta = fs::metadata(file).map_err(unreadable)?;
+    let mut files = Vec::new();
+    for file in listed {
+        let Ok(meta) = fs::metadata(&file) else {
+            closed += 1;
+            continue;
+        };
         let changed = meta
             .modified()
             .ok()
@@ -146,8 +169,9 @@ pub(super) fn folder(root: &Path, last_mark: Option<&str>) -> Result<Option<Gath
             )
             .as_bytes(),
         );
-        stats.push(meta.len());
+        files.push((file, meta.len()));
     }
+    seen.update(format!("{closed}").as_bytes());
     let mark = seen.finalize().to_hex().to_string();
     if last_mark == Some(mark.as_str()) {
         return Ok(None);
@@ -158,12 +182,15 @@ pub(super) fn folder(root: &Path, last_mark: Option<&str>) -> Result<Option<Gath
         ..Gathered::default()
     };
     let mut skipped = 0;
-    for (file, size) in files.iter().zip(stats) {
+    for (file, size) in &files {
+        if stop.load(Ordering::Relaxed) {
+            break;
+        }
         if got.full() {
             got.note = Some(String::from(PARTLY));
             break;
         }
-        let text = (size <= MAX_FILE_BYTES)
+        let text = (*size <= MAX_FILE_BYTES)
             .then(|| fs::read_to_string(file).ok())
             .flatten();
         let Some(text) = text else {
@@ -174,10 +201,22 @@ pub(super) fn folder(root: &Path, last_mark: Option<&str>) -> Result<Option<Gath
         let place = file.strip_prefix(root).unwrap_or(file).to_string_lossy();
         got.add(&title, &place, &text);
     }
-    if skipped > 0 && got.note.is_none() {
-        got.note = Some(format!("有 {skipped} 个文件太大或不是 UTF-8 文字，没有读"));
+    if got.note.is_none() {
+        let missing: Vec<String> = [
+            (closed, "个子目录或文件打不开"),
+            (skipped, "个文件太大、打不开或不是 UTF-8 文字"),
+        ]
+        .into_iter()
+        .filter(|(count, _)| *count > 0)
+        .map(|(count, why)| format!("有 {count} {why}，没有读"))
+        .collect();
+        got.note = (!missing.is_empty()).then(|| missing.join("；"));
     }
     Ok(Some(got))
+}
+
+fn text_of(page: &Page) -> Result<&str> {
+    std::str::from_utf8(&page.body).map_err(|_| failed("对方给的不是 UTF-8 文字，读不懂"))
 }
 
 /// 读网络上的资料时一直带着的几样：客户端、停下的信号、时间上限。
@@ -225,8 +264,8 @@ impl<'a> Reader<'a> {
     /// 订阅地址直接取里面的文章；站点地图再去读它列出的、同一个网站的网页。
     pub(super) async fn feed(&self, url: &str) -> Result<Gathered> {
         let page = self.get(url, MAX_FEED_BYTES).await?;
-        let xml = String::from_utf8_lossy(&page.body);
-        if let Some((name, articles)) = markup::feed(&xml) {
+        let xml = text_of(&page)?;
+        if let Some((name, articles)) = markup::feed(xml) {
             let mut got = Gathered {
                 name: Some(name).filter(|name| !name.is_empty()),
                 ..Gathered::default()
@@ -237,7 +276,7 @@ impl<'a> Reader<'a> {
             }
             return Ok(got);
         }
-        let Some((nested, listed)) = markup::site_map(&xml) else {
+        let Some((nested, listed)) = markup::site_map(xml) else {
             return Err(failed("这个地址不是 RSS、Atom 或站点地图"));
         };
         let host = host_of(&page.url);
@@ -253,9 +292,10 @@ impl<'a> Reader<'a> {
                 .filter(|map| host_of(map) == host)
                 .take(MAX_NESTED_MAPS)
             {
-                match self.get(map, MAX_FEED_BYTES).await {
-                    Ok(page) => places.extend(
-                        markup::site_map(&String::from_utf8_lossy(&page.body))
+                let page = self.get(map, MAX_FEED_BYTES).await;
+                match page.as_ref().map_err(Clone::clone).and_then(text_of) {
+                    Ok(xml) => places.extend(
+                        markup::site_map(xml)
                             .filter(|(nested, _)| !nested)
                             .map(|(_, places)| places)
                             .unwrap_or_default(),
@@ -273,11 +313,12 @@ impl<'a> Reader<'a> {
                 got.note = Some(String::from(PARTLY));
                 break;
             }
-            match self.get(place, MAX_PAGE_BYTES).await {
-                Ok(page) => {
-                    let one = markup::web_page(&String::from_utf8_lossy(&page.body), &page.url);
-                    got.add(&one.title, &one.link, &one.text);
-                }
+            let one = self
+                .get(place, MAX_PAGE_BYTES)
+                .await
+                .and_then(|page| Ok(markup::web_page(text_of(&page)?, &page.url)));
+            match one {
+                Ok(one) => got.add(&one.title, &one.link, &one.text),
                 Err(_) => missed += 1,
             }
         }
@@ -294,7 +335,8 @@ impl<'a> Reader<'a> {
         Ok(got)
     }
 
-    async fn notion_get(&self, path: &str, token: &str) -> Result<Value> {
+    /// 没有连接到这个集成、或已经不在了的，返回 `None`。一时的故障等一等再试。
+    async fn notion_get(&self, path: &str, token: &str) -> Result<Option<Value>> {
         for patience in [1, 2, 4, 0] {
             let page = self
                 .while_wanted(self.web.get_api(
@@ -305,17 +347,15 @@ impl<'a> Reader<'a> {
                 ))
                 .await?;
             return match page.status {
-                200 => {
-                    serde_json::from_slice(&page.body).map_err(|_| failed("Notion 的回答读不懂"))
-                }
-                429 if patience > 0 => {
+                200 => serde_json::from_slice(&page.body)
+                    .map(Some)
+                    .map_err(|_| failed("Notion 的回答读不懂")),
+                429 | 500..=599 if patience > 0 => {
                     tokio::time::sleep(Duration::from_secs(patience)).await;
                     continue;
                 }
                 401 => Err(failed("Notion 不认这个令牌，换一个再添加一次")),
-                403 | 404 => Err(failed(
-                    "读不到这一页：在 Notion 里打开它，把它连接到这个集成",
-                )),
+                403 | 404 => Ok(None),
                 status => Err(failed(format!("Notion 回答 {status}，没有读到"))),
             };
         }
@@ -325,7 +365,10 @@ impl<'a> Reader<'a> {
     /// 从一页开始，连同它下面的子页面一起读。
     pub(super) async fn notion(&self, location: &str, token: &str) -> Result<Gathered> {
         let root = notion_page_id(location).ok_or_else(|| failed("这不是一个 Notion 页面地址"))?;
-        let page = self.notion_get(&format!("pages/{root}"), token).await?;
+        let page = self
+            .notion_get(&format!("pages/{root}"), token)
+            .await?
+            .ok_or_else(|| failed("读不到这一页：在 Notion 里打开它，把它连接到这个集成"))?;
         let title = page["properties"]
             .as_object()
             .and_then(|all| all.values().find(|one| one["type"] == "title"))
@@ -336,7 +379,7 @@ impl<'a> Reader<'a> {
             ..Gathered::default()
         };
         let mut left = MAX_NOTION_REQUESTS;
-        let mut databases = 0;
+        let (mut databases, mut closed) = (0, 0);
         let mut pages = vec![(root, title)];
         while let Some((id, title)) = pages.pop() {
             let mut lines: Vec<String> = Vec::new();
@@ -360,6 +403,10 @@ impl<'a> Reader<'a> {
                         break;
                     }
                     listed => listed?,
+                };
+                let Some(listed) = listed else {
+                    closed += 1;
+                    continue;
                 };
                 if let Some(next) = listed["next_cursor"].as_str() {
                     blocks.push((block, Some(next.into())));
@@ -397,8 +444,15 @@ impl<'a> Reader<'a> {
                 break;
             }
         }
-        if databases > 0 && got.note.is_none() {
-            got.note = Some(format!("里面有 {databases} 个数据库，只读页面，没有读它们"));
+        if got.note.is_none() {
+            let mut missing = Vec::new();
+            if databases > 0 {
+                missing.push(format!("里面有 {databases} 个数据库，只读页面，没有读它们"));
+            }
+            if closed > 0 {
+                missing.push(format!("有 {closed} 处内容 Notion 不给读"));
+            }
+            got.note = (!missing.is_empty()).then(|| missing.join("；"));
         }
         Ok(got)
     }
@@ -425,7 +479,27 @@ pub(super) fn notion_page_id(location: &str) -> Option<String> {
 
 #[cfg(test)]
 mod tests {
-    use super::{PASSAGE_CHARS, folder, notion_page_id, passages_of};
+    use super::{Gathered, PASSAGE_CHARS, folder, notion_page_id, passages_of};
+    use std::sync::atomic::AtomicBool;
+
+    #[test]
+    fn secrets_are_gone_before_the_text_is_cut() {
+        let line = "Zx9synthetic".repeat(5);
+        let key = format!(
+            "-----BEGIN PRIVATE KEY-----\n{}-----END PRIVATE KEY-----",
+            format!("{line}\n").repeat(28)
+        );
+        let across = format!(
+            "{}密码是 Zx9-synthetic-long-password",
+            "土".repeat(PASSAGE_CHARS - 12)
+        );
+        for text in [key, across] {
+            let mut got = Gathered::default();
+            got.add("服务器", "服务器.md", &text);
+            let kept: String = got.passages.iter().map(|one| one.text.as_str()).collect();
+            assert!(!kept.contains("ynthetic"), "{kept}");
+        }
+    }
 
     #[test]
     fn page_ids_are_found_in_every_kind_of_notion_address() {
@@ -463,13 +537,25 @@ mod tests {
         std::fs::write(vault.join("大.md"), "大".repeat(400_000))?;
         #[cfg(unix)]
         std::os::unix::fs::symlink(root.join("outside.md"), vault.join("link.md"))?;
-        let got = folder(&vault, None)?.ok_or("第一次总要读")?;
+        let go_on = AtomicBool::new(false);
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            std::fs::create_dir_all(vault.join("锁着"))?;
+            std::fs::set_permissions(vault.join("锁着"), PermissionsExt::from_mode(0o000))?;
+        }
+        let got = folder(&vault, None, &go_on)?.ok_or("第一次总要读")?;
         assert_eq!(got.items, 1, "{:?}", got.passages);
         assert_eq!(got.passages[0].title, "藜麦");
-        assert!(got.note.is_some_and(|note| note.contains("1 个文件")));
-        assert!(folder(&vault, got.mark.as_deref())?.is_none());
+        let note = got.note.unwrap_or_default();
+        assert!(note.contains("1 个文件"), "{note}");
+        #[cfg(unix)]
+        assert!(note.contains("1 个子目录"), "{note}");
+        assert!(folder(&vault, got.mark.as_deref(), &go_on)?.is_none());
+        #[cfg(unix)]
+        std::fs::remove_dir(vault.join("锁着"))?;
         std::fs::remove_dir_all(&root)?;
-        assert!(folder(&vault, None).is_err());
+        assert!(folder(&vault, None, &go_on).is_err());
         Ok(())
     }
 }

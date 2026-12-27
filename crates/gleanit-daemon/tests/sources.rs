@@ -52,6 +52,7 @@ fn answer(host: &str, path: &str) -> (u16, &'static str, String) {
                 {"id": "b1", "type": "paragraph", "has_children": false,
                  "paragraph": {"rich_text": [{"plain_text": "番茄苗每天通风两小时"}]}},
                 {"id": CHILD, "type": "child_page", "has_children": true, "child_page": {"title": "灌溉"}},
+                {"id": "gone", "type": "toggle", "has_children": true, "toggle": {"rich_text": []}},
                 {"id": "b3", "type": "child_database", "child_database": {"title": "台账"}}
             ], "next_cursor": null
         })
@@ -242,6 +243,15 @@ fn a_folder_is_looked_up_with_its_place_and_follows_changes_and_the_switch() -> 
         "{found}"
     );
     assert!(!found.contains("Zx9-synthetic-pw"), "密码不送出去: {found}");
+    fs::write(vault.join("路由器密码.md"), "Zx9-synthetic-pw")?;
+    rig.ask(&IpcRequest::SeaSourceRead {
+        id: source.id.clone(),
+    })?;
+    let found = rig.recall("路由器密码")?;
+    assert!(
+        found.contains("路由器密码.md") && !found.contains("Zx9-synthetic-pw"),
+        "标题是密码、正文只有密码的也不送出去: {found}"
+    );
 
     // 这个工具看不到往事时，外部资料也查不到。
     let past = |allowed| IpcRequest::SeaHostAccessSet {
@@ -318,7 +328,11 @@ fn notion_is_read_with_a_token_that_stays_sealed_and_goes_with_the_source() -> T
     );
     let source = rig.add(SourceKind::Notion, &place, Some(TOKEN))?;
     assert_eq!((source.name.as_str(), source.items), ("温室计划", 2));
-    assert!(source.problem.is_some_and(|why| why.contains("1 个数据库")));
+    let problem = source.problem.unwrap_or_default();
+    assert!(
+        problem.contains("1 个数据库") && problem.contains("1 处内容"),
+        "读不到的一块不连累别的: {problem}"
+    );
     let found = rig.recall("滴灌阀门哪天检修")?;
     assert!(
         found.contains("周日检修") && found.contains("https://www.notion.so/fedcba98"),

@@ -148,8 +148,10 @@ pub(super) fn plain_text(html: &str) -> String {
         let closing = rest.starts_with("</");
         rest = rest.split_once('>').map_or("", |(_, after)| after);
         if !closing && NOT_TEXT.contains(&name.as_str()) {
-            // 转小写不改变字节位置。
-            let end = rest.to_ascii_lowercase().find(&format!("</{name}"));
+            let end = rest.match_indices("</").map(|(at, _)| at).find(|at| {
+                (rest.as_bytes()[at + 2..].get(..name.len()))
+                    .is_some_and(|tag| tag.eq_ignore_ascii_case(name.as_bytes()))
+            });
             rest = end
                 .and_then(|end| rest[end..].split_once('>'))
                 .map_or("", |(_, after)| after);
