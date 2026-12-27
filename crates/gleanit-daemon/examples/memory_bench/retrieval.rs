@@ -63,11 +63,9 @@ pub fn pieces(history: &History, clock: Clock) -> Vec<Piece> {
         for (t, turn) in session.turns.iter().enumerate() {
             for (n, text) in pieces_of(&turn.text).into_iter().enumerate() {
                 let digest = Sha256::digest(format!("{}/{s}/{t}/{n}", history.name));
-                // 只用字母：一长串数字会被出门前的打码当成卡号换掉，编号就对不上了。
                 let id: String = digest[..16]
                     .iter()
-                    .flat_map(|byte| [byte >> 4, byte & 15])
-                    .map(|half| char::from(b'a' + half))
+                    .map(|byte| format!("{byte:02x}"))
                     .collect();
                 out.push(Piece {
                     chars: text.chars().count(),

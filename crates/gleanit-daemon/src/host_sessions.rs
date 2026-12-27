@@ -196,12 +196,12 @@ fn slash_command_name(prompt: &str) -> Option<String> {
 }
 
 /// 条目编号（`mem-` 加 32 位十六进制）里碰巧有一长串数字时，会被认成卡号或手机号抹掉，
-/// 模型就说不出是哪一条。抹之前把编号里的数字换成 g 到 p 的字母，抹完换回来。
+/// 模型就说不出是哪一条。抹之前把编号里的数字换成大写的 G 到 P，抹完换回来。
 fn shield_ids(text: &str, hide: bool) -> String {
     const ID_CHARS: usize = 32;
     let swap = |b: u8| match b {
-        b'0'..=b'9' if hide => Some(b - b'0' + b'g'),
-        b'g'..=b'p' if !hide => Some(b - b'g' + b'0'),
+        b'0'..=b'9' if hide => Some(b - b'0' + b'G'),
+        b'G'..=b'P' if !hide => Some(b - b'G' + b'0'),
         b'a'..=b'f' => Some(b),
         _ => None,
     };
@@ -2655,6 +2655,7 @@ mod tests {
         for id in [
             "mem-b2c3d4e5f6a13812345678abcdefabcd",
             "mem-a4111111111111111b2c3d4e5f6a7b8c",
+            "mem-abcdefghijklmnopabcdefghijklmnop",
         ] {
             let text = format!("- [{id}] 手机 13812345678，mem-短");
             let hidden = super::shield_ids(&mask.redact(&super::shield_ids(&text, true)), false);
