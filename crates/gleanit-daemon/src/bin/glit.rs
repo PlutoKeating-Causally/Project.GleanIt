@@ -604,7 +604,49 @@ fn require_daemon(glit_home: &Path) -> Result<IpcClient> {
     })
 }
 
+/// 登录没成时给人看的那一句。已经是中文的原样用；内部的说法换成下一步怎么办，原话留在括号里供反馈时带上。
+fn login_failure_words(detail: &str) -> String {
+    if detail
+        .chars()
+        .any(|c| ('\u{4e00}'..='\u{9fff}').contains(&c))
+    {
+        return detail.trim_start_matches("account ").into();
+    }
+    let has = |words: &[&str]| words.iter().any(|word| detail.contains(word));
+    let said = if has(&[
+        "transport_failed",
+        "registry unavailable",
+        "invalid_discovery",
+    ]) {
+        "连不上 GleanIt 的服务器。看看网络，再来一次：glit login"
+    } else if has(&["Integrity", "Mismatch", "mismatch", "integrity"]) {
+        "这台设备上存着的登录信息和服务器对不上，没法接着用"
+    } else if has(&["PermissionDenied", "Storage", "storage"]) {
+        "这台设备上存不了登录信息。看看磁盘空间和 ~/.gleanit 的权限"
+    } else if has(&["already pending", "Busy", "busy"]) {
+        "上一次登录还没结束。先取消它：glit login --cancel"
+    } else {
+        "登录没成。再来一次：glit login"
+    };
+    format!("{said}（{detail}）")
+}
+
 fn run_login(args: &[String]) -> Result<()> {
+    if args
+        .iter()
+        .any(|arg| matches!(arg.as_str(), "--json" | "--help" | "-h"))
+    {
+        return login_steps(args);
+    }
+    login_steps(args).map_err(|err| match err.detail() {
+        Some(detail) if detail.starts_with("account ") => GleanItError::StorageError {
+            detail: login_failure_words(detail),
+        },
+        _ => err,
+    })
+}
+
+fn login_steps(args: &[String]) -> Result<()> {
     use gleanit_daemon::network_account::{Command as AccountCommand, Deployment, Reply, login};
     let mut home = None;
     let mut origin = None;
@@ -666,8 +708,8 @@ fn run_login(args: &[String]) -> Result<()> {
     } else {
         None
     };
-    let client =
-        require_daemon(&resolve_gleanit_home(home))?.with_timeout(Duration::from_secs(120));
+    let home = resolve_gleanit_home(home);
+    let client = require_daemon(&home)?.with_timeout(Duration::from_secs(120));
     let mut reply = match action {
         "status" => login::call(&client, AccountCommand::Status)?,
         "cancel" => login::call(&client, AccountCommand::Cancel { operation: None })?,
@@ -675,7 +717,7 @@ fn run_login(args: &[String]) -> Result<()> {
         "refresh" => login::call(&client, AccountCommand::Refresh)?,
         _ => login::authorize(&client, deployment, |url| {
             // Only this non-secret literal-loopback address is ever printed or passed to argv.
-            eprintln!("Open {url} (remote terminal: forward this loopback port first)");
+            eprintln!("在浏览器里登录：{url}（从远程终端进来的，先把这个端口转发过来）");
             if let Some((program, prefix)) = browser_opener() {
                 let _ = Command::new(program)
                     .args(prefix)
@@ -702,8 +744,8 @@ fn run_login(args: &[String]) -> Result<()> {
         Reply::Status(status) if json_mode => {
             println!("{}", serde_json::to_string(&status).map_err(|_| invalid())?)
         }
-        Reply::Status(status) => println!("{}", status.state),
-        Reply::Cancelled => println!("cancelled"),
+        Reply::Status(status) => println!("{}", account_words(&status.state, &home)),
+        Reply::Cancelled => println!("已取消"),
         Reply::Authorization { .. } | Reply::Stale | Reply::Pair(_) => {
             return Err(invalid());
         }
@@ -2708,6 +2750,24 @@ fn main() -> ExitCode {
             eprintln!("{said} [{}]", err.code());
             ExitCode::from(1)
         }
+    }
+}
+
+#[cfg(test)]
+mod login_words_tests {
+    use super::login_failure_words;
+
+    #[test]
+    fn failures_say_what_to_do_and_keep_the_code() {
+        assert_eq!(
+            login_failure_words("account 登录超时，请重新运行 `glit login`"),
+            "登录超时，请重新运行 `glit login`"
+        );
+        assert!(login_failure_words("account account transport_failed").starts_with("连不上"));
+        let said = login_failure_words("account metadata Integrity");
+        assert!(said.starts_with("这台设备上存着的登录信息"));
+        assert!(said.ends_with("（account metadata Integrity）"));
+        assert!(login_failure_words("account stopped").starts_with("登录没成"));
     }
 }
 
