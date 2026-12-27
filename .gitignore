@@ -17,11 +17,6 @@ hub/cmd/gleanit-hub/gleanit-hub
 # 原生桌面构建缓存
 surfaces/macos/.build/
 surfaces/macos/DerivedData/
-surfaces/windows/**/bin/
-surfaces/windows/**/obj/
-surfaces/windows/**/TestResults/
-surfaces/windows/artifacts/
-surfaces/windows/out/
 
 # 本地 Agent 协作与工作树目录（不入库）
 .superpowers/

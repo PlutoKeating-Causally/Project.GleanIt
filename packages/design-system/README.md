@@ -293,7 +293,7 @@ GleanIt 是家族里的深色产品。定稿只规定下面几项，其余版式
 
 ## 使用
 
-本仓库的官网（`website/`）与各端治理面（`surfaces/`）直接从本目录引入 tokens、组件与字体，不另存副本；原生端（GTK、SwiftUI、WinUI）按同一套 token 数值落到各自的样式层。
+本仓库的官网（`website/`）与各端治理面（`surfaces/`）直接从本目录引入 tokens、组件与字体，不另存副本；原生端（GTK、SwiftUI、Windows）按同一套 token 数值落到各自的样式层。
 
 ```html
 <link rel="stylesheet" href="styles.css" />

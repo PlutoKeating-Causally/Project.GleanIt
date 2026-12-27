@@ -7,6 +7,7 @@
 //! `gleanit-ewave` 的最底层类型契约。
 
 mod arrange;
+pub mod products;
 
 pub use arrange::Arrange;
 

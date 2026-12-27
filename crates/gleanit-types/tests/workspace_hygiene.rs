@@ -167,22 +167,33 @@ fn workspace_enforces_forbid_unsafe_and_naming_conventions() -> TestResult {
             pkg_name.starts_with("gleanit-"),
             "所有 Rust crate 必须以 gleanit- 为前缀，实际为: {pkg_name}"
         );
-        // 给别的语言用的 C 接口只能经裸指针收发，是唯一的例外：每一处都要写明为什么安全。
-        if pkg_name == "gleanit-redact-c" {
+        // 只有两个例外：给别的语言用的 C 接口要经裸指针收发，Windows 窗口要直接调用系统接口。
+        // 每一处都要写明为什么安全。
+        if ["gleanit-redact-c", "gleanit-window"].contains(&pkg_name) {
+            for lint_name in [
+                "undocumented_unsafe_blocks",
+                "unwrap_used",
+                "expect_used",
+                "panic",
+            ] {
+                assert_eq!(
+                    crate_cargo["lints"]["clippy"][lint_name].as_str(),
+                    Some("deny")
+                );
+            }
+            if pkg_name == "gleanit-redact-c" {
+                continue;
+            }
+        } else {
             assert_eq!(
-                crate_cargo["lints"]["clippy"]["undocumented_unsafe_blocks"].as_str(),
-                Some("deny")
+                crate_cargo
+                    .get("lints")
+                    .and_then(|l| l.get("workspace"))
+                    .and_then(toml::Value::as_bool),
+                Some(true),
+                "{pkg_name} 必须声明 [lints] workspace = true"
             );
-            continue;
         }
-        assert_eq!(
-            crate_cargo
-                .get("lints")
-                .and_then(|l| l.get("workspace"))
-                .and_then(toml::Value::as_bool),
-            Some(true),
-            "{pkg_name} 必须声明 [lints] workspace = true"
-        );
         let lib_rs = fs::read_to_string(crate_dir.join("src/lib.rs"))?;
         assert!(
             lib_rs.contains("#![forbid(unsafe_code)]"),
