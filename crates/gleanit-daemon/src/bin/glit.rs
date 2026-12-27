@@ -56,6 +56,7 @@ Commands:
               --about-me files them under what he knows about you;
               --undo <batch> takes a batch back out; --watch <dir> keeps a notes folder flowing in
               --before-pairing brings in what this machine remembered before it was paired
+  source      Read-only outside material he can look up: a Markdown folder, a feed or sitemap, a Notion page
   reflect     Have him look back on recent sessions now (normally runs by itself while you are away);
               --quiet stops him from bringing things up first, --speak-first turns it back on;
               --explore sends him out to read about something he got curious about (read-only);
@@ -2699,6 +2700,7 @@ fn dispatch_cli(raw_args: Vec<String>) -> Result<()> {
         "reflect" => run_reflect(rest),
         "bring" => run_bring(rest),
         "approve" => run_approve(rest),
+        "source" => gleanit_daemon::source_cli::run(rest),
         other => Err(GleanItError::StorageError {
             detail: format!("未知子命令 `{other}`\n{USAGE_TEXT}"),
         }),

@@ -39,6 +39,8 @@ pub mod sea_archive;
 pub mod sea_governance;
 mod sea_ops;
 mod sea_sync;
+pub mod source_cli;
+pub mod sources;
 mod transcript;
 pub mod web_console;
 

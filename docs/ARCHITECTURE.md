@@ -229,6 +229,9 @@ debug 构建设置 `GLEANIT_SYNC_DIAGNOSTIC=stages` 后，把同步阶段、计�
 - `glit bring --watch <目录>` 登记只读目录并定时重读。文件改了，新内容接替旧内容；连续两轮都不在，才抹除对应内容；
   目录读不全或突然变空时，原有内容保留。
 - `glit bring --undo <批次>` 抹除整批内容。
+- `glit source` 接上只读的外部资料（`sources.rs`）：本机 Markdown 目录、订阅或站点地图、Notion 页面。目录每 15 分钟看一次，
+  网络上的每 6 小时读一次，在 `sources/` 里各建一个索引，由 `recall` 一并查，标明来源，受「其余往事」开关约束。
+  内容不进海，也不去别的设备；移除时索引与封存的令牌一起删掉。网页只读 https 的公网地址（`public_web.rs`），每一跳跳转都重新核对。
 - `glit export` 带走，`glit import` 恢复到空目录，见 [PROTOCOL.md](PROTOCOL.md#92-本地导出与恢复)。
 - `glit sayit pull` 从 SayIt 拉取授权范围内的结构，合进图，并让每条记录成为一条往事（`sayit_memory.rs`）。
 - `glit jellit connect` 接上 JellIt，`glit jellit link` 核对六位数。之后把他记得的、关于用户的几类封好交过去（`product_giving.rs`），

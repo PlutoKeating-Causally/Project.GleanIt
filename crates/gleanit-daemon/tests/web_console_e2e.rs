@@ -523,6 +523,29 @@ fn governance_methods_answer_over_plain_http_without_params() -> TestResult {
     )?;
     assert_eq!(memories.json()?["kind"], "sea_memories");
 
+    let sources = http_request(
+        daemon.addr,
+        "POST",
+        "/rpc",
+        &[("Authorization", &auth)],
+        br#"{"method":"sea_sources"}"#,
+    )?;
+    assert_eq!(
+        sources.json()?,
+        serde_json::json!({"kind": "sea_sources", "data": {"sources": []}})
+    );
+    for method in ["sea_source_read", "sea_source_remove"] {
+        let unknown = http_request(
+            daemon.addr,
+            "POST",
+            "/rpc",
+            &[("Authorization", &auth)],
+            format!(r#"{{"method":"{method}","params":{{"id":"src-0"}}}}"#).as_bytes(),
+        )?;
+        assert_eq!(unknown.json()?["kind"], "error", "放行，但没有这一处");
+        assert_ne!(unknown.status, 403, "{method}");
+    }
+
     // 旧的长连接与快照通道已经不存在。
     let gone = http_request(
         daemon.addr,

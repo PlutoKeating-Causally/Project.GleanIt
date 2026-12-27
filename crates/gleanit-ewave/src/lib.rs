@@ -44,6 +44,7 @@ pub use graph::{
     hash_embed_64, lexical_jaccard, normalize_nfkc_lower_trim, normalize_vector,
 };
 pub use recall::{
-    LexicalIndex, RecallQuery, RecalledMemory, lexical_terms, search_memories, search_memories_as,
+    LexicalIndex, RecallQuery, RecalledMemory, index_keys, lexical_terms, search_memories,
+    search_memories_as,
 };
 pub use when::{as_of, format_day, parse_day, standing};

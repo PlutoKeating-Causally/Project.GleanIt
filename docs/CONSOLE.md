@@ -69,7 +69,7 @@
 
 ## 3. 接口
 
-控制台经本机认证通道调用后台程序，不另开端口。共二十一个方法：十一个读，十个写。
+控制台经本机认证通道调用后台程序，不另开端口。共二十八个方法：十四个读，十四个写。
 
 请求体形如 `{"method": "<方法名>", "params": {…}}`，响应体形如 `{"kind": "<方法名>", "data": {…}}`，失败时是 `{"kind": "error", "data": {"code": "…", "detail": "…"}}`。时间一律是毫秒时间戳。
 
@@ -90,6 +90,7 @@
 | `sea_private_terms` | 无 | `{terms: string[]}` |
 | `sea_products` | 无 | `ProductsView` |
 | `sea_sent` | 无 | `{last: {at_ms, text} \| null}`：上次送出去的样子 |
+| `sea_sources` | 无 | `{sources: SourceView[]}`：接上的外部资料 |
 
 `state` 取 `active`（默认）、`muted`、`expired`、`all`。「我」页两栏的每一条都是往事，所以 `sea_memory` 与三个写方法对它们同样适用。`limit` 默认 50，上限 200。
 
@@ -108,10 +109,15 @@
 | `sea_focus_set` | `{self_weight}` | `SeaUs` |
 | `sea_rhythm_set` | `{speak_first, quiet_hours: [开始, 结束] \| null}` | `SeaSelf` |
 | `sea_device_revoke` | `{device_id, passphrase}` | `DevicesView` |
+| `sea_source_add` | `{kind: "folder" \| "feed" \| "notion", location, token?}` | `{sources: SourceView[]}` |
+| `sea_source_read` | `{id}` | `{sources: SourceView[]}` |
+| `sea_source_remove` | `{id}` | `{sources: SourceView[]}` |
 
 `sea_host_access_set` 不给 `category` 表示看过了、就这样。`sea_private_term_set` 的 `keep` 为假是去掉这个词。
 
 `ProductsView` 是 `{products: ProductRow[], open: string | null}`。每款产品一行：状态、一句说明、要核对的六位数、上一步没成的原因，以及此刻能按的按钮，都由后台程序写好，网页与各个桌面端照着画。`act` 取按钮上写的那个：`connect`、`renew`、`link`、`same`、`different`、`pause`、`resume`、`disconnect`、`cancel`、`forget`。`open` 不为空时，界面在浏览器里打开它：这是后台程序在本机开的一次性地址，用户在账号服务上同意之后回到这里，授权码和令牌都不经过界面。`waiting` 为真时隔两秒再读一次。`sea_product_act` 的答复以 `sea_products` 为 `kind`。
+
+三个 `sea_source_*` 写方法的答复都以 `sea_sources` 为 `kind`。`location` 是本机目录的完整路径、https 地址或 Notion 页面地址；只有 `notion` 要给 `token`，它封存在本机，不出现在任何答复里。同一处再接一次不会多一行，只换令牌并重读。接上与重读最多等二十秒就答复，没读完的在后台继续：`last_read_ms` 还是空的，过一会儿再取 `sea_sources`。地址不对时返回 `error`，不登记；登记了但没读成，原因写在那一行的 `problem` 里，上次读到的仍然查得到。
 
 写方法都由你在控制台上亲手触发，按你本人的意思处理。无参方法的请求体可以不带 `params`。
 
@@ -138,6 +144,13 @@ SeaSelf {
   lately:       { last_reflected_ms | null, last_explored_ms | null, curious: string[], bring_up | null,
                   read: [{ id, text, at_ms }], speak_first, quiet_hours: [开始, 结束] | null }
   elsewhere?:   [{ version, device_id, at_ms, identity }]   // 别的设备上另一版名字或自述；没有时不带这个字段
+}
+
+SourceView {
+  id, kind: "folder" | "feed" | "notion", name, location,
+  items,                    // 读到了几篇
+  last_read_ms | null,      // 上次读成的时间
+  problem | null            // 没读成、或没读全的原因，可以直接给人看
 }
 
 SeaUser {
