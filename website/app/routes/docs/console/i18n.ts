@@ -1,4 +1,3 @@
-import { NEXT } from "~/i18n/core";
 import type { Messages } from "~/lib/content";
 
 export const messages: Messages = {
@@ -12,19 +11,16 @@ export const messages: Messages = {
         { kind: "h2", id: "open", text: "打开" },
         { kind: "cmd", head: "Terminal", text: "glit open" },
         { kind: "p", text: "它在本机打开。平时不用常来：想看看他是谁、最近变了什么时再打开。日常的事在编程工具里说一句话就够，见[在编程工具里怎么用](/docs/guide/in-host)。" },
-        { kind: "h2", id: "pages", text: "八页" },
+        { kind: "h2", id: "pages", text: "五个标签" },
         {
           kind: "rail",
           cols: 3,
           cells: [
-            { num: "01", title: "他", text: "他是谁，看重什么。" },
-            { num: "02", title: "我", text: "他眼里的你。" },
-            { num: "03", title: "我们", text: `你们之间。${NEXT} 起你也能亲手写一条。` },
-            { num: "04", title: "往事", text: "聊过的事，每一条都带出处。" },
-            { num: "05", title: "底线", text: "他无论如何不做的事。" },
-            { num: "06", title: `工具（${NEXT} 起）`, text: "每个工具看多少，由你拨。" },
-            { num: "07", title: "设备", text: "他在哪些设备上。" },
-            { num: "08", title: "记录", text: "发生过什么，按时间排开。" },
+            { num: "01", title: "总览", text: "有没有事等你，最近记了什么。" },
+            { num: "02", title: "记忆", text: "往事、关于你、你们之间，每一条都带出处，可以改、不主动提或抹除。改动记录按时间排开。" },
+            { num: "03", title: "他", text: "他是谁、守着哪些底线，最近变了什么。他更听谁的、什么时候先开口，由你调。" },
+            { num: "04", title: "连接", text: "每个编程工具看多少，由你拨。让他读你的笔记文件夹、订阅和 Notion，也在这里；丢了的设备在这里吊销。" },
+            { num: "05", title: "设置", text: "哪些词不离开这台机器，上次送出去的是什么样子。" },
           ],
         },
         { kind: "h2", id: "lines", text: "他的底线" },
@@ -43,19 +39,16 @@ export const messages: Messages = {
         { kind: "h2", id: "open", text: "Open it" },
         { kind: "cmd", head: "Terminal", text: "glit open" },
         { kind: "p", text: "It opens on this machine. This is a place for rare, deliberate things: seeing who your agent is and what changed lately. Everyday actions stay in the host, one sentence each; see [Inside the host](/docs/guide/in-host)." },
-        { kind: "h2", id: "pages", text: "Eight pages" },
+        { kind: "h2", id: "pages", text: "Five tabs" },
         {
           kind: "rail",
           cols: 3,
           cells: [
-            { num: "01", title: "Agent", text: "Who your agent is, and what it values." },
-            { num: "02", title: "Me", text: "You, as your agent sees you." },
-            { num: "03", title: "Us", text: `What is between you. From ${NEXT} you can write an entry yourself.` },
-            { num: "04", title: "Memories", text: "What was said, each item with its source." },
-            { num: "05", title: "Bottom lines", text: "What your agent will never do." },
-            { num: "06", title: `Tools (from ${NEXT})`, text: "Set how much each tool may see." },
-            { num: "07", title: "Devices", text: "The devices your agent lives on." },
-            { num: "08", title: "Records", text: "What happened, in order of time." },
+            { num: "01", title: "Overview", text: "Whether anything is waiting for you, and what was saved lately." },
+            { num: "02", title: "Memory", text: "Memories, what it knows about you, and what is between you. Each item shows its source and can be corrected, muted or erased. Changes are listed in order of time." },
+            { num: "03", title: "Agent", text: "Who your agent is, its bottom lines, and what changed lately. You set whose judgement it leans on and when it may speak first." },
+            { num: "04", title: "Connections", text: "Set how much each coding tool may see. Let your agent read your notes folders, feeds and Notion, and revoke a device you have lost." },
+            { num: "05", title: "Settings", text: "Which words never leave this machine, and exactly what was last sent out." },
           ],
         },
         { kind: "h2", id: "lines", text: "Its bottom lines" },

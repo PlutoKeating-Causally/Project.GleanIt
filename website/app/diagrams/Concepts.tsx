@@ -5,29 +5,26 @@ import { Bar, Box, Canvas, Corners, Node, Rule, T, Trace, Wire, ink, line } from
 
 type ConsoleLabels = {
   aria: string;
-  pages: string[];
-  lines: string;
+  tabs: string[];
+  subs: string[];
   signed: string;
-  why: string;
-  note: string;
+  from: string;
 };
 
 const consolePage: Record<Lang, ConsoleLabels> = {
   zh: {
-    aria: "线框示意：控制台。左侧是九页——总览、他、我、我们、往事、底线、工具、设备、记录。右侧是内容；他自己立下的底线用冰蓝角标框出，旁边写着他为什么这么定。整个界面没有聊天框。",
-    pages: ["总览", "他", "我", "我们", "往事", "底线", "工具", "设备", "记录"],
-    lines: "底线",
-    signed: "他自己写的",
-    why: "为什么",
-    note: "控制台",
+    aria: "线框示意：控制台。顶上五个标签：总览、记忆、他、连接、设置。「记忆」里有往事、关于你、你们之间、改动记录四页。左边是一条条往事，右边的便笺写着选中那一条从哪里来。整个界面没有聊天框。",
+    tabs: ["总览", "记忆", "他", "连接", "设置"],
+    subs: ["往事", "关于你", "你们之间", "改动记录"],
+    signed: "你说的",
+    from: "从哪里来",
   },
   en: {
-    aria: "Wireframe: the console. Nine pages on the left: Overview, Agent, Me, Us, Memories, Bottom lines, Hosts, Devices, Records. Content on the right; the bottom lines your agent wrote are framed with ice corner marks, with the reason beside them. There is no chat box anywhere.",
-    pages: ["Overview", "Agent", "Me", "Us", "Memories", "Bottom lines", "Hosts", "Devices", "Records"],
-    lines: "Bottom lines",
-    signed: "in its own words",
-    why: "Why",
-    note: "console",
+    aria: "Wireframe: the console. Five tabs on top: Overview, Memory, Agent, Connections, Settings. Memory holds four pages: Memories, About you, Between you, Changes. Memories are listed on the left; the note on the right says where the selected one came from. There is no chat box anywhere.",
+    tabs: ["Overview", "Memory", "Agent", "Connections", "Settings"],
+    subs: ["Memories", "About you", "Between you", "Changes"],
+    signed: "you said this",
+    from: "Where from",
   },
 };
 
@@ -35,35 +32,38 @@ export function ConsoleWide({ lang }: { lang: Lang }) {
   const t = consolePage[lang];
   return (
     <Canvas id="console-wide" w={760} h={360} label={t.aria}>
-      <line x1="168.5" y1="0" x2="168.5" y2="360" stroke={line.edge} />
-      <rect x="12" y="24" width="144" height="30" fill={ink.white} fillOpacity="0.06" />
-      <line x1="12.75" y1="24" x2="12.75" y2="54" stroke={ink.white} strokeWidth="1.5" />
-      {t.pages.map((page, i) => (
-        <T key={page} x={28} y={38 + i * 26} size={12.5} weight={i === 0 ? 500 : undefined} fill={i === 0 ? ink.white : ink.secondary}>
-          {page}
+      {t.tabs.map((tab, i) => (
+        <T key={tab} x={380 + (i - 2) * 112} y={28} size={13} anchor="middle" weight={i === 1 ? 500 : undefined} fill={i === 1 ? ink.white : ink.secondary}>
+          {tab}
         </T>
       ))}
+      <line x1="236" y1="43" x2="300" y2="43" stroke={ink.white} strokeWidth="1.5" />
 
-      <Bar x={200} y={34} w={132} h={8} o={0.78} />
-      <Bar x={200} y={56} w={264} h={4} o={0.16} />
+      {t.subs.map((sub, i) => (
+        <T key={sub} x={42 + i * 112} y={84} size={12.5} weight={i === 0 ? 500 : undefined} fill={i === 0 ? ink.white : ink.secondary}>
+          {sub}
+        </T>
+      ))}
+      <Rule y={100.5} x1={24} x2={736} />
 
-      <Corners x={200} y={84} w={276} h={116} />
-      <T x={218} y={110} size={13} fill={ink.white} mono>{t.lines}</T>
-      <T x={458} y={110} size={12.5} anchor="end" fill={ink.ice} mono>{t.signed}</T>
-      <Bar x={218} y={128} w={206} o={0.45} />
-      <Bar x={218} y={148} w={232} o={0.45} />
-      <Bar x={218} y={168} w={168} o={0.45} />
+      <Box x={24} y={124} w={456} h={212} />
+      <rect x={24} y={124} width={456} height={53} fill={ink.white} fillOpacity="0.06" />
+      {[0, 1, 2, 3].map((row) => (
+        <g key={row}>
+          <Bar x={42} y={142 + row * 53} w={[236, 188, 264, 204][row] ?? 200} o={0.45} />
+          <Bar x={42} y={158 + row * 53} w={96} h={4} o={0.16} />
+          <Bar x={402} y={142 + row * 53} w={60} h={4} o={0.16} />
+          {row > 0 && <Rule y={124.5 + row * 53} x1={24} x2={480} />}
+        </g>
+      ))}
 
-      <Box x={500} y={84} w={236} h={116} />
-      <T x={518} y={110} size={13} fill={ink.white} mono>{t.why}</T>
-      <Bar x={518} y={128} w={184} o={0.26} />
-      <Bar x={518} y={148} w={132} o={0.26} />
-
-      <Rule y={286.5} x1={200} x2={736} />
-      <Bar x={200} y={306} w={92} o={0.26} />
-      <Bar x={200} y={324} w={420} h={4} o={0.12} />
-      <Bar x={200} y={336} w={340} h={4} o={0.08} />
-      <T x={736} y={311} size={12.5} anchor="end" fill={ink.subtle} mono>{t.note}</T>
+      <Corners x={504} y={124} w={232} h={148} />
+      <T x={522} y={152} size={13} fill={ink.white}>{t.from}</T>
+      <T x={718} y={152} size={12.5} anchor="end" fill={ink.amber}>{t.signed}</T>
+      <Bar x={522} y={174} w={184} o={0.45} />
+      <Bar x={522} y={196} w={140} o={0.26} />
+      <Bar x={522} y={218} w={168} o={0.26} />
+      <Bar x={522} y={240} w={96} o={0.26} />
     </Canvas>
   );
 }
@@ -72,32 +72,37 @@ export function ConsoleCompact({ lang }: { lang: Lang }) {
   const t = consolePage[lang];
   return (
     <Canvas id="console-compact" w={360} h={410} label={t.aria}>
-      <line x1="12.75" y1="20" x2="12.75" y2="46" stroke={ink.white} strokeWidth="1.5" />
-      <text x="22" y="38" fontFamily="var(--gleanit-font-sans)" fontSize="11.5">
-        {t.pages.map((page, i) => (
-          <tspan key={page} dx={i === 0 ? 0 : 8} fill={i === 0 ? ink.white : ink.secondary} fontWeight={i === 0 ? 500 : undefined}>
-            {page}
+      <text x="16" y="28" fontFamily="var(--gleanit-font-sans)" fontSize={lang === "zh" ? 13 : 11.5}>
+        {t.tabs.map((tab, i) => (
+          <tspan key={tab} dx={i === 0 ? 0 : lang === "zh" ? 26 : 10} fill={i === 1 ? ink.white : ink.secondary} fontWeight={i === 1 ? 500 : undefined}>
+            {tab}
           </tspan>
         ))}
       </text>
-      <Rule y={62.5} x1={0} x2={360} />
+      <text x="16" y="66" fontFamily="var(--gleanit-font-sans)" fontSize="11.5">
+        {t.subs.map((sub, i) => (
+          <tspan key={sub} dx={i === 0 ? 0 : 14} fill={i === 0 ? ink.white : ink.secondary} fontWeight={i === 0 ? 500 : undefined}>
+            {sub}
+          </tspan>
+        ))}
+      </text>
+      <Rule y={82.5} x1={0} x2={360} />
 
-      <Bar x={16} y={86} w={132} h={8} o={0.78} />
-      <Bar x={16} y={108} w={232} h={4} o={0.16} />
+      <Corners x={16} y={104} w={328} h={132} />
+      <T x={34} y={132} size={13} fill={ink.white}>{t.from}</T>
+      <T x={326} y={132} size={12.5} anchor="end" fill={ink.amber}>{t.signed}</T>
+      <Bar x={34} y={154} w={248} o={0.45} />
+      <Bar x={34} y={176} w={184} o={0.26} />
+      <Bar x={34} y={198} w={216} o={0.26} />
 
-      <Corners x={16} y={134} w={328} h={108} />
-      <T x={34} y={160} size={13} fill={ink.white} mono>{t.lines}</T>
-      <T x={326} y={160} size={12.5} anchor="end" fill={ink.ice} mono>{t.signed}</T>
-      <Bar x={34} y={178} w={206} o={0.45} />
-      <Bar x={34} y={198} w={248} o={0.45} />
-      <Bar x={34} y={218} w={168} o={0.45} />
-
-      <Box x={16} y={264} w={328} h={100} />
-      <T x={34} y={290} size={13} fill={ink.white} mono>{t.why}</T>
-      <Bar x={34} y={308} w={248} o={0.26} />
-      <Bar x={34} y={328} w={184} o={0.26} />
-
-      <T x={344} y={392} size={12} anchor="end" fill={ink.subtle} mono>{t.note}</T>
+      <Box x={16} y={258} w={328} h={132} />
+      {[0, 1, 2].map((row) => (
+        <g key={row}>
+          <Bar x={34} y={274 + row * 44} w={[196, 164, 212][row] ?? 180} o={0.45} />
+          <Bar x={34} y={287 + row * 44} w={84} h={4} o={0.16} />
+          {row > 0 && <Rule y={258.5 + row * 44} x1={16} x2={344} />}
+        </g>
+      ))}
     </Canvas>
   );
 }
