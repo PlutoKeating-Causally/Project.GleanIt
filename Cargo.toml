@@ -4,7 +4,6 @@ members = [
     "crates/gleanit-types",
     "crates/gleanit-redact",
     "crates/gleanit-redact-c",
-    "crates/gleanit-sense",
     "crates/gleanit-crypto",
     "crates/gleanit-spine",
     "crates/gleanit-ewave",
@@ -89,7 +88,6 @@ gleanit-install = { version = "4.4.0", path = "crates/gleanit-install" }
 gleanit-kernel = { version = "4.4.0", path = "crates/gleanit-kernel" }
 gleanit-redact = { version = "4.4.0", path = "crates/gleanit-redact" }
 gleanit-sandbox = { version = "4.4.0", path = "crates/gleanit-sandbox" }
-gleanit-sense = { version = "4.4.0", path = "crates/gleanit-sense" }
 gleanit-spine = { version = "4.4.0", path = "crates/gleanit-spine" }
 gleanit-types = { version = "4.4.0", path = "crates/gleanit-types" }
 rand_core = { version = "0.6.4", features = ["getrandom"] }

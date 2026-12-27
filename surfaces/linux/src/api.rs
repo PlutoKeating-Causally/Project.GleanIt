@@ -17,7 +17,6 @@ use gleanit_daemon::sea_governance::{
     AuditPage, Baseline, DevicesView, EntryWrite, HostsView, MemoriesPage, MemoryDetail,
     SeaOverview, SeaSelf, SeaUs, SeaUser,
 };
-use gleanit_daemon::standing::StandingView;
 use gleanit_daemon::{IpcClient, IpcRequest, IpcResponse};
 use gtk::{gio, glib};
 use gtk4 as gtk;
@@ -397,46 +396,7 @@ impl Api {
         );
     }
 
-    /// 各个工具的担保与评分。`refresh` 为真才去云端取。
-    pub fn standing(
-        &self,
-        refresh: bool,
-        done: impl FnOnce(Result<StandingView, ApiError>) + 'static,
-    ) {
-        self.call(IpcRequest::SeaStanding { refresh }, standing_view, done);
-    }
-
-    pub fn agent_rate(
-        &self,
-        agent: String,
-        score: u8,
-        reasons: Vec<String>,
-        done: impl FnOnce(Result<StandingView, ApiError>) + 'static,
-    ) {
-        self.call(
-            IpcRequest::SeaAgentRate {
-                agent,
-                score,
-                reasons,
-            },
-            standing_view,
-            done,
-        );
-    }
-
-    pub fn agent_rate_withhold(
-        &self,
-        agent: String,
-        done: impl FnOnce(Result<StandingView, ApiError>) + 'static,
-    ) {
-        self.call(
-            IpcRequest::SeaAgentRateWithhold { agent },
-            standing_view,
-            done,
-        );
-    }
-
-    /// 他上一次回想时送出去的样子，以及送之前抹不抹。
+    /// 他上一次回想时送出去的样子。
     pub fn sent(&self, done: impl FnOnce(Result<SentView, ApiError>) + 'static) {
         self.call(
             IpcRequest::SeaSent,
@@ -547,13 +507,6 @@ impl Api {
 fn products_view(response: IpcResponse) -> Option<ProductsView> {
     match response {
         IpcResponse::SeaProducts(view) => Some(view),
-        _ => None,
-    }
-}
-
-fn standing_view(response: IpcResponse) -> Option<StandingView> {
-    match response {
-        IpcResponse::SeaStanding(view) => Some(view),
         _ => None,
     }
 }

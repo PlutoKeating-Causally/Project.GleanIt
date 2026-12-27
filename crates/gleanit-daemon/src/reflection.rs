@@ -109,9 +109,6 @@ pub(crate) struct ReflectionLedger {
     /// 想提起的话与好奇的事各出自哪一段相处；抹除往事时据此一起清掉。
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub origins: BTreeMap<String, String>,
-    /// 用户关掉了「先抹掉再送」。凭据不受它管，始终抹掉。
-    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
-    pub send_plain: bool,
     /// 用户在管理页改过他的自述，还没告诉他。
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub owner_rewrote_about: bool,
@@ -1127,31 +1124,11 @@ impl SharedDaemonCore {
         })
     }
 
-    /// 这几段话送出去之前用的抹除器：本人词表、往事里已知的名字与地点、这几段里认出来的。
-    fn redactor(
-        &self,
-        glit_home: &Path,
-        send_plain: bool,
-        agent_name: &str,
-        texts: &[&str],
-    ) -> Result<Redactor> {
-        if send_plain {
-            return Ok(Redactor::secrets_only());
-        }
-        let conscience = self
-            .state
-            .lock()
-            .map_err(|_| GleanItError::StorageError {
-                detail: String::from("后台程序状态锁中毒"),
-            })?
-            .conscience
-            .clone();
-        let mut redactor = crate::owner_identity::redactor_for(glit_home, &conscience)?;
-        let mut finds = self.sense.names_to_hide(&conscience, texts)?;
-        // 他自己的名字写在提示词开头，抹掉了他认不出自己。
-        finds.retain(|term: &Term| term.text != agent_name);
-        redactor.add_finds(finds);
-        Ok(redactor)
+    fn redactor(&self, glit_home: &Path) -> Result<Redactor> {
+        let guard = self.state.lock().map_err(|_| GleanItError::StorageError {
+            detail: String::from("后台程序状态锁中毒"),
+        })?;
+        crate::owner_identity::redactor_for(glit_home, &guard.conscience)
     }
 
     /// 到时候了就回想一轮；`force` 为真时不看在场、间隔与每日上限，只回想一段（供命令与测试使用）。
@@ -1308,6 +1285,7 @@ impl SharedDaemonCore {
             let core: Vec<String> = seen
                 .values
                 .iter()
+                crate::owner_identity::redactor_for(glit_home, conscience)?,
                 .filter(|v| {
                     v.invalid_at_ms.is_none()
                         && matches!(v.authority, Authority::SelfCore | Authority::SelfSoft)

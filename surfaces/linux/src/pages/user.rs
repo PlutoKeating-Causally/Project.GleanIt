@@ -18,7 +18,7 @@ use crate::ctx::{Ctx, Page, upgrade};
 use crate::routes::PageKey;
 use crate::timefmt::{format_ago, format_date};
 use crate::ui::{
-    Situation, Step, Tone, amber_hint, button_text, hbox, heading, line, pick, section, segmented,
+    Situation, Step, Tone, amber_hint, button_text, hbox, heading, line, pick, section,
     text, vbox, vline,
 };
 

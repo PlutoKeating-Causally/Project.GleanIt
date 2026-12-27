@@ -1,7 +1,6 @@
 // 内存里的守护进程替身：按契约应答，写操作真的改数据。全部是合成数据。
 import { DaemonUnreachable, SeaError, type SeaApi } from "../src/api/client.js";
 import type {
-  AgentStanding,
   AccessCategory,
   AuditItem,
   AuditPage,
@@ -26,7 +25,6 @@ import type {
   SeaUser,
   ProductAct,
   ProductsView,
-  StandingView,
 } from "../src/api/types.js";
 
 export const NOW = new Date(2026, 10, 28, 9, 30).getTime();
@@ -325,47 +323,7 @@ export const productsFixture = (): ProductsView => ({
   open: null,
 });
 
-export const standingFixture = (): StandingView => ({
-  fetched_ms: null,
-  enough: 20,
-  reasons: [
-    { id: "listens", good: true, text: "听得进纠正" },
-    { id: "pushy", good: false, text: "老在推着我" },
-  ],
-  agents: [
-    {
-      id: "claude-code",
-      name: "Claude Code",
-      vouched: true,
-      on: "2026-12-26",
-      barrier: null,
-      why: ["接入代码在 GleanIt 仓库里公开，由我们写、由我们维护。", "插件只调用本机的 glit 命令，不另外联网。"],
-      rated: null,
-      mine: null,
-    },
-    {
-      id: "codex",
-      name: "Codex",
-      vouched: true,
-      on: "2026-12-26",
-      barrier: null,
-      why: ["接入代码在 GleanIt 仓库里公开，由我们写、由我们维护。"],
-      rated: {
-        total: 86,
-        scores: [3, 5, 12, 30, 36],
-        score: 3.9,
-        reasons: [
-          { text: "听得进纠正", good: true, count: 31 },
-          { text: "老在推着我", good: false, count: 9 },
-        ],
-      },
-      mine: null,
-    },
-  ],
-});
-
 export class FakeApi implements SeaApi {
-  ratings: StandingView = standingFixture();
   productRows: ProductsView = productsFixture();
   /** 按了某个按钮之后变成什么样。 */
   onProduct: (act: ProductAct) => void = () => undefined;
@@ -514,29 +472,6 @@ export class FakeApi implements SeaApi {
       this.onProduct(act);
       return this.productRows;
     });
-  }
-
-  standing(refresh: boolean): Promise<StandingView> {
-    return this.#run("sea_standing", { refresh }, () => {
-      if (refresh) this.ratings.fetched_ms = NOW;
-      return this.ratings;
-    });
-  }
-
-  agentRate(agent: string, score: number, reasons: string[]): Promise<StandingView> {
-    return this.#run("sea_agent_rate", { agent, score, reasons }, () => this.#mine(agent, { score, reasons, send_by_ms: NOW + 3_600_000, sent: false, problem: null }));
-  }
-
-  agentRateWithhold(agent: string): Promise<StandingView> {
-    return this.#run("sea_agent_rate_withhold", { agent }, () => {
-      const mine = this.ratings.agents.find((item) => item.id === agent)?.mine ?? null;
-      return this.#mine(agent, mine === null ? null : { ...mine, send_by_ms: null });
-    });
-  }
-
-  #mine(agent: string, mine: AgentStanding["mine"]): StandingView {
-    this.ratings.agents = this.ratings.agents.map((item) => (item.id === agent ? { ...item, mine } : item));
-    return this.ratings;
   }
 
   sent(): Promise<SentView> {

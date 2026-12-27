@@ -3,7 +3,6 @@
 //! 读方法把良知、记忆与脊柱整理成各页要的形状；写方法都是本人在管理页上亲手触发的，
 //! 按本人的显式信号处理，经同一个变更日志落盘。这里没有任何把一句话发给他的入口。
 
-use std::collections::BTreeMap;
 use std::fs;
 use std::path::Path;
 
@@ -1335,15 +1334,6 @@ impl SharedDaemonCore {
     /// 他上一次回想时送出去的样子。
     pub(crate) fn sea_sent(&self) -> IpcResponse {
         IpcResponse::SeaSent(crate::reflection::sent_view(&self.config.gleanit_home))
-    }
-
-    pub(crate) fn sea_sent_hide_set(&self, hide: bool) -> IpcResponse {
-        match crate::reflection::set_hide(&self.config.gleanit_home, hide) {
-            Ok(()) => {
-                IpcResponse::SeaSentHideSet(crate::reflection::sent_view(&self.config.gleanit_home))
-            }
-            Err(err) => from_error(&err),
-        }
     }
 
     pub(crate) fn sea_private_term_set(&self, text: &str, keep: bool) -> IpcResponse {

@@ -1376,7 +1376,6 @@ pub(crate) struct SharedDaemonCore {
     pub(crate) product_desk: crate::product_desk::Desk,
     /// 用户自己的宿主会话登记表（有自己的锁，读它不需要全局状态锁）。
     pub(crate) host_sessions: crate::host_sessions::HostSessionRegistry,
-    pub(crate) sense: crate::sense::Sense,
     pub(crate) approvals: crate::approvals::ApprovalQueue,
     pub(crate) account: std::sync::OnceLock<crate::network_account::Controller>,
     direct: std::sync::OnceLock<Arc<crate::fabric::RegistryDirect>>,
@@ -2217,20 +2216,6 @@ impl SharedDaemonCore {
             IpcRequest::SeaProductAct { product, act } => {
                 (products_reply(self.product_act(&product, act)), false)
             }
-            IpcRequest::SeaStanding { refresh } => {
-                (standing_reply(self.agent_standing(refresh)), false)
-            }
-            IpcRequest::SeaAgentRate {
-                agent,
-                score,
-                reasons,
-            } => (
-                standing_reply(self.rate_agent(&agent, score, &reasons)),
-                false,
-            ),
-            IpcRequest::SeaAgentRateWithhold { agent } => {
-                (standing_reply(self.withhold_rating(&agent)), false)
-            }
             IpcRequest::SeaPrivateTerms => (self.sea_private_terms(), false),
             IpcRequest::SeaSent => (self.sea_sent(), false),
             IpcRequest::SeaSentHideSet { hide } => (self.sea_sent_hide_set(hide), false),
@@ -2421,13 +2406,6 @@ impl Drop for DaemonLifetime {
 fn products_reply(answer: Result<crate::product_desk::ProductsView>) -> IpcResponse {
     match answer {
         Ok(view) => IpcResponse::SeaProducts(view),
-        Err(err) => crate::sea_governance::from_error(&err),
-    }
-}
-
-fn standing_reply(answer: Result<crate::standing::StandingView>) -> IpcResponse {
-    match answer {
-        Ok(view) => IpcResponse::SeaStanding(view),
         Err(err) => crate::sea_governance::from_error(&err),
     }
 }
@@ -2766,7 +2744,6 @@ impl GleanItDaemon {
                 elsewhere,
             }),
             host_sessions: crate::host_sessions::HostSessionRegistry::default(),
-            sense: crate::sense::Sense::default(),
             approvals: crate::approvals::ApprovalQueue::default(),
             sayit_pull: Mutex::new(()),
             product_operations: std::array::from_fn(|_| Mutex::new(())),
@@ -2826,16 +2803,6 @@ impl GleanItDaemon {
         )?);
         // SayIt、JellIt 自动流入与登记的笔记目录：每隔五分钟各看一次。
         {
-            handle.background.push(PeriodicTask::start(
-                "gleanit-standing",
-                Duration::from_secs(10),
-                &shared_core,
-                |core| {
-                    if let Err(error) = core.send_due_ratings() {
-                        eprintln!("gleanitd standing: {error}");
-                    }
-                },
-            )?);
             handle.background.push(PeriodicTask::start(
                 "gleanit-sayit",
                 Duration::from_secs(300),

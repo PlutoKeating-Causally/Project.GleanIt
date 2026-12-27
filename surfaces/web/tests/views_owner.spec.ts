@@ -115,69 +115,6 @@ describe("接你的产品", () => {
   });
 });
 
-describe("信不信得过", () => {
-  it("不足人数写我们凭什么担保；满了写分、人数与理由", async () => {
-    const ui = await mount({ hash: "#/hosts" });
-    expect(ui.q('[data-host="claude-code"] [data-role="vouched"]').textContent).toContain("由我们担保");
-    expect(ui.all('[data-host="claude-code"] [data-role="vouched"] li')).toHaveLength(2);
-    expect(ui.all('[data-host="opencode"] [data-role="host-standing"]')).toHaveLength(0);
-  });
-
-  it("满了人数也写得出凭什么担保；撤下了写原因；没用满三天没有打分按钮", async () => {
-    const api = new FakeApi();
-    api.ratings.agents = api.ratings.agents.map((agent) =>
-      agent.id === "claude-code"
-        ? { ...agent, vouched: false, on: "2027-01-02", why: ["改了接入，不再本机处理"], barrier: "用满 3 天才能打分，现在是 1 天。" }
-        : agent,
-    );
-    const ui = await mount({ api, hash: "#/hosts" });
-    const claude = ui.q('[data-host="claude-code"] [data-role="host-standing"]');
-    expect(claude.textContent).toContain("我们从 2027-01-02 起不再担保：改了接入，不再本机处理");
-    expect(claude.textContent).toContain("现在是 1 天");
-    expect(ui.all('[data-host="claude-code"] [data-action="rate"]')).toHaveLength(0);
-    const rated = new FakeApi();
-    const known = rated.ratings.agents.find((agent) => agent.rated !== null)?.rated ?? null;
-    rated.ratings.agents = rated.ratings.agents.map((agent) => ({ ...agent, rated: known }));
-    const full = await mount({ api: rated, hash: "#/hosts" });
-    expect(full.q('[data-host="claude-code"] [data-role="rated"]').textContent).toContain("86 份匿名评分");
-    expect(full.q('[data-host="claude-code"] [data-role="vouched"]').textContent).toContain("由我们担保：接入代码");
-  });
-
-  it("打分前看得到会送出什么；送出之前可以收回", async () => {
-    const ui = await mount({ hash: "#/hosts" });
-    const claude = '[data-host="claude-code"] ';
-    press(ui.q(`${claude}[data-action="rate"]`));
-    press(ui.q(`${claude}[data-action="rate-send"]`));
-    expect(ui.q('[data-role="rate-error"]').textContent).toBe("先选几分。");
-    press(ui.q(`${claude}[data-score="4"]`));
-    press(ui.q(`${claude}[data-reason="listens"]`));
-    expect(ui.q('[data-role="rate-preview"]').textContent).toContain("会送出：Claude Code，4 分，听得进纠正。");
-    press(ui.q(`${claude}[data-action="rate-send"]`));
-    await settle();
-    expect(ui.api.callsTo("sea_agent_rate")[0]?.params).toEqual({ agent: "claude-code", score: 4, reasons: ["listens"] });
-    expect(ui.q(`${claude}[data-role="mine"]`).textContent).toContain("你打了 4 分");
-    press(ui.q(`${claude}[data-action="rate-withhold"]`));
-    await settle();
-    expect(ui.q(`${claude}[data-role="mine"]`).textContent).toBe("你打了 4 分，没有送出。");
-  });
-
-  it("评分只在点的时候去取；没领到票写明原因，选好的还在", async () => {
-    const api = new FakeApi();
-    const ui = await mount({ api, hash: "#/hosts" });
-    expect(api.callsTo("sea_standing").every((call) => (call.params as { refresh: boolean }).refresh === false)).toBe(true);
-    press(ui.q('[data-action="ratings-refresh"]'));
-    await settle();
-    expect(ui.q('[data-role="ratings-fetched"]').textContent).toContain("取的。");
-    api.failNext("sea_agent_rate", "PERMISSION_DENIED", "这个账号在 GleanIt 登记满七天之后才能打分。");
-    press(ui.q('[data-host="claude-code"] [data-action="rate"]'));
-    press(ui.q('[data-host="claude-code"] [data-score="2"]'));
-    press(ui.q('[data-host="claude-code"] [data-action="rate-send"]'));
-    await settle();
-    expect(ui.q('[data-role="rate-error"]').textContent).toContain("满七天");
-    expect(ui.q('[data-score="2"]').getAttribute("aria-pressed")).toBe("true");
-  });
-});
-
 describe("我们：亲手写一条", () => {
   it("写下以后就在列表里，选中着，来历写着是你写的", async () => {
     const ui = await mount({ hash: "#/us" });
@@ -228,7 +165,7 @@ describe("他：自述能改，每条问得到来历", () => {
 });
 
 describe("我：送出去之前", () => {
-  it("看得到上次送出去的样子，也能改成照原样送", async () => {
+  it("看得到上次送出去的样子", async () => {
     const ui = await mount({ hash: "#/user" });
     expect(ui.all('[data-role="sent-text"]')).toHaveLength(0);
     press(ui.q('[data-role="sent-open"]'));

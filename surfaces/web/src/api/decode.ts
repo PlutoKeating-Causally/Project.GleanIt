@@ -25,7 +25,6 @@ import type {
   SeaUs,
   SeaUser,
   ProductsView,
-  StandingView,
 } from "./types.js";
 
 export class DecodeError extends Error {
@@ -291,28 +290,6 @@ const sentView: Decoder<SentView> = obj<SentView>({
 });
 const privateTerms: Decoder<PrivateTerms> = obj<PrivateTerms>({ terms: arr(str) });
 
-const standing: Decoder<StandingView> = obj<StandingView>({
-  fetched_ms: nullable(num),
-  enough: num,
-  reasons: arr(obj({ id: str, good: bool, text: str })),
-  agents: arr(
-    obj({
-      id: str,
-      name: str,
-      vouched: bool,
-      on: str,
-      why: arr(str),
-      barrier: nullable(str),
-      rated: nullable(
-        obj({ total: num, scores: arr(num), score: num, reasons: arr(obj({ text: str, good: bool, count: num })) }),
-      ),
-      mine: nullable(
-        obj({ score: num, reasons: arr(str), send_by_ms: nullable(num), sent: bool, problem: nullable(str) }),
-      ),
-    }),
-  ),
-});
-
 export const RESULT_DECODERS: { [M in SeaMethod]: Decoder<SeaMethods[M]["result"]> } = {
   sea_overview: overview,
   sea_self: self,
@@ -328,9 +305,6 @@ export const RESULT_DECODERS: { [M in SeaMethod]: Decoder<SeaMethods[M]["result"
   sea_products: products,
   sea_product_act: products,
   sea_sent: sentView,
-  sea_standing: standing,
-  sea_agent_rate: standing,
-  sea_agent_rate_withhold: standing,
   sea_entry_add: entryWrite,
   sea_self_write: self,
   sea_host_access_set: hosts,

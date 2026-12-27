@@ -23,7 +23,6 @@ import type {
   SeaUser,
   ProductAct,
   ProductsView,
-  StandingView,
 } from "./types.js";
 
 /** 守护进程联系不上：没在运行、握手被拒，或请求没有回来。 */
@@ -80,9 +79,6 @@ export interface SeaApi {
   products(): Promise<ProductsView>;
   productAct(product: string, act: ProductAct): Promise<ProductsView>;
   sent(): Promise<SentView>;
-  standing(refresh: boolean): Promise<StandingView>;
-  agentRate(agent: string, score: number, reasons: string[]): Promise<StandingView>;
-  agentRateWithhold(agent: string): Promise<StandingView>;
   entryAdd(about: EntryAbout, text: string): Promise<EntryWrite>;
   selfWrite(about: string): Promise<SeaSelf>;
   /** 拨一个开关；`category` 为空表示看过了、就这样。 */
@@ -108,8 +104,6 @@ const DEFAULT_TIMEOUT_MS = 15_000;
 /** 改完就回整张表的几个写方法，答复用的是那张表的名字；其余与方法同名。 */
 export const ANSWERED_AS: Partial<Record<SeaMethod, SeaMethod>> = {
   sea_product_act: "sea_products",
-  sea_agent_rate: "sea_standing",
-  sea_agent_rate_withhold: "sea_standing",
 };
 
 function describe(error: unknown): string {
@@ -207,18 +201,6 @@ export class SeaClient implements SeaApi {
 
   productAct(product: string, act: ProductAct): Promise<ProductsView> {
     return this.call("sea_product_act", { product, act });
-  }
-
-  standing(refresh: boolean): Promise<StandingView> {
-    return this.call("sea_standing", { refresh });
-  }
-
-  agentRate(agent: string, score: number, reasons: string[]): Promise<StandingView> {
-    return this.call("sea_agent_rate", { agent, score, reasons });
-  }
-
-  agentRateWithhold(agent: string): Promise<StandingView> {
-    return this.call("sea_agent_rate_withhold", { agent });
   }
 
   entryAdd(about: EntryAbout, text: string): Promise<EntryWrite> {

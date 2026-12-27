@@ -1813,7 +1813,7 @@ impl SharedDaemonCore {
         let phrasings: Vec<&str> = std::iter::once(query)
             .chain(also.iter().map(String::as_str))
             .collect();
-        let seen = access.view_of(&guard.conscience);
+        let found = search_memories_as(&access.view_of(&guard.conscience), &phrasings, limit);
         drop(guard);
         let near = self.sense.near(&seen, &phrasings, Purpose::Find);
         let found = search_memories_as(&seen, &phrasings, &near, limit);

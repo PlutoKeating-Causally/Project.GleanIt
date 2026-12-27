@@ -177,7 +177,7 @@ pub(crate) fn start(
                         }
                         request = rx.recv() => {
                             let Some(request) = request else { break };
-                            if !matches!(request.command, Command::Standing(_)) { actor.happened(); }
+                            actor.happened();
                             let result = match perform(&mut actor, request.command, &mut cancellations).await {
                                 Outcome::Done(result) => {
                                     match &result {
@@ -359,7 +359,6 @@ impl Actor {
         self.expire();
         match command {
             Command::Pair(command) => return Box::pin(self.pair_command(command)).await,
-            Command::Standing(call) => return Ok(Reply::Standing(self.standing(call).await)),
             Command::Status => {}
             Command::Begin { deployment, port } => {
                 if self.attempt.is_some() {
@@ -580,73 +579,6 @@ impl Actor {
         let refreshed = network.refresh(self, scope, registry, &snapshot);
         self.network = Some(network);
         refreshed
-    }
-
-    /// 评分的三次往返。每次都用新的连接；带账号的只有领票那一次。失败只说给打分的人听，
-    /// 不影响账号的状态。
-    async fn standing(&self, call: StandingCall) -> StandingReply {
-        let profile = self.session.as_ref().map(|session| session.profile());
-        let client = match &profile {
-            Some(profile) => MetadataClient::new(&profile.config, profile.custom_ca_der.as_deref()),
-            None => MetadataClient::new(&ControlPlaneConfig::official(), None),
-        };
-        let ticketing = matches!(call, StandingCall::Ticket { .. });
-        let answer = match (client, call) {
-            (Err(err), _) => Err(err),
-            (Ok(client), StandingCall::Fetch) => client
-                .standing()
-                .await
-                .map(|all| StandingReply::Published(Box::new(all))),
-            (Ok(client), StandingCall::Rate(rating)) => {
-                client.rate(&rating).await.map(|()| StandingReply::Counted)
-            }
-            (Ok(client), StandingCall::Ticket { agent, blinded }) => {
-                let Some(session) = &self.session else {
-                    return StandingReply::Refused {
-                        why: String::from("登录过期了，用 glit login 重新登录再打分。"),
-                        again: false,
-                    };
-                };
-                match session.access().await {
-                    Ok(access) => client
-                        .ticket(&borrowed(&access), &agent, &blinded)
-                        .await
-                        .map(StandingReply::Stamped),
-                    Err(_) => Err(MetadataError::AuthRequired),
-                }
-            }
-        };
-        answer.unwrap_or_else(|err| {
-            let (why, again) = match (err, ticketing) {
-                (MetadataError::AuthRequired | MetadataError::ScopeMissing, _) => {
-                    ("登录过期了，用 glit login 重新登录再打分。", false)
-                }
-                (MetadataError::Forbidden, true) => {
-                    ("这个账号在 GleanIt 登记满七天之后才能打分。", false)
-                }
-                (MetadataError::Conflict, true) => (
-                    "这一季你已经在另一台设备上给它打过分了，到那台设备上改。",
-                    false,
-                ),
-                (MetadataError::NotFound, _) => ("评分服务不认识这个工具，这份没有算进去。", false),
-                (MetadataError::Forbidden, false) => (
-                    "评分服务不认这张票，这份没有算进去。改一次分会重新送。",
-                    false,
-                ),
-                (MetadataError::AccountDeleted, false) => {
-                    ("这一季已经结束，这份没有算进去。", false)
-                }
-                (MetadataError::RequestRejected | MetadataError::InvalidRequest, _) => {
-                    ("评分服务不收这个版本送的内容，更新 GleanIt 再试。", false)
-                }
-                (MetadataError::RateLimited, _) => ("问得太快了，过几分钟再试。", true),
-                _ => ("现在连不上评分服务，过一会儿再试。", true),
-            };
-            StandingReply::Refused {
-                why: String::from(why),
-                again,
-            }
-        })
     }
 
     /// 用户来了，或者他刚做了什么：接下来问得勤一些。

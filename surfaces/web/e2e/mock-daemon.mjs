@@ -191,7 +191,7 @@ function excerpt(text, max = 20) {
 }
 
 /** 与后台程序一致：这几个写方法回的是整张表，用那张表的名字作答。 */
-const ANSWERED_AS = { sea_product_act: "sea_products", sea_agent_rate: "sea_standing", sea_agent_rate_withhold: "sea_standing" };
+const ANSWERED_AS = { sea_product_act: "sea_products" };
 
 const PRODUCTS = ["JellIt", "SayIt"].map((name) => ({
   product: name.toLowerCase(),
@@ -204,45 +204,6 @@ const PRODUCTS = ["JellIt", "SayIt"].map((name) => ({
   buttons: [{ act: "connect", label: "接上", url: null }],
   waiting: false,
 }));
-
-const STANDING = {
-  fetched_ms: null,
-  enough: 20,
-  reasons: [
-    { id: "listens", good: true, text: "听得进纠正" },
-    { id: "pushy", good: false, text: "老在推着我" },
-  ],
-  agents: [
-    {
-      id: "claude-code",
-      name: "Claude Code",
-      vouched: true,
-      on: "2026-12-26",
-      barrier: null,
-      why: ["接入代码在 GleanIt 仓库里公开，由我们写、由我们维护。", "插件只调用本机的 glit 命令，不另外联网。"],
-      rated: null,
-      mine: null,
-    },
-    {
-      id: "codex",
-      name: "Codex",
-      vouched: true,
-      on: "2026-12-26",
-      barrier: null,
-      why: ["接入代码在 GleanIt 仓库里公开，由我们写、由我们维护。"],
-      rated: {
-        total: 86,
-        scores: [3, 5, 12, 30, 36],
-        score: 3.9,
-        reasons: [
-          { text: "听得进纠正", good: true, count: 31 },
-          { text: "老在推着我", good: false, count: 9 },
-        ],
-      },
-      mine: null,
-    },
-  ],
-};
 
 function buildFull(now) {
   const since = now - 213 * DAY;
@@ -621,7 +582,6 @@ function buildFull(now) {
       },
     ],
     products: structuredClone(PRODUCTS),
-    standing: structuredClone(STANDING),
     thisDevice,
     devices,
     hub: { url: "https://hub.example.invalid", connected: true },
@@ -665,7 +625,6 @@ function buildFresh(now) {
     baseline: { directives: [], deployment: DEPLOYMENT },
     hosts: [],
     products: structuredClone(PRODUCTS),
-    standing: structuredClone(STANDING),
     thisDevice,
     devices: [{ ...thisDevice, last_seen_ms: now }],
     hub: { url: null, connected: false },
@@ -892,23 +851,6 @@ const METHODS = {
     Object.assign(row, next);
     const { port } = server.address();
     return { products: structuredClone(state.products), open: params.act === "connect" ? `http://127.0.0.1:${port}/health` : null };
-  },
-
-  sea_standing(params) {
-    if (params.refresh) state.standing.fetched_ms = Date.now();
-    return structuredClone(state.standing);
-  },
-
-  sea_agent_rate({ agent, score, reasons }) {
-    const found = state.standing.agents.find((item) => item.id === agent);
-    found.mine = { score, reasons, send_by_ms: Date.now() + 6 * HOUR, sent: false, problem: null };
-    return structuredClone(state.standing);
-  },
-
-  sea_agent_rate_withhold({ agent }) {
-    const found = state.standing.agents.find((item) => item.id === agent);
-    if (found.mine) found.mine.send_by_ms = null;
-    return structuredClone(state.standing);
   },
 
   sea_sent() {
