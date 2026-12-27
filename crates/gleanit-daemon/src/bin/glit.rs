@@ -2035,8 +2035,11 @@ fn run_product(args: &[String], sayit: bool) -> Result<()> {
     if action == "giving" {
         return show_giving(&client, purpose, product);
     }
+    if action == "link" && sayit {
+        return link_sayit(&client);
+    }
     if action == "link" {
-        return link_product(&client, purpose, product);
+        return link_product(&client, purpose, product.0);
     }
     let call = |command| -> Result<gleanit_daemon::product_connections::View> {
         match client.call(&IpcRequest::ProductConnection { purpose, command })? {
@@ -2146,21 +2149,78 @@ fn show_giving(
     Ok(())
 }
 
-/// `glit sayit link`、`glit jellit link`：两边各显示六位数，一样才接上。
+/// `glit sayit link`：和控制台「你的产品」里按「核对六位数」走同一条路。
+fn link_sayit(client: &IpcClient) -> Result<()> {
+    use gleanit_types::products::{ProductAct, ProductRow};
+    let row_of = |request: &IpcRequest| -> Result<ProductRow> {
+        match client.call(request)? {
+            IpcResponse::SeaProducts(view) => view
+                .products
+                .into_iter()
+                .find(|row| row.product == "sayit")
+                .ok_or_else(unexpected_reply),
+            IpcResponse::Error { code, detail } => Err(map_ipc_error_code(&code, detail)),
+            _ => Err(unexpected_reply()),
+        }
+    };
+    let act = |act| {
+        row_of(&IpcRequest::SeaProductAct {
+            product: String::from("sayit"),
+            act,
+        })
+    };
+    let can = |row: &ProductRow, act| row.buttons.iter().any(|button| button.act == act);
+    // 先读一次，才知道 SayIt 现在是不是加密的；没读成的原因在下面那一行里说。
+    client.call(&IpcRequest::SayItPull)?;
+    let mut row = row_of(&IpcRequest::SeaProducts)?;
+    if can(&row, ProductAct::Link) {
+        row = act(ProductAct::Link)?;
+    }
+    let mut said = String::new();
+    loop {
+        if let Some(problem) = row.problem {
+            return Err(GleanItError::PermissionDenied { detail: problem });
+        }
+        if row.note != said {
+            eprintln!("{}", row.note);
+            said.clone_from(&row.note);
+        }
+        if let Some(code) = &row.code {
+            println!("{code}");
+            eprint!("一样输入 y：");
+            let mut answer = String::new();
+            std::io::stdin()
+                .read_line(&mut answer)
+                .map_err(|e| GleanItError::StorageError {
+                    detail: format!("回答没有读到：{e}"),
+                })?;
+            let same = answer.trim().eq_ignore_ascii_case("y");
+            row = act(if same {
+                ProductAct::Same
+            } else {
+                ProductAct::Different
+            })?;
+            continue;
+        }
+        if !row.waiting {
+            return Ok(());
+        }
+        std::thread::sleep(Duration::from_secs(1));
+        row = row_of(&IpcRequest::SeaProducts)?;
+    }
+}
+
+/// `glit jellit link`：两边各显示六位数，一样才接上。
 fn link_product(
     client: &IpcClient,
     purpose: gleanit_daemon::product_connections::Purpose,
-    (name, command): (&str, &str),
+    name: &str,
 ) -> Result<()> {
     use gleanit_daemon::product_giving::LinkStep;
     let step = |step| giving_of(client, &IpcRequest::ProductLink { purpose, step });
     let mut view = step(LinkStep::Ask)?;
     if view.code.is_none() {
-        if command == "jellit" {
-            eprintln!("打开 JellIt 的设置，进「GleanIt」，点「核对」。");
-        } else {
-            eprintln!("在你的 {name} 里点开「GleanIt 想接上」。");
-        }
+        eprintln!("打开 {name} 的设置，进「GleanIt」，点「核对」。");
     }
     let started = std::time::Instant::now();
     // 等人点开要好几分钟，中间网络断一下不算数。
@@ -2191,13 +2251,8 @@ fn link_product(
         step(LinkStep::Same)?;
         eprintln!("在 {name} 那边也点一下「一样」。");
         // 那边点过之后才收；等一会儿，好让头一批马上到。
-        let pull = if command == "sayit" {
-            IpcRequest::SayItPull
-        } else {
-            IpcRequest::JellItPull
-        };
         for _ in 0..30 {
-            if let IpcResponse::Error { code, detail } = client.call(&pull)? {
+            if let IpcResponse::Error { code, detail } = client.call(&IpcRequest::JellItPull)? {
                 let error = map_ipc_error_code(&code, detail);
                 if !matches!(error, GleanItError::StorageError { .. }) {
                     return Err(error);

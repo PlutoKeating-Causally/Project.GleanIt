@@ -175,6 +175,35 @@ const FROM_DAEMON: &[(&str, &str)] = &[
         "联系不上本机的后台程序。",
         "The background service on this computer is not responding.",
     ),
+    ("正在停下。", "Stopping."),
+    (
+        "在 {} 那边也点一下「一样」，就打开了。",
+        "Choose “They match” in {} too, and it opens.",
+    ),
+    (
+        "在一台打得开 {} 的设备上打开它，点「是我，看数字」。数会出现在这里。",
+        "Open {} on a device that can already read it and choose “It’s me, show digits”. The number appears here.",
+    ),
+    (
+        "你的 {} 加密了，只有你的设备打得开。核对过六位数，这台才能接着读。",
+        "Your {} is encrypted and only your devices can open it. Compare the six digits so this computer can keep reading.",
+    ),
+    (
+        "要彻底断开，也到 {} 的「只有你的设备能打开」里移走 GleanIt。",
+        "To disconnect for good, also remove GleanIt in {} under “Only your devices can open it”.",
+    ),
+    (
+        "数不一样，没有打开。重新核对会换一组数。",
+        "The numbers differ, so nothing was opened. Comparing again uses a new number.",
+    ),
+    (
+        "SayIt 那边没有放行，这一次作废。要打开再核对一次。",
+        "SayIt did not let this computer in, so this attempt ended. Compare again to open it.",
+    ),
+    (
+        "十分钟里已经试过三次，过一会儿再来",
+        "Three attempts in ten minutes. Try again later.",
+    ),
 ];
 
 impl Lang {

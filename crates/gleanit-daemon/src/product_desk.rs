@@ -35,6 +35,9 @@ pub(crate) struct Attempt {
     /// 在等浏览器里同意，这是起头的地址。
     url: Option<String>,
     linking: bool,
+    /// 打开加密的 SayIt：等用户核对的六位数，以及他答的一样还是不一样。
+    code: Option<String>,
+    same: Option<bool>,
     problem: Option<String>,
 }
 
@@ -173,7 +176,38 @@ impl SharedDaemonCore {
             .ok_or_else(|| denied("后台程序没有读到连接的状态"))
     }
 
-    fn current(&self, purpose: Purpose, id: uuid::Uuid) -> bool {
+    /// 把六位数亮给用户。
+    pub(crate) fn show_code(&self, purpose: Purpose, id: uuid::Uuid, code: String) -> Result<()> {
+        self.attempt(purpose, |attempt| {
+            if attempt.id == Some(id) {
+                attempt.code = Some(code);
+            }
+        })
+    }
+
+    /// 用户答了没有；这一次已经不在了是 `None`。
+    pub(crate) fn answered(&self, purpose: Purpose, id: uuid::Uuid) -> Option<Option<bool>> {
+        self.attempt(purpose, |attempt| {
+            (attempt.id == Some(id)).then_some(attempt.same)
+        })
+        .ok()?
+    }
+
+    /// 账号加密了，本机还打不开：核对六位数是为了打开它。
+    fn to_open(&self, purpose: Purpose) -> bool {
+        purpose == Purpose::GleanItStructure
+            && crate::sayit_vault::locked(&self.config.gleanit_home)
+    }
+
+    /// 正在为打开它核对六位数。
+    pub(crate) fn opening(&self, purpose: Purpose) -> bool {
+        self.to_open(purpose)
+            && self
+                .attempt(purpose, |attempt| attempt.linking)
+                .unwrap_or(false)
+    }
+
+    pub(crate) fn current(&self, purpose: Purpose, id: uuid::Uuid) -> bool {
         self.attempt(purpose, |attempt| attempt.id == Some(id))
             .unwrap_or(false)
     }
@@ -287,6 +321,44 @@ impl SharedDaemonCore {
                     row.buttons = vec![button(Resume, "恢复"), button(Disconnect, "断开")];
                     return Ok(row);
                 }
+                if self.to_open(purpose) {
+                    row.connected = false;
+                    row.state = state("要核对");
+                    row.waiting = attempt.linking;
+                    if attempt.same == Some(false) {
+                        row.note = String::from("正在停下。");
+                    } else if attempt.same.is_some() {
+                        row.note = format!("在 {name} 那边也点一下「一样」，就打开了。");
+                    } else if attempt.code.is_some() {
+                        row.note = format!("{name} 上显示的数，和这里一样吗？");
+                        row.code = attempt.code;
+                        row.buttons = vec![button(Same, "一样"), button(Different, "不一样")];
+                    } else if attempt.linking {
+                        row.note = format!(
+                            "在一台打得开 {name} 的设备上打开它，点「是我，看数字」。数会出现在这里。"
+                        );
+                        row.buttons = vec![
+                            ProductButton {
+                                url: Target::SayIt.origin().ok(),
+                                ..button(Open, &format!("打开 {name}"))
+                            },
+                            button(Cancel, "以后再核对"),
+                        ];
+                    } else {
+                        row.note = format!(
+                            "你的 {name} 加密了，只有你的设备打得开。核对过六位数，这台才能接着读。"
+                        );
+                        row.buttons = vec![button(Link, "核对六位数"), button(Disconnect, "断开")];
+                    }
+                    return Ok(row);
+                }
+                if purpose == Purpose::GleanItStructure
+                    && crate::sayit_vault::joined(&self.config.gleanit_home)
+                {
+                    row.note.push_str(&format!(
+                        "要彻底断开，也到 {name} 的「只有你的设备能打开」里移走 GleanIt。"
+                    ));
+                }
                 let giving = self.product_giving(purpose)?;
                 if !giving.allowed {
                     return Ok(row);
@@ -357,6 +429,12 @@ impl SharedDaemonCore {
             ProductAct::Renew => open = self.ask_consent(purpose, Kind::Reauthorize)?,
             ProductAct::Disconnect => open = self.ask_consent(purpose, Kind::Disconnect)?,
             ProductAct::Link => self.start_linking(purpose)?,
+            ProductAct::Same if self.to_open(purpose) => {
+                self.attempt(purpose, |attempt| attempt.same = Some(true))?;
+            }
+            ProductAct::Different if self.to_open(purpose) => {
+                self.attempt(purpose, |attempt| attempt.same = Some(false))?;
+            }
             ProductAct::Same => {
                 self.patiently(|| self.product_link(purpose, LinkStep::Same))?;
                 // 后台程序重启过的话，等第一批的那条线要重新起。
@@ -581,6 +659,7 @@ impl SharedDaemonCore {
     }
 
     fn start_linking(self: &Arc<Self>, purpose: Purpose) -> Result<()> {
+        let to_open = self.to_open(purpose);
         let id = uuid::Uuid::new_v4();
         self.attempt(purpose, |attempt| {
             *attempt = Attempt {
@@ -593,9 +672,20 @@ impl SharedDaemonCore {
         std::thread::Builder::new()
             .name(String::from("gleanit-product-link"))
             .spawn(move || {
-                let done = wait_link(&weak, purpose, id);
-                if let Some(core) = weak.upgrade() {
-                    core.over(purpose, id, done.err().map(|error| words(&error)));
+                let opened = to_open.then(|| crate::sayit_vault::join(&weak, id));
+                let done = match opened {
+                    Some(done) => done.map(|open| open.then_some(purpose)),
+                    None => wait_link(&weak, purpose, id).map(|()| None),
+                };
+                let Some(core) = weak.upgrade() else { return };
+                match done {
+                    Ok(read) => {
+                        core.over(purpose, id, None);
+                        if let Some(Err(error)) = read.map(|purpose| core.look(purpose)) {
+                            eprintln!("gleanitd {}: {error}", product_id(purpose));
+                        }
+                    }
+                    Err(error) => core.over(purpose, id, Some(words(&error))),
                 }
             })
             .map(drop)

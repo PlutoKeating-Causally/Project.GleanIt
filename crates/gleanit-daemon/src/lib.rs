@@ -36,6 +36,7 @@ mod recall_use;
 pub mod reflection;
 mod sayit_memory;
 pub mod sayit_pull;
+mod sayit_vault;
 pub mod sea_archive;
 pub mod sea_governance;
 mod sea_ops;

@@ -189,6 +189,11 @@ impl std::ops::Deref for SayItContext {
 }
 
 impl SayItContext {
+    /// 账号编号的摘要是不是登录时确认过的那位。
+    pub(crate) fn owned_by(&self, owner: &[u8]) -> bool {
+        self.binding.owner_hash == hex_encode(owner)
+    }
+
     pub(crate) fn check_me(&self, me: &gleanit_fabric::sayit::SayItAccount) -> Result<()> {
         let metadata = self.record.metadata.as_ref().ok_or_else(storage)?;
         if me.connection_id != metadata.id
@@ -651,6 +656,9 @@ impl SharedDaemonCore {
         if record.purpose != Purpose::Feedback {
             let product = product_id(record.purpose);
             state.forget_reader(product)?;
+            if record.purpose == Purpose::GleanItStructure {
+                state.forget_sayit_device(home)?;
+            }
             crate::product_giving::start_over(home, product)?;
             crate::access::forget_product(home, product)?;
             crate::product_desk::set_paused(home, record.purpose, false)?;

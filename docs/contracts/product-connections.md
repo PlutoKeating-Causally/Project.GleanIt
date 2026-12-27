@@ -12,6 +12,7 @@ SayIt 与 JellIt 的数据 pull 都已接 CLI、现有后台调度与 master IPC
 glit sayit connect --projects project-a,project-b # 或显式 --all-projects
 glit sayit status
 glit sayit pull                             # 可选 --home DIR，只输出安全计数摘要
+glit sayit link                             # 账号加密之后核对六位数，作为一台设备打开
 glit sayit reauthorize
 glit sayit disconnect                       # 加 --local 只清掉这台机器上的，不联系 SayIt
 glit sayit cancel                           # 取消没有在 SayIt 那边建成的新连接

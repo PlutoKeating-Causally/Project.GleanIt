@@ -203,6 +203,21 @@ impl ProductClient {
             .map_err(|e| self.unreadable(e))
     }
 
+    pub(crate) async fn post_json(
+        &self,
+        path: &str,
+        body: &serde_json::Value,
+        what: &str,
+    ) -> Result<HttpBytes> {
+        let request = self
+            .http
+            .post(format!("{}{path}", self.base_url))
+            .json(body);
+        self.send(request, what, 32 * 1024)
+            .await
+            .map_err(|e| self.unreadable(e))
+    }
+
     async fn send(
         &self,
         request: reqwest::RequestBuilder,

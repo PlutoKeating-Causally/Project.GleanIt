@@ -30,6 +30,7 @@ use crate::daemon::{
 };
 use crate::product_connections::{ProductBinding, SayItContext};
 use crate::sayit_memory::SayItMemories;
+use crate::sayit_vault::{Line, Reading};
 
 const STATE_FILE: &str = "sayit/connection.json";
 const PAGE: u32 = 200;
@@ -347,6 +348,12 @@ impl SharedDaemonCore {
             state.connection_id != context.connection_id || state.resource_scope != context.scope;
         let client = self.sayit_client(context.token.expose())?;
         let rt = runtime()?;
+        let mut reading = Reading::new(Line {
+            core: self,
+            context: &context,
+            rt: &rt,
+            client: &client,
+        });
         let mut report = SayItPullReport {
             connected: true,
             ..SayItPullReport::default()
@@ -463,6 +470,7 @@ impl SharedDaemonCore {
                 &client,
                 &rt,
                 &context,
+                &mut reading,
                 &key,
                 &change,
                 &mut staged_projections,
@@ -536,6 +544,8 @@ impl SharedDaemonCore {
             self.product_refused(SAYIT, refused)?;
             save(&home, &state)?;
         }
+        // 全读到了：不是没加密，就是已经打得开。
+        crate::sayit_vault::set_locked(&home, false)?;
         // 图和连接文件都已成功落盘，才上报远端游标；失败留给下一次拉取重试。
         self.product_request(
             &context,
@@ -555,6 +565,7 @@ impl SharedDaemonCore {
         client: &SayItClient,
         rt: &tokio::runtime::Runtime,
         context: &SayItContext,
+        reading: &mut Reading<'_>,
         key: &SayItSourceKey,
         change: &SayItChange,
         staged_projections: &mut BTreeMap<SayItSourceKey, SayItProjectionState>,
@@ -579,6 +590,7 @@ impl SharedDaemonCore {
                 client,
                 rt,
                 context,
+                reading,
                 key,
                 *rev,
                 snapshot_sha256,
@@ -675,6 +687,7 @@ impl SharedDaemonCore {
         client: &SayItClient,
         rt: &tokio::runtime::Runtime,
         binding: &SayItContext,
+        reading: &mut Reading<'_>,
         key: &SayItSourceKey,
         rev: u64,
         snapshot_sha256: &str,
@@ -721,6 +734,7 @@ impl SharedDaemonCore {
                     client,
                     rt,
                     binding,
+                    reading,
                     key,
                     &newer,
                     staged_projections,
@@ -735,20 +749,7 @@ impl SharedDaemonCore {
             detail: String::from("解析 SayIt 快照失败"),
         };
         let raw: serde_json::Value = serde_json::from_slice(&bytes).map_err(|_| unreadable())?;
-        // 密文由用户的设备封给本机的读者公钥，在这里打开；云端没有钥匙。
-        let raw = if gleanit_crypto::product_envelope::looks_sealed(&raw) {
-            let mut guard = self
-                .state
-                .lock()
-                .map_err(|_| protocol_error("状态锁中毒"))?;
-            guard.open_from_product(
-                SAYIT,
-                &format!("{SAYIT}/record/{}/graph", key.session_id),
-                &bytes,
-            )?
-        } else {
-            raw
-        };
+        let raw = reading.open(snapshot_sha256, raw)?;
         let snapshot: EwaveSnapshot = serde_json::from_value(raw).map_err(|_| unreadable())?;
         let context = SayItIngestContext {
             sayit_user_hash: key.user_hash.clone(),

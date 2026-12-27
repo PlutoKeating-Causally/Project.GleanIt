@@ -14,7 +14,7 @@ use std::sync::{Arc, Mutex, MutexGuard};
 use base64::{Engine as _, engine::general_purpose::URL_SAFE_NO_PAD};
 use gleanit_crypto::product_envelope::{
     LibraryPin, NextLibrary, ReaderKey, link_commitment, open_envelope, product_public,
-    product_public_text, seal_envelope, seal_next_library,
+    product_public_text, seal_next_library,
 };
 use gleanit_daemon::{IpcClient, IpcRequest};
 use gleanit_ewave::{BranchOptions, GraphOptions, ObserveOptions, SerpentineGraph};
@@ -487,31 +487,10 @@ fn what_he_knows_goes_back_sealed_only_after_the_owner_agrees() -> TestResult {
     let given = lock(&state)?.items.clone();
     assert_eq!(open(&given)?, ["用户说的「薛哥」指的是陈雪"]);
 
-    // 反过来：用户的设备把记录封给他，只有这台机器打得开。
-    let sealed = |place: &str| -> Result<Vec<u8>, Box<dyn Error>> {
-        let graph: Value =
-            serde_json::from_slice(&snapshot("s", "密封的一条", "只有他看得到", "嗯")?)?;
-        Ok(
-            seal_envelope(place, json!({"d": graph}).to_string().as_bytes(), &[reader])?
-                .into_bytes(),
-        )
-    };
-    lock(&state)?.change("sealed", "s", Some(sealed("sayit/record/s/graph")?));
-    pull(&client)?;
-    assert!(
-        memories(&client)?
-            .iter()
-            .any(|m| m.to_string().contains("密封的一条"))
-    );
-    lock(&state)?.change("edited", "s", Some(sealed("sayit/record/other/graph")?));
-    let moved = pull(&client).err().ok_or("挪了位置的密文不该收")?;
-    assert!(moved.to_string().contains("misplaced"), "{moved}");
-
     // 换代：旧一代的库私钥作过证才跟上，整份重封给新的一把；写的那一刻恰好换代也跟得上。
     let second = ReaderKey::generate();
     {
         let mut fake = lock(&state)?;
-        fake.change("deleted", "s", None);
         fake.next = seal_next_library(&pin, &library, &reader, second.public())
             .into_iter()
             .collect();

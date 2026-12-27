@@ -30,6 +30,10 @@ name = "sayit_pull"
 required-features = ["product-test-support"]
 
 [[test]]
+name = "sayit_vault"
+required-features = ["product-test-support"]
+
+[[test]]
 name = "sayit_structural_e2e"
 required-features = ["product-test-support"]
 
@@ -44,6 +48,7 @@ path = "src/bin/glit.rs"
 [dependencies]
 base64.workspace = true
 blake3.workspace = true
+causally-vault.workspace = true
 hkdf.workspace = true
 hmac.workspace = true
 gleanit-crypto.workspace = true

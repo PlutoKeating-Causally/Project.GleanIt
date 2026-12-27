@@ -179,11 +179,39 @@ fn required_projects<'de, D: serde::Deserializer<'de>>(
     Option::<Vec<String>>::deserialize(d)
 }
 
+/// 编号会拼进地址里。
+fn join_id_ok(id: &str) -> bool {
+    !id.is_empty() && id.len() <= 64 && id.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'-')
+}
+
 fn net(what: &str) -> GleanItError {
     GleanItError::StorageError {
         detail: format!("SayIt {what} 失败"),
     }
 }
+
+/// 账号加密之后的钥匙目录。真假由打开它的一方逐代核对，这里只搬运。
+#[derive(Deserialize)]
+pub struct KeyDirectory {
+    pub sub: String,
+    #[serde(default)]
+    pub directory: serde_json::Value,
+    #[serde(default)]
+    pub past: serde_json::Value,
+}
+
+/// 本机发起的一次加入走到哪一步；`b` 与 `t` 在用户点了同意之后才有。
+#[derive(Clone, Debug, PartialEq, Eq, Deserialize)]
+pub struct KeyJoin {
+    pub id: String,
+    pub state: String,
+    #[serde(default)]
+    pub b: Option<String>,
+    #[serde(default, rename = "T")]
+    pub t: Option<String>,
+}
+
+const DIRECTORY_MAX_BYTES: usize = 4 * 1024 * 1024;
 
 /// 读 SayIt 的记录；交回内容走 [`SayItClient::product`]。
 pub struct SayItClient(ProductClient);
@@ -258,6 +286,98 @@ impl SayItClient {
         }
         verify_snapshot_sha256(sha, &raw.body).map_err(SayItReadError::Other)?;
         Ok(raw.body)
+    }
+
+    /// 加密的快照里各处标记对应的信封。
+    pub async fn snapshot_words(
+        &self,
+        sha: &str,
+    ) -> Result<serde_json::Map<String, serde_json::Value>> {
+        #[derive(Deserialize)]
+        struct Reply {
+            words: serde_json::Map<String, serde_json::Value>,
+        }
+        let path = format!("/v1/snapshots/{sha}/words");
+        self.read::<Reply>(&path, SNAPSHOT_MAX_BYTES, "取加密的内容")
+            .await
+            .map(|reply| reply.words)
+    }
+
+    /// `after`：只要代数大于它的旧代。
+    pub async fn key_directory(&self, after: u64) -> Result<KeyDirectory> {
+        let path = format!("/v1/keys/directory?after={after}");
+        self.read(&path, DIRECTORY_MAX_BYTES, "取钥匙目录").await
+    }
+
+    /// 作为一台新设备请求加入，答这次的编号。
+    pub async fn key_join(&self, commit: &str, name: &str) -> Result<String> {
+        #[derive(Deserialize)]
+        struct Reply {
+            id: String,
+        }
+        let body = serde_json::json!({ "commit": commit, "name": name });
+        let raw = self
+            .0
+            .post_json("/v1/keys/joins", &body, "请求加入")
+            .await?;
+        match raw.status {
+            201 => serde_json::from_slice::<Reply>(&raw.body)
+                .ok()
+                .map(|reply| reply.id)
+                .filter(|id| join_id_ok(id))
+                .ok_or_else(|| net("解析加入")),
+            429 => Err(GleanItError::PermissionDenied {
+                detail: String::from("SayIt 那边等着加入的太多了，过十分钟再来"),
+            }),
+            _ => Err(net("请求加入")),
+        }
+    }
+
+    pub async fn key_joins(&self) -> Result<Vec<KeyJoin>> {
+        #[derive(Deserialize)]
+        struct Reply {
+            joins: Vec<KeyJoin>,
+        }
+        self.read::<Reply>("/v1/keys/joins", 64 * 1024, "看加入的进展")
+            .await
+            .map(|reply| reply.joins)
+    }
+
+    pub async fn key_reveal(&self, id: &str, public: &str, a: &str) -> Result<()> {
+        let body = serde_json::json!({ "pk": public, "a": a });
+        self.join_step(id, "reveal", &body).await
+    }
+
+    pub async fn key_deny(&self, id: &str) -> Result<()> {
+        self.join_step(id, "deny", &serde_json::json!({})).await
+    }
+
+    async fn join_step(&self, id: &str, step: &str, body: &serde_json::Value) -> Result<()> {
+        if !join_id_ok(id) {
+            return Err(net("加入的编号"));
+        }
+        let path = format!("/v1/keys/joins/{id}/{step}");
+        match self.0.post_json(&path, body, "加入").await?.status {
+            200 => Ok(()),
+            _ => Err(net("加入")),
+        }
+    }
+
+    async fn read<T: serde::de::DeserializeOwned>(
+        &self,
+        path: &str,
+        max_bytes: usize,
+        what: &str,
+    ) -> Result<T> {
+        let raw = self
+            .0
+            .get_bytes(path, max_bytes)
+            .await
+            .map_err(|e| self.0.unreadable(e))?;
+        if raw.status != 200 {
+            return Err(net(what));
+        }
+        serde_json::from_slice(&raw.body).map_err(|_| net(what))
     }
 
     pub async fn me(&self) -> Result<SayItAccount> {
