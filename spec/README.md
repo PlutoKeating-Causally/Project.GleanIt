@@ -8,7 +8,6 @@
 | 读回导出的全部内容 | [export.md](export.md) | `node spec/conformance/check.mjs export` |
 | 送云端模型之前抹掉身份 | [redaction.md](redaction.md) | `node spec/conformance/check.mjs redaction` |
 | 从产品交进来、交回去 | [产品连接](../docs/contracts/product-connections.md) | `node spec/conformance/check.mjs envelope` |
-| 给 agent 打分、验分 | 本文第 8 节 | `node spec/conformance/check.mjs agents` 与 [VOPRF 向量](vectors/voprf_ristretto255.json) |
 | 设备之间同步 | [协议](../docs/PROTOCOL.md) | [hpke_xwing](vectors/hpke_xwing.json)、[roster_v2](vectors/roster_v2.json)、[spine_pack_aad](vectors/spine_pack_aad.json) |
 
 文中「必须」是不做就不算接上；「应当」是有正当理由才可以不做。规范归谁管、怎么提修改，见[治理](../docs/GOVERNANCE.md)。
@@ -129,29 +128,6 @@ glit mcp --host <宿主标识>
 9. 设 `GLEANIT_MANAGED_RUN=1` 启动宿主，后台程序收不到任何事件。
 
 四个现成的实现在 [`packages/harness-enhancers/`](../packages/harness-enhancers/)，自动测试在 [`e2e_host_attach.rs`](../crates/gleanit-daemon/tests/e2e_host_attach.rs)。
-
-## 8. 评分
-
-分数由用过的人打，匿名；还没有分的由名册 [agents.json](agents.json) 担保，每一条写明日期与理由。做法是 RFC 9497 的可验证盲签票据（`ristretto255-SHA512`，VOPRF 模式）。一个 agent 一季一把钥匙，派生时的 `info` 为 `gleanit-standing/1|<季>|<agent>`，季写成 `2026Q4`（UTC）。
-
-| 步骤 | 请求 | 云端知道什么 |
-|---|---|---|
-| 领票 | `POST /api/standing/tickets`，带账号令牌，`{agent, blinded}` 换 `{season, evaluated, proof}` | 这个账号领过这一季的票；看不见票面 |
-| 投票 | `POST /api/standing/ratings`，**不得**带账号，`{agent, season, input, output, score, reasons}` | 章是真的；认不出是谁 |
-| 公布 | `GET /api/standing`，每个 agent 有 `keys`、`vouch` 与 `rated` | 有人来看过 |
-
-- `input` 是设备随机取的 32 字节，`output` 是拆盲后的 64 字节，都用小写十六进制。每一季的公钥先写进 [standing-keys.json](standing-keys.json)，随仓库与安装包一起发。设备**必须**用自己带着的那一把验 `proof`，并核对它与 `keys` 里的相同，不同就不领票：云端给某个人单独换一把来认他，会在这一步露出来。设备带的文件里没有这一季的，等更新后再打。
-- 投票应当与领票隔开一段随机的时间，另开一条连接。
-- `score` 是 1 到 5 的整数；`reasons` 是名册里各条理由 `bit` 的和。
-- 同一张票再送一次是改主意，以后一次为准。上一季的票换季后再收 14 天。
-- 账号登记满 7 天才能领票，一个账号一季对一个 agent 一张。没有登记时间的老账号，从第一次来领票那天算起。
-- 用没用过由设备检查：这个 agent 接着，而且有 3 个不同的日子真的相处过，才给打。云端验不了这一条，改过程序的人绕得过去。
-- 不足 20 份时 `rated` 为 `null`。公布的 `score` 先垫 20 份 3 分再取平均；`scores` 是未经处理的各档份数，拿它能重算 `score`。
-- `vouch` 是 `{state, on, why}`，`state` 为 `vouched` 或 `withdrawn`：现在还担不担保、从哪天起、为什么。取到过公布的，以它为准，不看安装包里带的名册。
-- `403`、`404`、`410` 与 `400` 再试也是一样的回答，设备**不得**自动重试；`429` 与 `5xx` 隔 10 分钟以上再试。
-- 匿名不是绝对的：云端知道谁在哪一季领过哪个 agent 的票。领票的人很少时，凭领票与投票的先后，可能猜得出是谁。
-
-算法向量取自 RFC 9497 附录 A.1.2。
 
 ## 9. 版本
 

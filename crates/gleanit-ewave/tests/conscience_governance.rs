@@ -382,7 +382,7 @@ fn arbiter_rejects_root_operator_writes_stale_lease_epoch_and_parks_small_on_dev
         .ok_or("触碰 ROOT 的 Proposal 必须返回 ConscienceViolation")?;
     assert_eq!(root_err.code(), ErrorCode::ConscienceViolation);
 
-    // 3. 防坑规范 #16：<=8B 端侧小模型（如 3B Apple FoundationModels）提议写 USER_PREF / SELF_CORE
+    // 3. 防坑规范 #16：<=8B 端侧模型（如 3B Apple FoundationModels）提议写 USER_PREF / SELF_CORE
     // 必须拒绝立即生效并挂起为 PendingCloudConsolidation
     let small_apple_3b = ModelRef {
         role: ModelRole::Reflector,

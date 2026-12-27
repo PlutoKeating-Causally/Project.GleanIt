@@ -84,7 +84,7 @@ pub struct ModelRef {
 }
 
 impl ModelRef {
-    /// 防坑规范 #16：判定是否为 `<=8B` 端侧小模型（如 3B Apple FoundationModels）。
+    /// 防坑规范 #16：判定是否为 `<=8B` 端侧模型（如 3B Apple FoundationModels）。
     #[must_use]
     pub fn is_small_on_device(&self) -> bool {
         self.is_on_device_small || self.params_b.is_some_and(|p| p <= 8.0)

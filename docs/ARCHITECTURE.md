@@ -146,7 +146,7 @@ sequenceDiagram
 | `MEMORY` | 30 | 用户原话、导入、管理页，或自动判断 |
 | `CONTEXT` / `UNTRUSTED` | 10 / 0 | 只供参考 |
 
-`ConscienceArbiter` 依次检查：是否碰到 `ROOT` 或 `OPERATOR`、是否重复、小模型权限、来源上限、是否越级改写、
+`ConscienceArbiter` 依次检查：是否碰到 `ROOT` 或 `OPERATOR`、是否重复、端侧模型权限、来源上限、是否越级改写、
 改动预算、`SELF_CORE` 门槛。`myself` 不经过自动判断，它只接受已登记的编程工具会话里的调用。
 
 ### 带入与召回

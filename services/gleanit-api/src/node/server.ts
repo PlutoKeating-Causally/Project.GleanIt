@@ -50,12 +50,12 @@ export function nodeConfig(values: Record<string, string | undefined>): NodeConf
     CONTROL_ORIGIN: origin,
     CAUSALLY_ISSUER: issuer, CAUSALLY_CLIENT_IDS: clientIds, ALLOWED_HOSTS: hosts, CORS_ORIGINS: origins,
     CAUSALLY_JWKS_URL: optionalJwks('CAUSALLY_JWKS_URL'), CAUSALLY_EVENT_JWKS_URL: optionalJwks('CAUSALLY_EVENT_JWKS_URL'),
-    STUN_SERVERS: values.STUN_SERVERS, STANDING_SEED: values.STANDING_SEED,
+    STUN_SERVERS: values.STUN_SERVERS,
   } };
 }
 
 export async function createNodeService(config: NodeConfig) {
-  const platform = await openNodePlatform(config.home, config.env.STANDING_SEED);
+  const platform = await openNodePlatform(config.home);
   try {
     const pending = await platform.db.prepare("SELECT sub_hash FROM deletion_receipts WHERE state='pending' ORDER BY sub_hash LIMIT 64").all<{ sub_hash: string }>();
     for (const { sub_hash } of pending.results) {

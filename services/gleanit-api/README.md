@@ -47,9 +47,6 @@ GleanIt 云端只保存账号、设备登记、签名名册与会合元数据。
 | GET | `/api/devices` | scope `gleanit.devices.read`；只列本账号活跃设备 |
 | DELETE | `/api/devices/:id` | scope `gleanit.devices.write`；删除本账号设备，跨账号 404 |
 | POST | `/api/devices/:id/revoke` | scope `gleanit.devices.write`；撤销本账号设备，跨账号 404；保留公钥/显示名并写独立撤销指纹 |
-| GET | `/api/standing` | 免登录；各工具本季与上一季的公钥、担保状态（`vouched` 或 `withdrawn`，带日期与理由）与评分。不足 20 份时不给分布；边缘缓存 5 分钟，按来源地址每分钟 30 次 |
-| POST | `/api/standing/tickets` | scope `gleanit.devices.write`；`{agent, blinded}`。账号登记满 7 天、每季每个工具一张；同一个盲化值可重取，换一个 409，没满 7 天 403 并给出 `ready_at` |
-| POST | `/api/standing/ratings` | 不带账号；`{agent, season, input, output, score, reasons}`。验章后入账；同一张票再送一次是改分，没有变化就不写库。按来源地址每分钟 30 次，超过 429 |
 | GET | `/api/version`、`/api/releases/channels` | release-kit：各平台推荐包（默认 stable，缺平台时补位 preview；`?channel=preview`），完整渠道索引 |
 | GET | `/dl/latest/{linuxx64,linuxarm64}` | release-kit：302 到推荐包（安装器用）；`/dl/choose/:platform` 是给人看的选择页 |
 | GET/HEAD | `/dl/<文件名>`、`/dl/gleanit-<版本>.SHA256SUMS(.sig)` | release-kit：槽内原件，支持 Range 与条件请求；不在任一槽的版本 404 |
@@ -121,31 +118,11 @@ workers.dev 或预览入口。测试会读取实际配置断言这两个值。
 | 自定义域 | `gleanit.causally.xyz` |
 | CausallyID issuer | `https://id.causally.xyz` |
 | 客户端 ID | `gleanit-runtime`, `gleanit-web` |
-| 迁移 | `0000_meta.sql` 至 `0004_agent_ratings.sql`；DO migration `registry-v1` |
+| 迁移 | `0000_meta.sql` 至 `0003_registry_anchors.sql`；DO migration `registry-v1` |
 
 `DEVICE_REGISTRY` 是每账号一个 SQLite-backed DO，只存公开签名日志、成员公钥索引和短效发现元数据；不存用户 payload。
 
 发行读取仅依赖私有 R2 `RELEASES`，桶布局（`channels.json` 索引、`files/<标签>/` 下的原件、写入端收据）与校验规则见 release-kit 规范 §4–§5：每次读取都按当前索引重新核对对象的 R2 SHA-256；读取失败或不一致为 503，未授权的文件为 404；所有响应禁止共享缓存，包括 Range 与条件请求。不读取用户桶或账号库，不需要 GitHub 或 npm。
-
-### 评分
-
-`STANDING_SEED` 是 64 位小写十六进制的 Worker Secret，各工具各季的盖章密钥由它派生。对应的公钥写在 [`spec/standing-keys.json`](../../spec/standing-keys.json)，随仓库与安装包公布，设备拿自己带着的那一份核对。种子没配、或算不出公布的那把公钥时，领票与投票返回 503，公布照常。
-
-生成与续期（往后写几季，默认 8；已经公布过的季不许变）：
-
-```bash
-openssl rand -hex 32                                   # 第一次：存进密码库，再用它设 Worker Secret
-npx wrangler secret put STANDING_SEED -c wrangler.production.jsonc
-printf %s "$STANDING_SEED" | node scripts/standing-keys.mjs
-```
-
-写完提交 `spec/standing-keys.json`。发版前的检查要求本季起至少四季都有公钥。
-
-盖章与验章的曲线运算在 Durable Object 里做：领票在账号自己的那一个，投票在单独的 `standing`。Worker 那一半只验令牌、看格式。在本机真的 workerd 上量，Worker 一次最多 4.6 毫秒 CPU（`npx vitest run --config test/standing-cpu.config.ts`）。
-
-登记时间从账号首次登记那一刻记起；早先登记、没有这个时间的账号，从第一次来领票那天算起。
-
-领票与投票分成两次请求，用 RFC 9497 的盲化盖章连起来：领票时云端看不见票面，投票时认不出领票的账号。`agent_ratings` 表里没有账号、设备、地址或时间，按票面的摘要排列，也没有先后。限次用的来源地址只在 Cloudflare 的计数器里数一分钟，不进日志，也不进库。D1 能恢复到过去某一刻，比较两个时刻就看得出中间多了哪几份：人少时，这几份与同一段时间里领票的账号可能对得上。领票记号存在账号自己的 DO 里，注销时一起清除；已经入账的评分对不上任何账号，留在总数里。协议与向量见 [`spec/`](../../spec/README.md)。
 
 ## 还没有做或没有验收的
 

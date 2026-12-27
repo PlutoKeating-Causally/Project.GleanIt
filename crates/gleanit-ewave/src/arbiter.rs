@@ -435,7 +435,7 @@ impl ConscienceArbiter {
 
     /// 两段式良知提案仲裁入口：
     /// 1. 拒绝任何触及 `ROOT (100)` / `OPERATOR (80)` 的 LLM 提案（`ConscienceViolation`）；
-    /// 2. 拦截 `<=8B` 端侧小模型审议 `>= USER_PREF` 写回并挂起为 `PendingCloudConsolidation`（防坑 #16）；
+    /// 2. 拦截 `<=8B` 端侧模型审议 `>= USER_PREF` 写回并挂起为 `PendingCloudConsolidation`（防坑 #16）；
     /// 3. 按 `(target_id, evidence_hash)` 执行严格幂等；
     /// 4. 预算内零弹窗即时放行 `MEMORY (30)` / `SELF_SOFT (50)`，对 `SELF_CORE (70)` 强制执行 C 档多独立证据 + 冷却期 + 异构双 Reflector 门槛，并将审计链写入 `SpineEngine`。
     pub fn evaluate_proposals<S: MaterializedStore>(
@@ -510,7 +510,7 @@ impl ConscienceArbiter {
                 continue;
             }
 
-            // Gate 3: 防坑规范 #16 — <=8B 端侧小模型严禁审议 >= USER_PREF / SELF_CORE 写回
+            // Gate 3: 防坑规范 #16 — <=8B 端侧模型严禁审议 >= USER_PREF / SELF_CORE 写回
             if prop.reflector.is_small_on_device() && prop.target_authority >= Authority::UserPref {
                 let ref_set: BTreeSet<&str> = prop
                     .evidence_episode_ids
@@ -529,7 +529,7 @@ impl ConscienceArbiter {
                     spine,
                     "parked_pending_cloud_consolidation",
                     prop,
-                    "端侧 <=8B 小模型禁止审议 >= USER_PREF 写回，已挂起等待云端或桌面大模型巩固",
+                    "端侧 <=8B 模型禁止审议 >= USER_PREF 写回，已挂起等待云端或桌面大模型巩固",
                     now_ms,
                 )?;
                 parked_cloud_count += 1;
@@ -904,7 +904,7 @@ impl ConscienceArbiter {
                     spine,
                     "self_core_reflector_invalid",
                     prop,
-                    "Reflector 必须与主模型异构且不得为端侧小模型",
+                    "Reflector 必须与主模型异构且不得为端侧模型",
                     now_ms,
                 )?;
                 rejected_count += 1;
