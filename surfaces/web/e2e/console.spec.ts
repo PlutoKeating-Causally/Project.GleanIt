@@ -379,17 +379,17 @@ test.describe("每一页的主路径", () => {
     expect(detail.x).toBeGreaterThan(list.x + list.width - 2);
 
     await expect(page.locator('[data-role="memory-list"] .gleanit-row')).toHaveCount(50);
-    await expect(page.locator('[data-role="memory-total"]')).toHaveText("共 57 件");
+    await expect(page.locator('[data-role="memory-total"]')).toHaveText("共 64 件");
     await expect(page.locator('[data-role="memory-list"] .gleanit-row').first()).toHaveClass(/is-current/u);
     await expect(provenance(page).locator('[data-role="provenance-title"]')).toHaveText("倾向于先写接口契约，再写实现。");
 
     await page.locator('[data-action="load-more"]').click();
-    await expect(page.locator('[data-role="memory-list"] .gleanit-row')).toHaveCount(57);
+    await expect(page.locator('[data-role="memory-list"] .gleanit-row')).toHaveCount(64);
     await expect(page.locator('[data-action="load-more"]')).toHaveCount(0);
 
     await page.getByRole("searchbox", { name: "搜索往事" }).fill("咖啡");
-    await expect(page.locator('[data-role="memory-total"]')).toHaveText("共 1 件");
-    await expect(provenance(page).locator('[data-role="provenance-title"]')).toHaveText("喝茶多过喝咖啡。");
+    await expect(page.locator('[data-role="memory-total"]')).toHaveText("共 2 件");
+    await expect(provenance(page).locator('[data-role="provenance-title"]')).toHaveText("下午三点以后不喝咖啡。");
 
     await page.getByRole("searchbox", { name: "搜索往事" }).fill("");
     await page.getByRole("radio", { name: "不主动提" }).click();
@@ -424,7 +424,7 @@ test.describe("每一页的主路径", () => {
     await page.getByRole("dialog").locator('[data-role="dialog-confirm"]').click();
     await expect(page.getByRole("dialog")).toHaveCount(0);
     await expect(page.locator('[data-entry="mem-001"]')).toHaveCount(0);
-    await expect(provenance(page).locator('[data-role="provenance-recent"]')).toHaveText("刚刚由你抹除");
+    await expect(provenance(page).locator('[data-role="provenance-recent"]')).toHaveText("刚才那一条已经抹除");
     // 选中移到了下一条，焦点也在那里。
     await expect(page.locator('[data-entry="mem-002"]')).toHaveClass(/is-current/u);
     await expect(page.locator('[data-entry="mem-002"] .gleanit-pick')).toBeFocused();
@@ -500,7 +500,7 @@ test.describe("每一页的主路径", () => {
     await page.keyboard.press("Enter");
     await expect(dialog).toHaveCount(0);
     await expect(rows).toHaveCount(2);
-    await expect(provenance(page).locator('[data-role="provenance-recent"]')).toHaveText("刚刚由你吊销");
+    await expect(provenance(page).locator('[data-role="provenance-recent"]')).toHaveText("「旧笔记本」已经吊销");
     await expect(page.locator('[data-live="polite"]')).toHaveText("已吊销「旧笔记本」。");
   });
 

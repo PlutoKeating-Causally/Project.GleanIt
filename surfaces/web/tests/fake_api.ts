@@ -406,6 +406,7 @@ export class FakeApi implements SeaApi {
   user(): Promise<SeaUser> {
     return this.#run("sea_user", null, () => ({
       preferences: this.data.preferences.map((entry) => ({
+        muted: entry.muted,
         id: entry.id,
         statement: entry.text,
         since_ms: entry.since_ms,
@@ -430,6 +431,7 @@ export class FakeApi implements SeaApi {
       const matched = this.data.memories
         .filter((entry) => {
           const expired = entry.valid_until_ms !== null && entry.valid_until_ms <= NOW;
+          if (state === "all") return true;
           if (state === "muted") return entry.muted;
           if (state === "expired") return expired;
           return !entry.muted && !expired;

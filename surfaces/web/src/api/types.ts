@@ -88,6 +88,7 @@ export interface Preference {
   statement: string;
   since_ms: number;
   by_owner: boolean;
+  muted: boolean;
 }
 
 export const MEMORY_SOURCE_KINDS = [
@@ -254,7 +255,7 @@ export interface AuditItem {
   entry_id: string | null;
 }
 
-export type MemoryState = "active" | "muted" | "expired";
+export type MemoryState = "active" | "muted" | "expired" | "all";
 
 export interface MemoriesQuery {
   query?: string;

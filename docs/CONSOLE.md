@@ -120,7 +120,7 @@
 
 `sea_host_access_set` 不给 `category` 表示看过了、就这样。`sea_private_term_set` 的 `keep` 为假是去掉这个词。
 
-`ProductsView` 是 `{products: ProductRow[], open: string | null}`。每款产品一行：状态、一句说明、要核对的六位数、上一步没成的原因，以及此刻能按的按钮，都由后台程序写好，网页与各个桌面端照着画。`act` 取按钮上写的那个：`connect`、`renew`、`link`、`same`、`different`、`pause`、`resume`、`disconnect`、`cancel`、`forget`。`open` 不为空时，界面在浏览器里打开它：这是后台程序在本机开的一次性地址，用户在账号服务上同意之后回到这里，授权码和令牌都不经过界面。`waiting` 为真时隔两秒再读一次。`sea_product_act` 的答复以 `sea_products` 为 `kind`，外部来源的三个写方法以 `sea_sources` 为 `kind`。
+`ProductsView` 是 `{products: ProductRow[], open: string | null}`。每款产品一行：状态、一句说明、要核对的六位数、上一步没成的原因，以及此刻能按的按钮，都由后台程序写好，网页与各个桌面端照着画。`act` 取按钮上写的那个：`login`、`open`、`connect`、`renew`、`link`、`same`、`different`、`pause`、`resume`、`disconnect`、`cancel`、`forget`。`open` 不为空时，界面在浏览器里打开它：这是后台程序在本机开的一次性地址，用户在账号服务上同意之后回到这里，授权码和令牌都不经过界面。`waiting` 为真时隔两秒再读一次。`sea_product_act` 的答复以 `sea_products` 为 `kind`，外部来源的三个写方法以 `sea_sources` 为 `kind`。
 
 写方法都由你在控制台上亲手触发，按你本人的意思处理。无参方法的请求体可以不带 `params`。
 
@@ -231,6 +231,6 @@ AuditItem { seq, at_ms, kind, summary, actor: "self" | "owner" | "owner_evidence
 ## 4. 各端落地
 
 - **网页版**（`surfaces/web`）：随安装包提供，由后台程序托管，`glit open` 打开。直接引用 `packages/design-system` 的 tokens 与组件。
-- **Linux 桌面版**（`surfaces/linux`）：GTK4 + libadwaita，侧栏导航，分组、页名与动作同网页版；底线单独一页，你的产品、外部来源和设置在网页版里。需要从源码构建，不在安装包里。
+- **Linux 桌面版**（`surfaces/linux`）：GTK4 + libadwaita，侧栏导航，分组、页名与动作同网页版；底线单独一页，你的产品、外部来源和匿名反馈在网页版里，「设置」页前两段并在「关于你」里。需要从源码构建，不在安装包里。
 - **macOS**（`surfaces/macos`）：一个窗口，第一次打开时登记登录自启并接上编程工具，之后用来打开控制台、重新接上或停用；下半是「送出去之前」，与「设置」页那两段一致。
 - **Windows**：安装包带托盘与窗口。托盘打开网页控制台，菜单里也能打开窗口；开始菜单打开窗口，窗口能打开控制台，也有「接你的产品」与「送给编程工具的」。

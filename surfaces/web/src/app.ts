@@ -318,7 +318,7 @@ export class ConsoleApp {
       this.#announcer.say("重新连上了后台程序。");
       // 重新连上：入口旁的信号和眼前这一页都重读一遍。
       void this.#loadOverview().catch(() => undefined);
-      void this.#current?.show(this.#route.param);
+      void this.#current?.reload();
     }
   }
 
@@ -379,7 +379,7 @@ export class ConsoleApp {
           "data-action": "reconnect",
           onclick: () => {
             void this.#loadOverview().catch(() => undefined);
-            void this.#current?.show(this.#route.param);
+            void this.#current?.reload();
           },
         },
         "重试",

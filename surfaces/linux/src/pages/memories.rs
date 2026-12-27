@@ -117,10 +117,7 @@ impl MemoriesPage {
     }
 
     fn filter_state(&self) -> Option<String> {
-        match self.filter.get() {
-            "all" => None,
-            other => Some(other.to_owned()),
-        }
+        Some(self.filter.get().to_owned())
     }
 
     fn query_param(&self) -> Option<String> {

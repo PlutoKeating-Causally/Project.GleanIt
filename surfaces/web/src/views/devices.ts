@@ -158,12 +158,13 @@ export class DevicesView extends BaseView<DevicesPayload> {
       })
       .then((done) => {
         if (!done) return;
-        if (this.selected === device.id) this.selected = null;
-        this.recent = "刚刚由你吊销";
+        const next = this.data ? (this.#others(this.data)[0]?.id ?? this.data.this_device.id) : null;
+        if (this.selected === device.id) this.selected = this.ctx.narrow() ? null : next;
+        this.recent = `「${device.name}」已经吊销`;
         this.ctx.say(`已吊销「${device.name}」。`);
         this.ctx.overviewChanged();
         this.draw();
-        this.focusPick(this.data ? (this.#others(this.data)[0]?.id ?? this.data.this_device.id) : undefined);
+        this.focusPick(this.selected ?? next ?? undefined);
       });
   }
 

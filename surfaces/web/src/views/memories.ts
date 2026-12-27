@@ -1,6 +1,6 @@
 // 往事：一条搜索、三个筛选、按页读取的列表。全文、来历与动作都在便笺上。
 import { DaemonUnreachable } from "../api/client.js";
-import type { MemoriesPage, MemoryItem, MemoryState } from "../api/types.js";
+import type { MemoriesPage, MemoryItem, MemoryState as Filter } from "../api/types.js";
 import { hrefFor, viewInfo } from "../shell/routes.js";
 import { choice } from "../ui/choice.js";
 import { h, redraw, searchIcon, type Child } from "../ui/dom.js";
@@ -8,8 +8,6 @@ import { panelBody } from "../ui/panel.js";
 import { describeError, situation } from "../ui/situation.js";
 import type { ViewContext } from "./base.js";
 import { EntryView, rowOf, type EntryRow } from "./entry.js";
-
-type Filter = "all" | MemoryState;
 
 const FILTERS: ReadonlyArray<{ key: Filter; label: string }> = [
   { key: "all", label: "全部" },
@@ -69,21 +67,21 @@ export class MemoriesView extends EntryView<MemoriesPage> {
   }
 
   protected fetch(): Promise<MemoriesPage> {
-    return this.ctx.api.memories(this.#listQuery());
+    // 已经往下翻了几页的，重读之后仍然是那么多。
+    return this.ctx.api.memories(this.#listQuery(undefined, Math.max(PAGE_SIZE, this.#items.length)));
   }
 
   protected override arrived(): void {
-    super.arrived();
     this.#items = [...(this.data?.items ?? [])];
     this.#failure = null;
     if (this.param !== null) {
       // 从别的页带着一条往事的 id 过来：直接选中它，即使它不在这一页结果里。
       this.selected = this.param;
       this.param = null;
-    } else if (this.selected === null || this.find(this.selected) === null) {
-      this.selected = this.#first();
+    } else {
+      this.selected ??= this.#first();
     }
-    if (this.selected !== null) this.loadDetail(this.selected);
+    super.arrived();
   }
 
   protected find(id: string): EntryRow | null {
@@ -96,7 +94,6 @@ export class MemoriesView extends EntryView<MemoriesPage> {
     return (this.#items[index + 1] ?? this.#items[index - 1])?.id;
   }
 
-  /** 已经往下翻了几页的，重读之后仍然是那么多。 */
   protected async reread(id: string | null): Promise<void> {
     await this.#relist(id, Math.max(PAGE_SIZE, this.#items.length));
   }
@@ -106,10 +103,10 @@ export class MemoriesView extends EntryView<MemoriesPage> {
     return this.ctx.narrow() ? null : (this.#items[0]?.id ?? null);
   }
 
-  #listQuery(cursor?: string, limit = PAGE_SIZE): { query?: string; state?: MemoryState; cursor?: string; limit: number } {
+  #listQuery(cursor?: string, limit = PAGE_SIZE): { query?: string; state: Filter; cursor?: string; limit: number } {
     return {
       ...(this.#query === "" ? {} : { query: this.#query }),
-      ...(this.#filter === "all" ? {} : { state: this.#filter }),
+      state: this.#filter,
       ...(cursor === undefined ? {} : { cursor }),
       limit,
     };

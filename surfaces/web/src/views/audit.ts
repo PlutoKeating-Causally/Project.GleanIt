@@ -43,12 +43,15 @@ export class AuditView extends BaseView<AuditPage> {
   }
 
   protected fetch(): Promise<AuditPage> {
-    return this.ctx.api.audit({ limit: PAGE_SIZE });
+    return this.ctx.api.audit({ limit: Math.max(PAGE_SIZE, this.#items.length) });
   }
 
   protected override arrived(): void {
     this.#items = [...(this.data?.items ?? [])];
     this.#failure = null;
+    // 那几条往事可能在别的页改过、抹过：完整内容重新读。
+    this.#entries.clear();
+    if (this.selected !== null) this.opened(this.selected);
   }
 
   protected render(page: AuditPage): void {

@@ -59,7 +59,9 @@ export class HostsView extends BaseView<HostsPayload> {
     }
 
     const connected = hosts.filter((host) => host.connected);
-    const others = hosts.filter((host) => !host.connected);
+    // 断开了但你给它定过范围的：开关仍然摆出来，重新接上之前就能收窄。
+    const kept = hosts.filter((host) => !host.connected && host.access.origin === "chosen");
+    const others = hosts.filter((host) => !host.connected && host.access.origin !== "chosen");
     const failing = connected.flatMap((host) => host.checks).filter((check) => !check.ok).length;
     this.setState(
       connected.length === 0
@@ -70,6 +72,7 @@ export class HostsView extends BaseView<HostsPayload> {
     );
     redraw(this.body, [
       ...connected.map((host) => this.#host(host)),
+      ...kept.map((host) => this.#host(host)),
       others.length === 0 ? null : this.#others(others),
       connected.length === 0
         ? null
@@ -89,7 +92,7 @@ export class HostsView extends BaseView<HostsPayload> {
           "span",
           { class: "gleanit-panel-aside" },
           host.version === null ? null : h("span", { class: "gleanit-meta", dir: "ltr" }, host.version),
-          stateWord("ice", "已接上"),
+          host.connected ? stateWord("ice", "已接上") : stateWord("neutral", "没接上"),
         ),
       },
       panelBody(
@@ -121,7 +124,13 @@ export class HostsView extends BaseView<HostsPayload> {
             )
           : null,
       ),
-      host.checks.length === 0
+      !host.connected
+        ? h(
+            "div",
+            { class: "gleanit-panel-foot" },
+            commandBlock("重新接上之后，照这里的范围来：", "glit connect"),
+          )
+        : host.checks.length === 0
         ? h(
             "p",
             { class: "gleanit-panel-foot gleanit-meta", "data-role": "host-unlisted" },
@@ -134,7 +143,7 @@ export class HostsView extends BaseView<HostsPayload> {
           ),
     );
     card.dataset["host"] = host.host;
-    card.dataset["connected"] = "true";
+    card.dataset["connected"] = String(host.connected);
     return card;
   }
 

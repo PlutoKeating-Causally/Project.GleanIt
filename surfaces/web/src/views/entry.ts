@@ -369,6 +369,7 @@ export abstract class EntryView<T> extends BaseView<T> {
 
   protected override arrived(): void {
     this.#details.clear();
+    if (this.selected !== null) this.opened(this.selected);
   }
 
   protected override opened(id: string): void {
@@ -401,7 +402,10 @@ export abstract class EntryView<T> extends BaseView<T> {
     const state = this.#details.get(id) ?? null;
     const detail = this.detailOf(id);
     const known = this.find(id) ?? (detail ? rowOf(detail) : null);
-    if (known === null) return state === "loading" ? { title: "正在读取这一条", lead: "" } : null;
+    if (known === null) {
+      if (state === "loading") return { title: "正在读取这一条", lead: "" };
+      return state === "missing" ? { title: "这一条读不出来", lead: "它可能已经被抹除，或者链接里的编号不对。" } : null;
+    }
     const muted = detail?.muted ?? known.muted;
     const item = detail ?? known.item;
     const expired = item !== null && isExpired(item, this.ctx.now());
@@ -436,7 +440,9 @@ export abstract class EntryView<T> extends BaseView<T> {
       onMuted: () => void this.#wrote("刚刚由你修改", entry.id, "mute"),
       onErased: () => {
         const next = this.neighbour(entry.id);
-        void this.#wrote("刚刚由你抹除", null).then(() => this.focusPick(next));
+        // 便笺接着写焦点所在的那一条；窄屏只把焦点交过去，不替人摊开。
+        const shown = this.ctx.narrow() ? null : (next ?? null);
+        void this.#wrote("刚才那一条已经抹除", shown).then(() => this.focusPick(next));
       },
     });
     this.#actions = { key, element };
@@ -449,7 +455,7 @@ export abstract class EntryView<T> extends BaseView<T> {
     this.selected = id;
     this.ctx.overviewChanged();
     await this.reread(id);
-    if (id === null) return;
+    if (id === null || this.data === null) return;
     this.loadDetail(id);
     if (action !== undefined) this.#focusAction(id, action);
   }

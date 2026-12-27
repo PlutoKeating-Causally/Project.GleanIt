@@ -22,7 +22,7 @@ export class UserView extends EntryView<SeaUser> {
       text: preference.statement,
       since_ms: preference.since_ms,
       by_owner: preference.by_owner,
-      muted: false,
+      muted: preference.muted,
       item: null,
     }));
   }
@@ -45,9 +45,8 @@ export class UserView extends EntryView<SeaUser> {
     return (column[index + 1] ?? column[index - 1])?.id;
   }
 
-  protected async reread(): Promise<void> {
-    this.data = await this.ctx.api.user();
-    this.draw();
+  protected reread(): Promise<void> {
+    return this.reload();
   }
 
   protected render(): void {

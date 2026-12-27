@@ -271,10 +271,10 @@ describe("往事：搜索、筛选、列表与便笺", () => {
     const filters = ui.all('[data-role="memory-filter"] [role="radio"]');
     expect(filters.map(text)).toEqual(["全部", "不主动提", "已过期"]);
     expect(filters.map((option) => option.getAttribute("aria-checked"))).toEqual(["true", "false", "false"]);
-    // 「全部」不带 state：不主动提和已过期的不在里面。
-    expect(ui.api.callsTo("sea_memories")[0]?.params).toEqual({ limit: 50 });
-    expect(ui.all('[data-role="memory-list"] .gleanit-row')).toHaveLength(3);
-    expect(text(ui.q('[data-role="memory-total"]'))).toBe("共 3 件");
+    // 「全部」连不主动提和已过期的也算，行上各有标记。
+    expect(ui.api.callsTo("sea_memories")[0]?.params).toEqual({ state: "all", limit: 50 });
+    expect(ui.all('[data-role="memory-list"] .gleanit-row')).toHaveLength(5);
+    expect(text(ui.q('[data-role="memory-total"]'))).toBe("共 5 件");
     expect(ui.q('[data-entry="mem-1"]').classList.contains("is-current")).toBe(true);
     expect(text(ui.q('[data-role="provenance-title"]'))).toBe("倾向于先写接口契约，再写实现。");
     const facts = text(ui.q('[data-role="provenance-facts"]'));
@@ -328,7 +328,7 @@ describe("往事：搜索、筛选、列表与便笺", () => {
     type(search, "咖");
     type(search, "咖啡因");
     await vi.waitFor(() =>
-      expect(ui.api.callsTo("sea_memories").at(-1)?.params).toEqual({ query: "咖啡因", limit: 50 }),
+      expect(ui.api.callsTo("sea_memories").at(-1)?.params).toEqual({ query: "咖啡因", state: "all", limit: 50 }),
     );
     // 两次击键只读取一次。
     expect(ui.api.callsTo("sea_memories")).toHaveLength(2);
@@ -339,7 +339,7 @@ describe("往事：搜索、筛选、列表与便笺", () => {
     empty.querySelector<HTMLButtonElement>('[data-role="situation-action"]')?.click();
     await settle();
     expect(search.value).toBe("");
-    expect(ui.all('[data-role="memory-list"] .gleanit-row')).toHaveLength(3);
+    expect(ui.all('[data-role="memory-list"] .gleanit-row')).toHaveLength(5);
     expect(document.activeElement).toBe(search);
   });
 
@@ -360,7 +360,7 @@ describe("往事：搜索、筛选、列表与便笺", () => {
     expect(text(more)).toBe("再看 10 件");
     more.click();
     await settle();
-    expect(ui.api.callsTo("sea_memories").at(-1)?.params).toEqual({ cursor: "50", limit: 50 });
+    expect(ui.api.callsTo("sea_memories").at(-1)?.params).toEqual({ state: "all", cursor: "50", limit: 50 });
     expect(ui.all('[data-role="memory-list"] .gleanit-row')).toHaveLength(60);
     expect(ui.all('[data-action="load-more"]')).toHaveLength(0);
     expect(ui.said()).toContain("又读出 10 件");

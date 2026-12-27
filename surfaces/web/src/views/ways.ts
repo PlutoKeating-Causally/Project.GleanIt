@@ -37,6 +37,8 @@ export class WaysView extends BaseView<Data> {
   #commitTimer: ReturnType<typeof setTimeout> | null = null;
   #focusFailure: string | null = null;
   #rhythmFailure: string | null = null;
+  /** 已经点了、还没写完的节律：紧接着再点一项，不会把它盖回去。 */
+  #rhythmWanted: { speakFirst: boolean; quietHours: readonly number[] | null } | null = null;
 
   constructor(ctx: ViewContext) {
     super(ctx, viewInfo("ways"));
@@ -169,7 +171,7 @@ export class WaysView extends BaseView<Data> {
             ],
             current: lately.speak_first ? "yes" : "no",
             guard,
-            pick: (key) => void this.#setRhythm(key === "yes", lately.quiet_hours),
+            pick: (key) => void this.#setRhythm({ speakFirst: key === "yes" }),
           }),
         ),
         h(
@@ -184,7 +186,7 @@ export class WaysView extends BaseView<Data> {
             guard,
             pick: (key) => {
               const picked = QUIET_CHOICES.find((option) => option.key === key);
-              if (picked) void this.#setRhythm(lately.speak_first, picked.hours);
+              if (picked) void this.#setRhythm({ quietHours: picked.hours });
             },
           }),
           current === "custom" && lately.quiet_hours !== null
@@ -198,9 +200,16 @@ export class WaysView extends BaseView<Data> {
     );
   }
 
-  async #setRhythm(speakFirst: boolean, quietHours: readonly number[] | null): Promise<void> {
+  async #setRhythm(change: { speakFirst: boolean } | { quietHours: readonly number[] | null }): Promise<void> {
+    if (!this.data) return;
+    const { speak_first, quiet_hours } = this.data.self.lately;
+    const wanted = { speakFirst: speak_first, quietHours: quiet_hours, ...this.#rhythmWanted, ...change };
+    this.#rhythmWanted = wanted;
+    const { speakFirst, quietHours } = wanted;
     try {
       const self = await this.ctx.api.rhythmSet(speakFirst, quietHours);
+      // 后面又点了一项：以后面那次的答复为准。
+      if (this.#rhythmWanted !== wanted) return;
       if (this.data) this.data = { ...this.data, self };
       this.#rhythmFailure = null;
       this.ctx.say(
@@ -212,6 +221,7 @@ export class WaysView extends BaseView<Data> {
       this.#rhythmFailure = `没有改成：${describeError(error)}`;
       this.ctx.alert(this.#rhythmFailure);
     }
+    if (this.#rhythmWanted === wanted) this.#rhythmWanted = null;
     this.draw();
   }
 

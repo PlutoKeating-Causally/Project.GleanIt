@@ -33,7 +33,6 @@ export class UsView extends EntryView<SeaUs> {
         this.selected = written.id;
         this.ctx.overviewChanged();
         await this.reread();
-        this.loadDetail(written.id);
         this.ctx.say("写下了。");
       },
     });
@@ -43,9 +42,8 @@ export class UsView extends EntryView<SeaUs> {
     return this.ctx.api.us();
   }
 
-  protected async reread(): Promise<void> {
-    this.data = await this.ctx.api.us();
-    this.draw();
+  protected reread(): Promise<void> {
+    return this.reload();
   }
 
   protected find(id: string): EntryRow | null {

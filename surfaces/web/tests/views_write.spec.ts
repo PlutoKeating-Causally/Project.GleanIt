@@ -181,7 +181,7 @@ describe("抹除：必须二次确认", () => {
     expect(ui.all('[data-entry="mem-1"]')).toHaveLength(1);
   });
 
-  it("确认之后：这一条从列表里消失，选中移到下一条，便笺记下「刚刚由你抹除」", async () => {
+  it("确认之后：这一条从列表里消失，选中移到下一条，便笺写明刚才那一条已经抹除", async () => {
     const ui = await mount({ hash: "#/memories" });
     press(ui.q('[data-role="provenance"] [data-action="erase"]'));
     submit(inDialog<HTMLFormElement>("form"));
@@ -192,14 +192,14 @@ describe("抹除：必须二次确认", () => {
     ]);
     expect(document.querySelector("dialog")).toBeNull();
     expect(ui.all('[data-entry="mem-1"]')).toHaveLength(0);
-    expect(ui.all('[data-role="memory-list"] .gleanit-row')).toHaveLength(2);
-    expect(text(ui.q('[data-role="memory-total"]'))).toBe("共 2 件");
+    expect(ui.all('[data-role="memory-list"] .gleanit-row')).toHaveLength(4);
+    expect(text(ui.q('[data-role="memory-total"]'))).toBe("共 4 件");
     expect(ui.q('[data-entry="mem-2"]').classList.contains("is-current")).toBe(true);
-    expect(text(ui.q('[data-role="provenance-recent"]'))).toBe("刚刚由你抹除");
+    expect(text(ui.q('[data-role="provenance-recent"]'))).toBe("刚才那一条已经抹除");
     expect(ui.said()).toBe("已抹除这一条。");
   });
 
-  it("关于你 · 抹除一条事实：从那一栏消失，便笺回到这一页的说明", async () => {
+  it("关于你 · 抹除一条事实：从那一栏消失，便笺写相邻的那一条", async () => {
     const ui = await mount({ hash: "#/user" });
     await select(ui, "fact-2");
     press(ui.q('[data-role="provenance"] [data-action="erase"]'));
@@ -207,8 +207,8 @@ describe("抹除：必须二次确认", () => {
     await settle();
     expect(ui.all('[data-entry="fact-2"]')).toHaveLength(0);
     expect(ui.all('[data-section="facts"] .gleanit-row')).toHaveLength(1);
-    expect(text(ui.q('[data-role="provenance-recent"]'))).toBe("刚刚由你抹除");
-    expect(ui.aside.dataset["selected"]).toBe("false");
+    expect(text(ui.q('[data-role="provenance-recent"]'))).toBe("刚才那一条已经抹除");
+    expect(ui.q('[data-entry="fact-1"]').classList.contains("is-current")).toBe(true);
   });
 
   it("没有抹成：对话框留在原地并写明原因，条目还在", async () => {
@@ -269,7 +269,7 @@ describe("吊销：再次确认，并要口令", () => {
     expect(document.querySelector("dialog")).toBeNull();
     expect(ui.all('[data-entry="dev-old"]')).toHaveLength(0);
     expect(ui.all('[data-role="other-devices"] .gleanit-row')).toHaveLength(1);
-    expect(text(ui.q('[data-role="provenance-recent"]'))).toBe("刚刚由你吊销");
+    expect(text(ui.q('[data-role="provenance-recent"]'))).toBe("「旧笔记本」已经吊销");
     expect(ui.said()).toBe("已吊销「旧笔记本」。");
   });
 });

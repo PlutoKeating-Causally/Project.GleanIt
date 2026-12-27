@@ -162,7 +162,7 @@ const memoryDetail: Decoder<MemoryDetail> = obj<MemoryDetail>({
 });
 
 const user: Decoder<SeaUser> = obj<SeaUser>({
-  preferences: arr(obj({ id: str, statement: str, since_ms: num, by_owner: bool })),
+  preferences: arr(obj({ id: str, statement: str, since_ms: num, by_owner: bool, muted: bool })),
   facts: arr(memoryItem),
 });
 

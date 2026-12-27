@@ -44,8 +44,10 @@ export interface View {
   readonly subnav: HTMLElement;
   /** 便笺放在这里；没有便笺的页是 null。 */
   readonly noteHome: HTMLElement | null;
-  /** 进入这一页，或重新连上守护进程之后：读取并呈现。 */
+  /** 进入这一页：读取并呈现。 */
   show(param: string | null): Promise<void>;
+  /** 重新连上守护进程之后：留在原处重读。 */
+  reload(): Promise<void>;
   /** 把焦点交给这一页的标题。 */
   focusHeading(): void;
 }
@@ -216,8 +218,9 @@ export abstract class BaseView<T> implements View {
     );
   }
 
-  protected reload(): void {
-    void this.show(this.param);
+  /** 就地重读：选中的、翻过的页和写到一半的字都留着。 */
+  reload(): Promise<void> {
+    return this.show(this.param);
   }
 
   #renderWaiting(): void {
@@ -237,7 +240,7 @@ export abstract class BaseView<T> implements View {
     this.selected = null;
     this.setHead(null);
     this.setState(null);
-    const retry = (): void => this.reload();
+    const retry = (): void => void this.reload();
     if (error instanceof DaemonUnreachable) {
       this.element.dataset["state"] = "unreachable";
       this.body.replaceChildren(unreachableSituation(retry));

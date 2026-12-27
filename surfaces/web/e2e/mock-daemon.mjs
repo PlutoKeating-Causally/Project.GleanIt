@@ -768,6 +768,7 @@ const METHODS = {
   sea_user() {
     return {
       preferences: entriesOf("preference").map((entry) => ({
+        muted: entry.muted,
         id: entry.id,
         statement: entry.text,
         since_ms: entry.since_ms,
@@ -784,14 +785,15 @@ const METHODS = {
   sea_memories(params) {
     const now = Date.now();
     const wanted = params?.state ?? "active";
-    if (!["active", "muted", "expired"].includes(wanted)) {
-      throw new RpcError("INVALID_PARAMS", "state 只能是 active、muted 或 expired。");
+    if (!["active", "muted", "expired", "all"].includes(wanted)) {
+      throw new RpcError("INVALID_PARAMS", "state 只能是 active、muted、expired 或 all。");
     }
     const query = typeof params?.query === "string" ? params.query.trim().toLowerCase() : "";
     const limit = Math.min(200, Math.max(1, Number.isInteger(params?.limit) ? params.limit : 50));
     const offset = typeof params?.cursor === "string" ? Number.parseInt(params.cursor, 10) || 0 : 0;
     const matched = entriesOf("memory")
       .filter((entry) => {
+        if (wanted === "all") return true;
         if (wanted === "muted") return entry.muted;
         if (wanted === "expired") return isExpired(entry, now);
         return !entry.muted && !isExpired(entry, now);
