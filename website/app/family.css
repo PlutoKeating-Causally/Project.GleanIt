@@ -333,19 +333,12 @@ body:has(.site-doc) .site-header { height: 65px; }
 .site-header::before { content: ""; position: absolute; z-index: -1; inset: 0 calc(50% - 50vw); background: var(--site-deep) var(--site-wall-deep) 50% 0 / 420px; }
 .site-header { --site-ink: var(--site-deep-ink); --site-sub: var(--site-deep-sub); --site-line: var(--site-deep-line); --site-line-strong: var(--site-deep-line); --site-panel: var(--site-deep-line); --site-accent: var(--site-deep-accent); color: var(--site-ink); }
 .site-header .site-wordmark-name { color: var(--gleanit-site-mark); }
-.site-block.is-left .site-faq { width: 100%; max-width: 880px; margin-inline: 0; }
-.site-gallery { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 600px); align-items: center; gap: 72px; padding: 72px 0 104px; }
-.site-gallery::before { background-position: 50% -72px; }
-.site-gallery-text { display: flex; flex-direction: column; align-items: flex-start; gap: 24px; min-width: 0; }
-.site-gallery-text .site-hero-icon { width: 72px; height: 72px; }
-.site-gallery-text .site-h1, .site-gallery-text .site-lead, .site-gallery-text .site-meta { margin: 0; text-align: left; }
-.site-gallery-text .site-h1 { font-size: 56px; line-height: 1.16; }
+.site-hero.site-on-deep { padding-bottom: 104px; }
+.site-hero.site-on-deep::before { background-position: 50% -72px; }
 .site-frame-art { margin: 0; padding: 26px; border: 12px solid var(--site-wood); border-radius: 2px; background: var(--site-mat) var(--site-paper) 0 0 / 300px; box-shadow: 0 0 0 1px var(--site-deep), 0 10px 14px -8px var(--site-deep); }
 .site-frame-art img { display: block; width: 100%; height: auto; }
-.site-block.is-left .site-block-head { align-items: flex-start; text-align: left; }
-.site-block.is-left .site-block-head > * { margin-inline: 0; text-align: left; }
-@media (max-width: 1100px) { .site-gallery { gap: 48px; } .site-gallery-text .site-h1 { font-size: 44px; } }
-@media (max-width: 900px) { .site-gallery { grid-template-columns: minmax(0, 1fr); padding: 40px 0 64px; } .site-gallery-text .site-h1 { font-size: 38px; } .site-frame-art { padding: 14px; border-width: 9px; } }
+.site-hero .site-frame-art { width: min(100%, 720px); margin-top: 32px; }
+@media (max-width: 900px) { .site-hero.site-on-deep { padding-bottom: 64px; } .site-frame-art { padding: 14px; border-width: 9px; } }
 
 /* 终端里的两次对话 */
 .site-term { overflow: hidden; min-width: 0; border-radius: 10px; background: var(--site-deep); color: var(--site-deep-ink); font-family: var(--site-mono); font-size: 14px; line-height: 24px; }

@@ -6,7 +6,7 @@ import { Inline } from "./Blocks";
 /** 首页一段：靠左的小字、标题、一句说明，下面是正文。 */
 export function SiteBlock({ id, head, className = "", children }: { id: string; className?: string; head: { eyebrow: string; title: string; text: string }; children: ReactNode }) {
   return (
-    <section id={id} className={`site-block is-left ${className}`.trim()}>
+    <section id={id} className={`site-block ${className}`.trim()}>
       <div className="site-block-head" data-skel="section-head">
         <p className="site-eyebrow" data-skel="eyebrow">{head.eyebrow}</p>
         <h2 className="site-h2 is-center" data-skel="h2">{head.title}</h2>

@@ -16,17 +16,15 @@ export default function Home() {
   const link = (path: string) => localized(lang, path);
   return (
     <>
-      <section className="site-gallery site-on-deep" data-skel="hero">
-        <div className="site-gallery-text">
-          <img className="site-hero-icon" src="/favicon.svg" alt="" width={72} height={72} data-skel="hero-icon" />
-          <h1 className="site-h1" data-skel="hero-title">{m.hero.title}</h1>
-          <p className="site-lead" data-skel="hero-sub">{m.hero.lead}</p>
-          <div className="site-actions">
-            <Link to={link("/download")} className="site-btn" data-skel="btn-primary">{m.hero.download}</Link>
-            <Link to={link("/docs")} className="site-btn is-ghost" data-skel="btn-secondary">{m.hero.docs} <Arrow /></Link>
-          </div>
-          <p className="site-meta" data-skel="hero-micro">{m.hero.meta}</p>
+      <section className="site-hero site-on-deep" data-skel="hero">
+        <img className="site-hero-icon" src="/favicon.svg" alt="" width={112} height={112} data-skel="hero-icon" />
+        <h1 className="site-h1" data-skel="hero-title">{m.hero.title}</h1>
+        <p className="site-lead" data-skel="hero-sub">{m.hero.lead}</p>
+        <div className="site-actions is-center">
+          <Link to={link("/download")} className="site-btn" data-skel="btn-primary">{m.hero.download}</Link>
+          <Link to={link("/docs")} className="site-btn is-ghost" data-skel="btn-secondary">{m.hero.docs} <Arrow /></Link>
         </div>
+        <p className="site-meta" data-skel="hero-micro">{m.hero.meta}</p>
         <figure className="site-frame-art"><img src="/art/field.webp" alt={m.art.field} width={896} height={704} fetchPriority="high" /></figure>
       </section>
 
