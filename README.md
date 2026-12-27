@@ -138,6 +138,9 @@ glit pair join --invitation invite.json
 
 # 旧设备：和新设备屏幕上的指纹完整核对，再批准
 glit pair approve --fingerprint <完整指纹>
+
+# 新设备：把他接过来
+glit pair resume
 ```
 
 之后两边直接连接、自动同步。`glit pair status` 看进度，`glit pair cancel` 取消。

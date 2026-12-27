@@ -396,6 +396,16 @@ fn diagnostic_artifacts_survive_terminal_failure_without_losing_other_nodes() ->
     Ok(())
 }
 
+/// 不带 `--json` 时给人看的那几句：说到了 `wants`，也没有把内部状态名直接印出来。
+fn says(home: &Home, args: &[&str], wants: &str) -> TestResult {
+    let output = home.cli(args)?;
+    let said = [output.stdout, output.stderr].concat();
+    let said = String::from_utf8_lossy(&said);
+    eprintln!("$ glit {}\n{said}", args.join(" "));
+    assert!(said.contains(wants), "缺「{wants}」：{said}");
+    Ok(())
+}
+
 fn pair(source: &Home, receiver: &Home) -> TestResult {
     eprintln!("[peer-cli] stage=pair_read_original_keys");
     let before: serde_json::Value = serde_json::from_slice(&io_context(
@@ -409,6 +419,20 @@ fn pair(source: &Home, receiver: &Home) -> TestResult {
         "pair_write_invitation",
         fs::write(&path, serde_json::to_vec(&start["invitation"])?),
     )?;
+    let invite = receiver.0.join("invite-for-people.json");
+    let invite = invite.to_str().ok_or("path")?;
+    says(source, &["pair", "start", "--out", invite], "邀请开好了")?;
+    assert_eq!(
+        serde_json::from_slice::<serde_json::Value>(&fs::read(invite)?)?,
+        start["invitation"],
+        "重复 start 给的是同一份邀请"
+    );
+    fs::write(invite, "{ 没拷全")?;
+    says(
+        receiver,
+        &["pair", "join", "--invitation", invite],
+        "没有拷全",
+    )?;
     eprintln!("[peer-cli] stage=pair_join");
     let joined = successful(io_context(
         "pair_join_spawn_output",
@@ -421,6 +445,12 @@ fn pair(source: &Home, receiver: &Home) -> TestResult {
     let fingerprint = joined["fingerprint"]
         .as_str()
         .ok_or("missing independent receiver fingerprint")?;
+    says(receiver, &["pair", "status"], "等旧设备批准")?;
+    says(
+        source,
+        &["pair", "approve", "--fingerprint", &"0".repeat(64)],
+        "指纹对不上",
+    )?;
     eprintln!("[peer-cli] stage=pair_approve");
     until(Duration::from_secs(40), || {
         let output = source.cli(&["pair", "approve", "--fingerprint", fingerprint, "--json"])?;
@@ -437,6 +467,9 @@ fn pair(source: &Home, receiver: &Home) -> TestResult {
         }
         Ok(serde_json::from_slice::<serde_json::Value>(&output.stdout)?["state"] == "paired")
     })?;
+    says(receiver, &["pair", "status"], "配对好了")?;
+    says(source, &["pair", "resume"], "")?;
+    says(source, &["nodes"], "台设备")?;
     eprintln!("[peer-cli] stage=pair_read_adopted_keys");
     let after: serde_json::Value = serde_json::from_slice(&io_context(
         "pair_read_adopted_keys",

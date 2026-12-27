@@ -57,7 +57,7 @@
 
 同一台机器上，换哪个编程工具都是同一片海，不用搬。
 
-加一台设备：两边用同一个账号 `glit login`，旧设备 `glit pair start --out invite.json`，新设备 `glit pair join --invitation invite.json`，再回到旧设备，完整核对指纹后运行 `glit pair approve --fingerprint <完整指纹>`。
+加一台设备：两边用同一个账号 `glit login`，旧设备 `glit pair start --out invite.json`，新设备 `glit pair join --invitation invite.json`，再回到旧设备，完整核对指纹后运行 `glit pair approve --fingerprint <完整指纹>`，最后在新设备上运行 `glit pair resume`。
 
 - 离线的设备重新连上后，同一个来源的记录会自动合到一起。
 - 两边各自改过名字或自述时，停下来等他自己选一版。

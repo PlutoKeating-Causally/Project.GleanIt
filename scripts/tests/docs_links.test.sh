@@ -177,7 +177,7 @@ fi
 # ---- 5. glit 子命令 ----------------------------------------------------------
 : >"$WORK/glitcmds"
 awk '
-  /^Commands:/ { inblock = 1; next }
+  /^命令：/ { inblock = 1; next }
   inblock && /^"/ { inblock = 0 }
   inblock && /^  [a-z][a-z0-9-]*[ \t]+/ { print $1 }
 ' crates/gleanit-daemon/src/bin/glit.rs >"$WORK/glitcmds"

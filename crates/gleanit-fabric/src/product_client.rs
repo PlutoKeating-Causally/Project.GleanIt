@@ -248,7 +248,7 @@ impl ProductClient {
         {
             return Err(GetBytesFailure::Other(GleanItError::CredentialRejected {
                 detail: format!(
-                    "{} Product 凭据被拒绝；请重新授权，已提交数据保留。",
+                    "{} 不再接受原来的授权，要重新授权一次。已经取回来的都还在。",
                     self.name()
                 ),
             }));

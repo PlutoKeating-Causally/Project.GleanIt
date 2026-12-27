@@ -218,17 +218,30 @@ fn denied(detail: &str) -> GleanItError {
     }
 }
 fn storage() -> GleanItError {
-    denied("Product 本机密封状态不可用")
+    denied("这台设备上存着的连接信息读写不了。看看磁盘空间和数据目录的权限（默认在 ~/.gleanit）")
 }
 fn transport(e: wire::TransportError) -> GleanItError {
     let detail = match e {
         wire::TransportError::NotReady => String::from(
-            "对方现在还没开放连接，什么都没建成。这次的操作可以直接取消（cancel），过些时候再接",
+            "对方现在还没开放连接，什么都没建成。过些时候再接；想放弃这一次就加 cancel",
         ),
         wire::TransportError::Stale => String::from(
-            "这条连接在对方那里刚变过。重新运行同一命令授权一次；还是不行就用 disconnect --local 只清掉这台机器上的",
+            "这条连接在对方那里刚变过。重新运行同一命令授权一次；还是不行就用 disconnect --local 只清掉这台设备上的",
         ),
-        e => format!("Product: {e}; 操作已保留，重新运行同一命令授权即可继续"),
+        e => {
+            let said = match e {
+                wire::TransportError::ReauthorizationRequired => "这次授权没有生效",
+                wire::TransportError::Conflict => "对方那里正办着另一次连接",
+                wire::TransportError::ConnectionGone | wire::TransportError::OtherGone => {
+                    "这条连接在对方那里已经没有了"
+                }
+                wire::TransportError::Retryable => "暂时连不上对方的服务器",
+                wire::TransportError::UnknownOutcome => "没有等到对方的回音，不知道成没成",
+                wire::TransportError::Rejected => "对方没有同意这次连接",
+                _ => "这次没有办成",
+            };
+            format!("{said}。做到哪一步已经记下，把同一条命令再运行一次就能接着办（{e}）")
+        }
     };
     GleanItError::CredentialRejected { detail }
 }
@@ -473,7 +486,7 @@ impl SharedDaemonCore {
         let metadata = record.metadata.as_ref().ok_or_else(storage)?;
         if metadata.expires_at_ms <= now_unix_ms() {
             return Err(GleanItError::CredentialRejected {
-                detail: format!("{product} Product 已过期，请重新授权"),
+                detail: format!("{product} 的授权过期了，要重新授权一次"),
             });
         }
         let tuple = family(&record)?.at_generation(metadata.generation)?;

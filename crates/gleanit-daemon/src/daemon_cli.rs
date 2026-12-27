@@ -4,24 +4,27 @@ use std::net::SocketAddr;
 use std::path::PathBuf;
 use std::process::ExitCode;
 
+use crate::cli_words::{During, failure};
 use crate::{DaemonConfig, GleanItDaemon, resolve_gleanit_home};
 use gleanit_types::{GleanItError, Result};
 
 const VERSION_BANNER: &str = concat!("gleanitd ", env!("CARGO_PKG_VERSION"));
 
 const HELP_TEXT: &str = "\
-Usage:
-  gleanitd [OPTIONS]
+GleanIt 的后台程序。平时用 glit up 启动它，不用直接运行。
 
-Options:
-  --home <dir>                GleanIt home directory (or GLEANIT_HOME)
-  --ipc-addr <ip:port>        Loopback IPC bind address (default 127.0.0.1:0)
-  --gateway-addr <ip:port>    Loopback LLM gateway bind address (default 127.0.0.1:0)
-  --upstream-url <url>        Override upstream LLM base URL
-  --worker-bin <path>         Override Worker Coding Agent binary path
-  --web-dir <dir>             Serve the same-origin web console from this directory
-  -V, --version               Print version
-  -h, --help                  Print help
+用法：
+  gleanitd [选项]
+
+选项：
+  --home <目录>               数据目录（也可以设 GLEANIT_HOME）
+  --ipc-addr <地址:端口>      本机接口的地址（默认 127.0.0.1:0）
+  --gateway-addr <地址:端口>  本机模型网关的地址（默认 127.0.0.1:0）
+  --upstream-url <网址>       换一个模型服务的地址
+  --worker-bin <文件>         后台任务用哪个编程工具
+  --web-dir <目录>            控制台的网页在哪
+  -V, --version               版本
+  -h, --help                  这份说明
 ";
 
 enum DaemonCli {
@@ -46,60 +49,60 @@ fn parse_args(args: Vec<String>) -> Result<DaemonCli> {
             "--home" => {
                 i += 1;
                 let v = args.get(i).ok_or_else(|| GleanItError::StorageError {
-                    detail: String::from("--home 缺少目录参数"),
+                    detail: String::from("--home 后面要跟一个目录"),
                 })?;
                 home = Some(PathBuf::from(v));
             }
             "--ipc-addr" => {
                 i += 1;
                 let v = args.get(i).ok_or_else(|| GleanItError::StorageError {
-                    detail: String::from("--ipc-addr 缺少地址参数"),
+                    detail: String::from("--ipc-addr 后面要跟一个地址"),
                 })?;
                 ipc_addr =
                     Some(
                         v.parse::<SocketAddr>()
                             .map_err(|e| GleanItError::StorageError {
-                                detail: format!("非法 --ipc-addr: {e}"),
+                                detail: format!("--ipc-addr 要写成 127.0.0.1:端口（{e}）"),
                             })?,
                     );
             }
             "--gateway-addr" => {
                 i += 1;
                 let v = args.get(i).ok_or_else(|| GleanItError::StorageError {
-                    detail: String::from("--gateway-addr 缺少地址参数"),
+                    detail: String::from("--gateway-addr 后面要跟一个地址"),
                 })?;
                 gateway_addr =
                     Some(
                         v.parse::<SocketAddr>()
                             .map_err(|e| GleanItError::StorageError {
-                                detail: format!("非法 --gateway-addr: {e}"),
+                                detail: format!("--gateway-addr 要写成 127.0.0.1:端口（{e}）"),
                             })?,
                     );
             }
             "--upstream-url" => {
                 i += 1;
                 let v = args.get(i).ok_or_else(|| GleanItError::StorageError {
-                    detail: String::from("--upstream-url 缺少 URL 参数"),
+                    detail: String::from("--upstream-url 后面要跟一个网址"),
                 })?;
                 upstream_url = Some(v.clone());
             }
             "--worker-bin" => {
                 i += 1;
                 let v = args.get(i).ok_or_else(|| GleanItError::StorageError {
-                    detail: String::from("--worker-bin 缺少路径参数"),
+                    detail: String::from("--worker-bin 后面要跟一个文件"),
                 })?;
                 worker_bin = Some(PathBuf::from(v));
             }
             "--web-dir" => {
                 i += 1;
                 let v = args.get(i).ok_or_else(|| GleanItError::StorageError {
-                    detail: String::from("--web-dir 缺少目录参数"),
+                    detail: String::from("--web-dir 后面要跟一个目录"),
                 })?;
                 web_dir = Some(PathBuf::from(v));
             }
             other => {
                 return Err(GleanItError::StorageError {
-                    detail: format!("未知选项: {other}"),
+                    detail: format!("不认识 {other}。看用法：gleanitd --help"),
                 });
             }
         }
@@ -142,6 +145,10 @@ fn parse_args(args: Vec<String>) -> Result<DaemonCli> {
     Ok(DaemonCli::Run(Box::new(cfg)))
 }
 
+fn said(error: &GleanItError) -> String {
+    failure(During::Other, error)
+}
+
 #[must_use]
 pub fn run(raw_args: Vec<String>) -> ExitCode {
     match parse_args(raw_args) {
@@ -157,17 +164,17 @@ pub fn run(raw_args: Vec<String>) -> ExitCode {
             Ok(mut handle) => match handle.wait_until_stopped() {
                 Ok(()) => ExitCode::SUCCESS,
                 Err(error) => {
-                    eprintln!("gleanitd shutdown error [{}]: {error}", error.code());
+                    eprintln!("后台程序没有好好停下：{} [{}]", said(&error), error.code());
                     ExitCode::from(1)
                 }
             },
             Err(err) => {
-                eprintln!("gleanitd error [{}]: {err}", err.code());
+                eprintln!("{} [{}]", said(&err), err.code());
                 ExitCode::from(1)
             }
         },
         Err(err) => {
-            eprintln!("gleanitd cli error [{}]: {err}", err.code());
+            eprintln!("{} [{}]", said(&err), err.code());
             ExitCode::from(2)
         }
     }

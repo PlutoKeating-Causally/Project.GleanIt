@@ -347,7 +347,7 @@ fn glit_open_does_not_hold_the_callers_stdout_pipe_when_the_launcher_lingers() -
         .map_err(|_| "glit open left the caller's stdout pipe open (launcher inherited it)")?;
     let text = String::from_utf8_lossy(&captured);
     assert!(
-        text.contains("opened http://127.0.0.1:"),
+        text.contains("已在浏览器里打开 http://127.0.0.1:"),
         "glit open must report the opened URL, got: {text}"
     );
     assert!(

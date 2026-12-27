@@ -50,7 +50,7 @@ GleanIt 的安装包用共用发行工具 `@plutokeating/release-kit`（规范 v
 
 单独出一个包：Windows 用 `RELEASE_VERSION=<版本> RELEASE_TAG=gleanit-<版本> RELEASE_COMMIT=$(git rev-parse HEAD) RELEASE_RUN_DIR=<空目录> scripts/releases/windows.sh`；macOS 先在 `surfaces/web` 里 `npm ci && npm run build`，再在 Mac 上 `surfaces/macos/build.sh`。
 
-Windows 包先用 `bash scripts/tests/windows_installer.test.sh <安装包>` 在一次性的 wine 目录里走完安装、升级、接入与卸载，窗口要在真的 Windows 上看。两个包都没有平台证书签名：Windows 会提示「未知发布者」，macOS 第一次要在「系统设置 → 隐私与安全性」里允许打开。来源由签名清单证明。
+Windows 包先用 `bash scripts/tests/windows_installer.test.sh <安装包> [旧版安装包]` 在一次性的 wine 目录里走完安装、升级、接入与卸载：升级后的程序目录要和全新安装逐字节一致，数据一字不动。窗口要在真的 Windows 上看。两个包都没有平台证书签名：Windows 会提示「未知发布者」，macOS 第一次要在「系统设置 → 隐私与安全性」里允许打开。来源由签名清单证明。
 
 release-kit 只要配置里有 `exe`，`release` 与 `accept` 就要求默认分支上有它的 `release-accept.yml`，内容由 `release-kit sync` 写入，不手改。Windows 安装包可以在自己的 Windows 机器上按同一套步骤验，再用 `accept --platform windows --manual` 记下结果。
 
