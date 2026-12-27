@@ -368,6 +368,14 @@ check "installed glit reports the requested version" bash -c \
   "'$C1/prefix/bin/glit' --version | grep -q '1.0.0'"
 check "tray lands alongside the daemon" test -x "$C1/prefix/bin/gleanit-tray"
 check "the daemon is a link to glit, not a second copy" test "$(readlink "$C1/prefix/bin/gleanitd")" = glit
+# 替身 systemctl 只记下被叫了什么：升级后托盘要重启，否则旧的一直跑到下次登录。
+CS="$WORK/cs"
+mkdir -p "$CS/stub"
+printf '#!/bin/sh\necho "$*" >>"%s/systemctl.calls"\n' "$CS" >"$CS/stub/systemctl"
+chmod +x "$CS/stub/systemctl"
+check "an upgrade restarts both the daemon and the tray" bash -c \
+  "PATH='$CS/stub':\$PATH HOME='$CS' XDG_CONFIG_HOME='$CS/.config' XDG_DATA_HOME='$CS/.local/share' GLIT_PREFIX='$CS/prefix' GLEANIT_HOME='$CS/gleanit-home' GLIT_RELEASE_BASE='$BASE/v1.0.0' GLIT_TEST_RELEASE_PUBKEY='$PUB' GLIT_SKIP_CONNECT=1 bash '$INSTALLER' --version 1.0.0 --no-desktop >/dev/null 2>&1; \
+   grep -q 'restart gleanitd.service' '$CS/systemctl.calls' && grep -q 'restart gleanit-tray.service' '$CS/systemctl.calls'"
 check "license survives a headless install" cmp "$ROOT/LICENSE" "$C1/prefix/share/licenses/gleanit/LICENSE"
 check "web console lands in bin/web next to the daemon" test -f "$C1/prefix/bin/web/index.html"
 check "systemd user unit written (not enabled)" bash -c \

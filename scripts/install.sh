@@ -670,7 +670,8 @@ write_service_linux() {
     systemctl --user enable gleanitd.service >>"$LOG" 2>&1 && systemctl --user restart gleanitd.service >>"$LOG" 2>&1 \
       || warn "could not start gleanitd.service; run: systemctl --user enable --now gleanitd"
     if [ -f "$CONFIG_DIR/systemd/user/gleanit-tray.service" ]; then
-      systemctl --user enable --now gleanit-tray.service >>"$LOG" 2>&1 \
+      # enable --now leaves a running tray alone, so an upgrade would keep the old one until next login.
+      systemctl --user enable gleanit-tray.service >>"$LOG" 2>&1 && systemctl --user restart gleanit-tray.service >>"$LOG" 2>&1 \
         || note "tray skipped until a desktop session is available"
     fi
   else
