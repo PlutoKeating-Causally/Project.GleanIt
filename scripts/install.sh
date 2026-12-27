@@ -547,28 +547,38 @@ fetch_release() {
 }
 
 # ---------------------------------------------------------------- install
+# 安装包放进 $PREFIX/bin 的全部名字，含旧版本带过的。这个目录是用户的，别的程序也在里面：只碰这几个。
+OURS="glit gleanitd gleanit-sandbox-exec gleanit-tray web"
+
 backup_current() {
-  if [ -d "$PREFIX/bin" ] && [ -n "$(ls -A "$PREFIX/bin" 2>/dev/null)" ]; then
-    rm -rf "$STATE_DIR/backup"
-    mkdir -p "$STATE_DIR/backup"
-    cp -R "$PREFIX/bin" "$STATE_DIR/backup/bin" || die "could not back up $PREFIX/bin"
-    if [ -f "$STATE_DIR/installed-version" ]; then
-      cp "$STATE_DIR/installed-version" "$STATE_DIR/backup/installed-version" 2>/dev/null || true
-    fi
-    say "  previous version kept aside for rollback"
-  fi
+  local name
+  rm -rf "$STATE_DIR/backup"
+  for name in $OURS; do
+    [ -e "$PREFIX/bin/$name" ] || [ -L "$PREFIX/bin/$name" ] || continue
+    mkdir -p "$STATE_DIR/backup/bin" || die "could not create $STATE_DIR/backup"
+    cp -RP "$PREFIX/bin/$name" "$STATE_DIR/backup/bin/$name" || die "could not back up $PREFIX/bin/$name"
+  done
 }
 
 restore_backup() {
-  if [ -d "$STATE_DIR/backup/bin" ]; then
-    rm -rf "$PREFIX/bin"
-    mkdir -p "$(dirname "$PREFIX/bin")"
-    cp -R "$STATE_DIR/backup/bin" "$PREFIX/bin" || return 1
-    if [ -f "$STATE_DIR/backup/installed-version" ]; then
-      cp "$STATE_DIR/backup/installed-version" "$STATE_DIR/installed-version" 2>/dev/null || true
+  local name
+  for name in $OURS; do
+    rm -rf "${PREFIX:?}/bin/$name"
+    if [ -e "$STATE_DIR/backup/bin/$name" ] || [ -L "$STATE_DIR/backup/bin/$name" ]; then
+      cp -RP "$STATE_DIR/backup/bin/$name" "$PREFIX/bin/$name" || return 1
     fi
-    ROLLED_BACK=1
-  fi
+  done
+  rm -rf "$STATE_DIR/backup"
+  ROLLED_BACK=1
+}
+
+# 新版本通过检查之后：旧版本有、新版本不再带的文件，和留作回滚的那一份，都清掉。
+remove_previous() {
+  local stage=$1 name
+  for name in $OURS; do
+    [ -e "$stage/bin/$name" ] || [ -L "$stage/bin/$name" ] || rm -rf "${PREFIX:?}/bin/$name"
+  done
+  rm -rf "$STATE_DIR/backup"
 }
 
 install_binaries() {
@@ -767,7 +777,7 @@ do_install() {
   flock -x 9 || die "could not lock $PREFIX"
   guard_downgrade 9<&-
   local fresh=1
-  if [ -d "$PREFIX/bin" ] && [ -n "$(ls -A "$PREFIX/bin" 2>/dev/null)" ]; then fresh=0; fi
+  if [ -e "$PREFIX/bin/glit" ]; then fresh=0; fi
   backup_current
   install_binaries "$TMP/stage"
   if ! health_check 9<&-; then
@@ -783,6 +793,8 @@ do_install() {
     fi
     die "GleanIt $VERSION failed its health check (glit --version); the files this run wrote were removed"
   fi
+
+  remove_previous "$TMP/stage"
 
   # Older signed archives did not include a license file.
   if [ -f "$TMP/stage/LICENSE" ]; then

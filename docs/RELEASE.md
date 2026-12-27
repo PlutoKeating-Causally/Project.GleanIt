@@ -122,7 +122,7 @@ sha256sum -c "$ASSET.sha256"      # macOS: shasum -a 256 -c "$ASSET.sha256"
 
 ## 7. 回滚
 
-1. **安装器自动回滚**：`scripts/install.sh` 在新版本 `glit --version` 健康检查失败时用 `$GLEANIT_HOME/backup/` 恢复上一个版本的 `bin/` 并退出非零；`--uninstall --purge` 删除程序、服务与状态目录。
+1. **安装器自动回滚**：`scripts/install.sh` 在新版本 `glit --version` 健康检查失败时只换回本产品自己的几个文件并退出非零；装好之后不留上一个版本；`--uninstall --purge` 删除程序、服务与状态目录。
 2. **内容有误**：不晋升；发修正版（新版本号）覆盖 preview。已封存与已存档的文件不删除、不重签。
 3. **撤回**：release-kit 写入端的 `withdraw`（规范 §5）清空对应槽；已不在任一槽的版本（钉版、Range、条件请求）都返回 404。已经下载的字节无法追回。
 4. **密钥疑似泄露**：停止发版，按第 2 节轮换公钥与笔记；旧版本仍可用旧公钥验证。

@@ -437,10 +437,21 @@ check "a different public key does not trust this release" expect_nonzero bash -
 C6="$WORK/c6"
 mkdir -p "$C6"
 run_installer "$C6" rollback-setup "$BASE/v1.0.0" --version 1.0.0 --no-desktop >/dev/null 2>&1
+# 这个目录里还有用户自己的程序：升级、回滚都不许动它，也不许抄一份。
+printf 'mine\n' >"$C6/prefix/bin/other-tool"
+OTHER_INODE=$(stat -c %i "$C6/prefix/bin/other-tool" 2>/dev/null || stat -f %i "$C6/prefix/bin/other-tool")
+check "a finished install leaves no copy of the previous version" expect_absent "$C6/.local/share/gleanit/backup"
 check "baseline 1.0.0 installed before the failed upgrade" bash -c "'$C6/prefix/bin/glit' --version | grep -q '1.0.0'"
 check "unhealthy upgrade exits non-zero" expect_nonzero bash -c \
   "HOME='$C6' GLIT_PREFIX='$C6/prefix' GLEANIT_HOME='$C6/gleanit-home' GLIT_RELEASE_BASE='$BASE/v1.1.0' GLIT_TEST_RELEASE_PUBKEY='$PUB' GLIT_SKIP_SERVICE=1 bash '$INSTALLER' --version 1.1.0 --no-desktop"
 check "rollback restored the previous glit" bash -c "'$C6/prefix/bin/glit' --version | grep -q '1.0.0'"
+check "rollback never touches the user's other programs" bash -c \
+  "[ \"\$(stat -c %i '$C6/prefix/bin/other-tool' 2>/dev/null || stat -f %i '$C6/prefix/bin/other-tool')\" = '$OTHER_INODE' ]"
+check "rollback leaves no copy behind" expect_absent "$C6/.local/share/gleanit/backup"
+printf "old" >"$C6/prefix/bin/web/stale.js"
+run_installer "$C6" clean-upgrade "$BASE/v1.0.0" --version 1.0.0 --no-desktop >/dev/null 2>&1
+check "files an older version left are removed" expect_absent "$C6/prefix/bin/web/stale.js"
+check "the user's other programs are still there" expect_contains "$C6/prefix/bin/other-tool" "mine"
 check "rollback is recorded in the installed-version file" expect_contains "$C6/.local/share/gleanit/installed-version" "1.0.0"
 check "rollback message is printed" bash -c \
   "HOME='$C6' GLIT_PREFIX='$C6/prefix' GLEANIT_HOME='$C6/gleanit-home' GLIT_RELEASE_BASE='$BASE/v1.1.0' GLIT_TEST_RELEASE_PUBKEY='$PUB' GLIT_SKIP_SERVICE=1 bash '$INSTALLER' --version 1.1.0 --no-desktop 2>&1 | grep -qi 'rollback\\|rolling back\\|rolled back'"
