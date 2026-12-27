@@ -212,7 +212,7 @@ fetch_file() { # url dest [timeout]
     } <"$TMP/http-response"
   else return 1; fi
 }
-# The release archive is tens of megabytes. A fixed wall-clock cap fails slow but
+# The release archive is several megabytes. A fixed wall-clock cap fails slow but
 # healthy links (tens of KB/s is common behind some networks), so give up only when
 # the transfer stalls, and resume what already arrived on the next attempt.
 fetch_large() { # url dest
@@ -580,8 +580,9 @@ install_binaries() {
     local name tmp
     name=$(basename "$f")
     tmp="$PREFIX/bin/.$name.new.$$"
-    cp "$f" "$tmp" || die "could not install $name"
-    chmod 0755 "$tmp" || die "could not chmod $name"
+    # gleanitd 等几个名字是指向 glit 的链接，照样装成链接。
+    cp -P "$f" "$tmp" || die "could not install $name"
+    [ -L "$tmp" ] || chmod 0755 "$tmp" || die "could not chmod $name"
     mv -f "$tmp" "$PREFIX/bin/$name" || { rm -f "$tmp"; die "could not install $name"; }
   done
   # Web 控制台随包安装：bin/web 与 gleanitd 同目录，守护进程零环境变量即可托管。

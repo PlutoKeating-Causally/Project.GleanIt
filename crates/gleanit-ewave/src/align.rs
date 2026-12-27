@@ -1,3 +1,4 @@
+use gleanit_types::Arrange as _;
 use std::collections::{BTreeMap, BTreeSet};
 
 use gleanit_types::Result;
@@ -654,7 +655,7 @@ impl SerpentineGraph {
             }
         }
 
-        candidates.sort_by(|a, b| {
+        candidates.arrange_by(|a, b| {
             cmp_f64_desc(a.score, b.score)
                 .then_with(|| cmp_utf16(&a.source_id, &b.source_id))
                 .then_with(|| cmp_utf16(&a.target_id, &b.target_id))
@@ -732,7 +733,8 @@ impl SerpentineGraph {
                 (n, d)
             })
             .collect();
-        src_branches.sort_by(|(a, da), (b, db)| da.cmp(db).then_with(|| cmp_utf16(&a.id, &b.id)));
+        src_branches
+            .arrange_by(|(a, da), (b, db)| da.cmp(db).then_with(|| cmp_utf16(&a.id, &b.id)));
 
         for (src_branch, _) in src_branches {
             let mapped_parent_id = src_branch
@@ -844,7 +846,7 @@ impl SerpentineGraph {
             .into_iter()
             .filter(|n| n.is_valid())
             .collect();
-        src_leaves.sort_by(|a, b| cmp_utf16(&a.id, &b.id));
+        src_leaves.arrange_by(|a, b| cmp_utf16(&a.id, &b.id));
 
         for src_leaf in src_leaves {
             let src_pp = src_leaf
@@ -1162,7 +1164,7 @@ impl SerpentineGraph {
                 }
             })
             .collect();
-        branch_candidates.sort_by(|(a, da), (b, db)| db.cmp(da).then_with(|| cmp_utf16(a, b)));
+        branch_candidates.arrange_by(|(a, da), (b, db)| db.cmp(da).then_with(|| cmp_utf16(a, b)));
 
         for (bid, _) in branch_candidates {
             let has_active_child = self.nodes.get(&bid).is_some_and(|branch| {

@@ -3,6 +3,7 @@
 
 //! `gleanit-sandbox` — 桌面无容器 OS 沙箱、一次性执行票据、洁净室只读 `Verifier` 环境。
 
+pub mod exec_cli;
 pub mod linux;
 pub mod macos;
 pub mod windows;
@@ -11,6 +12,7 @@ pub use windows::{
     WindowsAccessDisposition, WindowsAclEntry, WindowsSandboxPlan, WindowsSandboxTier,
 };
 
+use gleanit_types::Arrange as _;
 use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
 use std::hint::black_box;
@@ -297,7 +299,7 @@ pub(crate) fn collect_all_masked_paths(spec: &SandboxExecSpec) -> Vec<PathBuf> {
 #[must_use]
 pub(crate) fn collect_collapsed_masked_paths(spec: &SandboxExecSpec) -> Vec<PathBuf> {
     let mut all = collect_all_masked_paths(spec);
-    all.sort_by(|a, b| {
+    all.arrange_by(|a, b| {
         a.components()
             .count()
             .cmp(&b.components().count())

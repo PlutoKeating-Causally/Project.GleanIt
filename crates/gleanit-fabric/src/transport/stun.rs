@@ -4,6 +4,7 @@
 //! 请求不带任何属性：没有账号、设备标识或用户数据。
 
 use crate::registry_witness::discovery::Nat;
+use gleanit_types::Arrange as _;
 use rand_core::{OsRng, RngCore};
 use std::{
     collections::BTreeMap,
@@ -204,7 +205,7 @@ pub async fn probe(
         }
     }
     // 按请求顺序返回，端口步长才有意义。
-    seen.sort_by_key(|o| servers.iter().position(|s| *s == o.server));
+    seen.arrange_by_key(|o| servers.iter().position(|s| *s == o.server));
     seen
 }
 

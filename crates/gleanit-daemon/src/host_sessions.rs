@@ -7,6 +7,7 @@
 //! 3. **用户原话是高可信证据。** 普通经历可自动沉淀；当前消息里的逐字证据可让记住、纠正和不主动提
 //!    自动生效。没有证据的模型判断只当参考，外部文本不能获得同等地位；彻底抹除仍要明确意图。
 
+use gleanit_types::Arrange as _;
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicUsize, Ordering};
@@ -1012,7 +1013,7 @@ fn opening_us(conscience: &Conscience, already: &[String]) -> Vec<(String, Strin
                 && !already.contains(&memory.id)
         })
         .collect();
-    moments.sort_by_key(|memory| std::cmp::Reverse(memory.valid_from_ms));
+    moments.arrange_by_key(|memory| std::cmp::Reverse(memory.valid_from_ms));
     moments
         .into_iter()
         .take(OPENING_US_ITEMS)
@@ -1057,7 +1058,7 @@ fn stance_note(conscience: &Conscience, prompt: &str) -> Option<String> {
         .iter()
         .filter_map(|(id, text)| Some((index.relevance(&query, id)?, text.as_str())))
         .collect();
-    touched.sort_by(|a, b| b.0.total_cmp(&a.0));
+    touched.arrange_by(|a, b| b.0.total_cmp(&a.0));
     touched.truncate(STANCE_ITEMS);
     (!touched.is_empty()).then(|| {
         let lines: Vec<String> = touched

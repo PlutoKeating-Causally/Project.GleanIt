@@ -1,14 +1,11 @@
-#![forbid(unsafe_code)]
-#![deny(clippy::unwrap_used, clippy::expect_used, clippy::panic, clippy::todo)]
-
-//! `gleanit-sandbox-exec` — 独立无容器沙箱包装可执行文件（兼容 `SHELL=gleanit-sandbox-exec` 的 `-c "<cmd>"` 统一调用约定）。
+//! `gleanit-sandbox-exec` — 无容器沙箱包装器的命令行入口（兼容 `SHELL=gleanit-sandbox-exec` 的 `-c "<cmd>"` 统一调用约定）。
 
 use std::collections::BTreeMap;
 use std::fs;
 use std::path::PathBuf;
 use std::process::ExitCode;
 
-use gleanit_sandbox::{
+use crate::{
     NetworkPolicy, SandboxCommand, SandboxExecSpec, SandboxManager, SandboxMode,
     default_gleanit_home,
 };
@@ -240,8 +237,8 @@ fn exit_code_from_i32(code: i32) -> ExitCode {
     }
 }
 
-fn main() -> ExitCode {
-    let raw_args: Vec<String> = std::env::args().skip(1).collect();
+#[must_use]
+pub fn run(raw_args: Vec<String>) -> ExitCode {
     match parse_cli(raw_args) {
         Ok(CliOutcome::PrintHelp) => {
             print!("{USAGE_TEXT}");

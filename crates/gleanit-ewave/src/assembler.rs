@@ -1,3 +1,4 @@
+use gleanit_types::Arrange as _;
 use std::collections::{BTreeMap, BTreeSet};
 
 use gleanit_types::{ArtifactId, Result};
@@ -226,7 +227,7 @@ impl ContextAssembler {
         ];
 
         let mut sorted_roots = conscience.root_directives.clone();
-        sorted_roots.sort_by(|a, b| cmp_utf16(&a.id, &b.id));
+        sorted_roots.arrange_by(|a, b| cmp_utf16(&a.id, &b.id));
         for root_dir in &sorted_roots {
             record_included(&root_dir.id);
             mandatory_lines.push(format!(
@@ -238,7 +239,7 @@ impl ContextAssembler {
         }
 
         let mut sorted_ops = conscience.operator_directives.clone();
-        sorted_ops.sort_by(|a, b| cmp_utf16(&a.id, &b.id));
+        sorted_ops.arrange_by(|a, b| cmp_utf16(&a.id, &b.id));
         for op_dir in &sorted_ops {
             record_included(&op_dir.id);
             mandatory_lines.push(format!(
@@ -251,7 +252,7 @@ impl ContextAssembler {
 
         let mut pinned_identities: Vec<_> =
             conscience.identity.iter().filter(|i| i.pinned).collect();
-        pinned_identities.sort_by(|a, b| cmp_utf16(&a.id, &b.id));
+        pinned_identities.arrange_by(|a, b| cmp_utf16(&a.id, &b.id));
         for id_block in pinned_identities {
             record_included(&id_block.id);
             let truncated_val: String = id_block
@@ -273,7 +274,7 @@ impl ContextAssembler {
             .iter()
             .filter(|v| v.authority == Authority::SelfCore && v.invalid_at_ms.is_none())
             .collect();
-        active_core_values.sort_by(|a, b| cmp_utf16(&a.id, &b.id));
+        active_core_values.arrange_by(|a, b| cmp_utf16(&a.id, &b.id));
         for v in &active_core_values {
             record_included(&v.id);
         }
@@ -463,7 +464,7 @@ impl ContextAssembler {
         }
         for (_, mut group) in by_topic {
             if group.len() > 1 {
-                group.sort_by(|a, b| {
+                group.arrange_by(|a, b| {
                     cmp_f64_desc(a.1, b.1)
                         .then_with(|| b.2.cmp(&a.2))
                         .then_with(|| cmp_utf16(&a.0, &b.0))
@@ -631,7 +632,7 @@ impl ContextAssembler {
             }
         }
 
-        recall_candidates.sort_by(|a, b| {
+        recall_candidates.arrange_by(|a, b| {
             b.constant
                 .cmp(&a.constant)
                 .then_with(|| cmp_f64_desc(a.priority, b.priority))

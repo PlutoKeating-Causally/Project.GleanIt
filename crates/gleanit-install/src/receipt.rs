@@ -15,7 +15,7 @@ use crate::InstallError;
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum Entry {
-    /// Windows Velopack `Setup.exe` 或 Linux `install.sh`。
+    /// Windows 安装器 或 Linux `install.sh`。
     Installer,
     /// dsh 适配包首次启动时的后台引导。
     DshBootstrap,

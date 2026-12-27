@@ -3,6 +3,7 @@
 
 //! `<10ms` 有界超时并发 Coding Agent 嗅探器与同名工具防撞车校验（防坑规范 #5）。
 
+use gleanit_types::Arrange as _;
 use std::collections::BTreeMap;
 use std::fs;
 use std::io::Read;
@@ -501,7 +502,7 @@ fn discover_within(config: &DiscoveryConfig, budget: Duration) -> Result<Discove
         }
     }
 
-    agents.sort_by_key(|a| a.kind);
+    agents.arrange_by_key(|a| a.kind);
     let recommended = agents
         .iter()
         .find(|a| a.kind == CodingAgentKind::OpenCode)

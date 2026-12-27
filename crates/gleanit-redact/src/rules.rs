@@ -2,7 +2,7 @@
 
 use std::sync::LazyLock;
 
-use regex::Regex;
+use regex_lite::Regex;
 
 use crate::Kind;
 
@@ -47,19 +47,25 @@ impl Boundary {
 
 /// 住址从这些字之后开始；没有进括号的几个是地名自己带着的字，不算。
 static ADDRESS_LEADS: LazyLock<Option<Regex>> = LazyLock::new(|| {
-    Regex::new(r"让胡路|从化|离石|住宅|看丹|(路过|经过|穿过|看房?|见面|碰面|集合|出发|[我你他她们]家|[在到于是往去寄住送址的从离搬租找给把被让陪跟了我你他她们])").ok()
+    compile(
+        r"让胡路|从化|离石|住宅|看丹|(路过|经过|穿过|看房?|见面|碰面|集合|出发|[我你他她们]家|[在到于是往去寄住送址的从离搬租找给把被让陪跟了我你他她们])",
+    )
 });
 /// 紧挨在住址前面的时间与动作。
 static ADDRESS_BEFORE: LazyLock<Option<Regex>> = LazyLock::new(|| {
-    Regex::new(r"^(?:(?:上|下|这|本)?个?(?:周|星期|礼拜)[一二三四五六日天末]|[上下]个?(?:周|月)|月[底初]|[今明昨前后][天晚早年]|早上|上午|中午|下午|傍晚|晚上|夜里|凌晨|刚才|刚刚|现在|以后|之前|平时|每天|每周|[0-9]{1,2}月(?:[0-9]{1,2}[日号])?|(?:[0-9]{1,2}|[一二两三四五六七八九十]{1,3})点(?:半|钟|[0-9]{1,2}分?)?|约|见|看|帮|请)").ok()
+    compile(
+        r"^(?:(?:上|下|这|本)?个?(?:周|星期|礼拜)[一二三四五六日天末]|[上下]个?(?:周|月)|月[底初]|[今明昨前后][天晚早年]|早上|上午|中午|下午|傍晚|晚上|夜里|凌晨|刚才|刚刚|现在|以后|之前|平时|每天|每周|[0-9]{1,2}月(?:[0-9]{1,2}[日号])?|(?:[0-9]{1,2}|[一二两三四五六七八九十]{1,3})点(?:半|钟|[0-9]{1,2}分?)?|约|见|看|帮|请)",
+    )
 });
 /// 门牌已经写全的一截。
 static ADDRESS_WHOLE: LazyLock<Option<Regex>> = LazyLock::new(|| {
-    Regex::new(r"(?:路|街|道|巷|胡同|弄|小区|花园|公寓|家园|新村|苑|大厦|校区|宿舍|公馆|山庄|村) ?[0-9A-Za-z].*(?:弄|号|室|房|户|单元|栋|幢|座|层|楼|期|[0-9])").ok()
+    compile(
+        r"(?:路|街|道|巷|胡同|弄|小区|花园|公寓|家园|新村|苑|大厦|校区|宿舍|公馆|山庄|村) ?[0-9A-Za-z].*(?:弄|号|室|房|户|单元|栋|幢|座|层|楼|期|[0-9])",
+    )
 });
 /// 「北京东路」「中山北路」里的地名是路名，不是住址的开头。
 static ROAD_NAME: LazyLock<Option<Regex>> =
-    LazyLock::new(|| Regex::new(r"^[东南西北中]?[一二三四五0-9]?(?:路|街|大街|道|大道|巷)").ok());
+    LazyLock::new(|| compile(r"^[东南西北中]?[一二三四五0-9]?(?:路|街|大街|道|大道|巷)"));
 /// 省与常见的城市：前面紧挨着人名时，靠它看出住址从哪里开始。
 const REGIONS: &[&str] = &[
     "北京",
@@ -769,10 +775,34 @@ macro_rules! capital {
     };
 }
 
+/// 这个正则引擎的 `\s` 只认 ASCII 空白；中文里常见的全角空格等一并算上。
+pub(crate) const WIDE: &str =
+    r"\s\x{85}\x{a0}\x{1680}\x{2000}-\x{200a}\x{2028}\x{2029}\x{202f}\x{205f}\x{3000}";
+
+pub(crate) fn compile(pattern: &str) -> Option<Regex> {
+    let mut out = String::new();
+    let mut in_class = false;
+    let mut chars = pattern.chars();
+    while let Some(c) = chars.next() {
+        match c {
+            '\\' => match chars.next()? {
+                's' if in_class => out.push_str(WIDE),
+                's' => out.extend(["[", WIDE, "]"]),
+                other => out.extend(['\\', other]),
+            },
+            _ => {
+                in_class = (in_class || c == '[') && c != ']';
+                out.push(c);
+            }
+        }
+    }
+    Regex::new(&out).ok()
+}
+
 fn rule(kind: Kind, pattern: &str, group: usize, boundary: Boundary, check: Check) -> Rule {
     Rule {
         kind,
-        pattern: Regex::new(pattern).ok(),
+        pattern: compile(pattern),
         group,
         boundary,
         check,

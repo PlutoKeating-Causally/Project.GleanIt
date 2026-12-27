@@ -203,7 +203,7 @@ impl ServerCertVerifier for PinnedOrCaCertVerifier {
 
 /// 产品与账号服务 HTTPS 客户端的 TLS 配置。
 ///
-/// 未给自定义证书时信任内置的公共根与操作系统的根；给了自定义证书时只信任它们
+/// 未给自定义证书时信任操作系统的根；给了自定义证书时只信任它们
 /// （作为根签发的链，或与对端证书逐字节相同）。
 pub(crate) fn build_rustls_client_config(
     custom_ca_certs_der: &[Vec<u8>],
@@ -216,7 +216,6 @@ pub(crate) fn build_rustls_client_config(
         })?;
     if custom_ca_certs_der.is_empty() {
         let mut store = rustls::RootCertStore::empty();
-        store.extend(webpki_roots::TLS_SERVER_ROOTS.iter().cloned());
         for cert in rustls_native_certs::load_native_certs().certs {
             let _ = store.add(cert);
         }

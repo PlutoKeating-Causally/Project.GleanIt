@@ -7,6 +7,7 @@
 //! 3. **按条目记差异，不记整份快照。** 一条事件只带这一次变了的条目，谁改的都一样：
 //!    仲裁器、导入、管理页上的亲手修改，走的是同一个提交函数。
 
+use gleanit_types::Arrange as _;
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 
 use gleanit_crypto::{EntryKey, PackCompartment, SealedEntry, open_entry, seal_entry};
@@ -968,7 +969,7 @@ pub fn replay_all<S: MaterializedStore>(spine: &SpineEngine<S>) -> Result<Replay
                 from.clone()
             } else {
                 let mut all: Vec<_> = heads.iter().map(|(id, head)| (head.at_ms, *id)).collect();
-                all.sort_unstable_by(|a, b| b.cmp(a));
+                all.arrange_by(|a, b| b.cmp(a));
                 all.into_iter().map(|(_, id)| id).collect()
             };
             let mut base = from

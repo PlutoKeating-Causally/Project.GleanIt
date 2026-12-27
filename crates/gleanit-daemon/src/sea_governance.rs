@@ -3,6 +3,7 @@
 //! 读方法把良知、记忆与脊柱整理成各页要的形状；写方法都是本人在管理页上亲手触发的，
 //! 按本人的显式信号处理，经同一个变更日志落盘。这里没有任何把一句话发给他的入口。
 
+use gleanit_types::Arrange as _;
 use std::fs;
 use std::path::Path;
 
@@ -196,7 +197,7 @@ fn lately_of(glit_home: &std::path::Path, conscience: &gleanit_ewave::Conscience
             at_ms: m.valid_from_ms,
         })
         .collect();
-    read.sort_by_key(|item| std::cmp::Reverse(item.at_ms));
+    read.arrange_by_key(|item| std::cmp::Reverse(item.at_ms));
     read.truncate(12);
     SelfLately {
         last_reflected_ms: (ledger.last_ok_ms > 0).then_some(ledger.last_ok_ms),
@@ -479,7 +480,7 @@ fn us_of(conscience: &Conscience) -> SeaUs {
         .iter()
         .filter(|memory| memory.invalid_at_ms.is_none() && is_about_us(memory))
         .collect();
-    moments.sort_by_key(|memory| std::cmp::Reverse(memory.valid_from_ms));
+    moments.arrange_by_key(|memory| std::cmp::Reverse(memory.valid_from_ms));
     SeaUs {
         moments: moments.into_iter().map(memory_item).collect(),
         relations: conscience
@@ -717,7 +718,7 @@ impl DaemonMutableState {
             None => {
                 let mut all: Vec<&MemoryEntry> =
                     conscience.memories.iter().filter(|m| in_state(m)).collect();
-                all.sort_by(|a, b| b.valid_from_ms.cmp(&a.valid_from_ms).then(a.id.cmp(&b.id)));
+                all.arrange_by(|a, b| b.valid_from_ms.cmp(&a.valid_from_ms).then(a.id.cmp(&b.id)));
                 all
             }
         };
@@ -792,7 +793,7 @@ impl DaemonMutableState {
         let limit = page_limit(limit);
         let before_seq = cursor.and_then(|raw| raw.trim().parse::<u64>().ok());
         let mut events = self.kernel.spine().store().list_all_events()?;
-        events.sort_by_key(|(event, _)| std::cmp::Reverse(event.header.seq));
+        events.arrange_by_key(|(event, _)| std::cmp::Reverse(event.header.seq));
         let mut items = Vec::new();
         let mut more = false;
         for (event, _) in events {

@@ -1317,29 +1317,6 @@ fn locate_dsh_target(
     }))
 }
 
-/// Velopack 安装器与卸载器在生命周期的几个点调用主程序（见 `velopack` 的 App Hooks 文档）。
-#[derive(Debug, PartialEq, Eq)]
-enum VelopackHook {
-    /// 解包之后、安装结束之前。参数是新版本号。
-    Install(String),
-    /// 卸载之前。
-    Uninstall,
-    /// 更新前后的通知；这里没有要做的事。
-    Ignored,
-}
-
-/// 只认 Velopack 的参数形态；普通子命令返回 `None`，交给常规分发。
-fn velopack_hook(args: &[String]) -> Option<VelopackHook> {
-    match args.first().map(String::as_str)? {
-        "--veloapp-install" => Some(VelopackHook::Install(
-            args.get(1).cloned().unwrap_or_default(),
-        )),
-        "--veloapp-uninstall" => Some(VelopackHook::Uninstall),
-        "--veloapp-updated" | "--veloapp-obsolete" => Some(VelopackHook::Ignored),
-        _ => None,
-    }
-}
-
 /// `glit uninstall`：撤下自启与各编程工具里的接入，停掉后台程序。记忆留在原处。
 fn run_uninstall() -> Result<()> {
     #[cfg(windows)]
@@ -1373,83 +1350,6 @@ fn run_uninstall() -> Result<()> {
     run_down(&[])
 }
 
-/// 执行 Velopack 钩子。钩子必须在时限内退出，且不能弹界面，所以：只做登记与接上，
-/// 失败只打印，永远以成功码退出——否则安装器会把一次可用的安装当作失败。
-fn run_velopack_hook(hook: VelopackHook) -> Result<()> {
-    match hook {
-        VelopackHook::Ignored => Ok(()),
-        VelopackHook::Install(version) => {
-            let exe = std::env::current_exe().and_then(fs::canonicalize).ok();
-            let exe_dir = exe.as_deref().and_then(Path::parent).map(Path::to_path_buf);
-            // Velopack 装在 `<程序目录>\current\glit.exe`；程序目录是 current 的上一层。
-            let runtime_root = exe_dir
-                .as_deref()
-                .and_then(Path::parent)
-                .map(Path::to_path_buf);
-            let daemon = exe_dir.as_ref().map(|d| d.join("bin").join("gleanitd.exe"));
-            if let (Some(root), Some(daemon)) = (runtime_root, daemon) {
-                let mut args = vec![
-                    String::from("--runtime-root"),
-                    root.to_string_lossy().into_owned(),
-                    String::from("--version"),
-                    version.clone(),
-                    String::from("--entry"),
-                    String::from("installer"),
-                    String::from("--register"),
-                    String::from("--daemon"),
-                    daemon.to_string_lossy().into_owned(),
-                ];
-                let tray = exe_dir
-                    .as_ref()
-                    .map(|d| {
-                        d.join("bin").join(if cfg!(windows) {
-                            "gleanit-tray.exe"
-                        } else {
-                            "gleanit-tray"
-                        })
-                    })
-                    .filter(|p| p.is_file());
-                if let Some(tray) = tray {
-                    args.push(String::from("--tray"));
-                    args.push(tray.to_string_lossy().into_owned());
-                }
-                if let Err(err) = run_install(&args) {
-                    eprintln!("登记安装失败：{err}");
-                }
-            } else {
-                eprintln!("无法确定程序目录，跳过登记");
-            }
-            if let Err(err) = run_connect(&[]) {
-                eprintln!("接上编程工具失败：{err}");
-            }
-            // 守护进程不在这里等待就绪；拉起后立刻返回，钩子不能超过 30 秒。
-            if let Some(d) = exe_dir.map(|d| d.join("glit.exe")) {
-                let _ = d;
-            }
-            if let Ok(exe) = std::env::current_exe()
-                && let Some(dir) = exe.parent()
-            {
-                let daemon = dir.join(if cfg!(windows) {
-                    "gleanitd.exe"
-                } else {
-                    "gleanitd"
-                });
-                let _ = std::process::Command::new(daemon)
-                    .stdin(Stdio::null())
-                    .stdout(Stdio::null())
-                    .stderr(Stdio::null())
-                    .spawn();
-            }
-            Ok(())
-        }
-        VelopackHook::Uninstall => {
-            // 数据目录（海）保留；只停止守护进程。
-            let _ = run_uninstall();
-            Ok(())
-        }
-    }
-}
-
 fn installation_timestamp(instant: time::OffsetDateTime) -> Result<String> {
     let instant = instant.to_offset(time::UtcOffset::UTC);
     let pattern = match instant.nanosecond() {
@@ -1470,8 +1370,7 @@ fn installation_timestamp(instant: time::OffsetDateTime) -> Result<String> {
 }
 
 #[cfg(test)]
-mod velopack_hook_tests {
-    use super::{VelopackHook, velopack_hook};
+mod installation_time_tests {
 
     #[test]
     fn installation_timestamp_keeps_numeric_utc_and_fraction_groups()
@@ -1497,40 +1396,6 @@ mod velopack_hook_tests {
             now
         );
         Ok(())
-    }
-
-    fn args(list: &[&str]) -> Vec<String> {
-        list.iter().map(|s| (*s).to_owned()).collect()
-    }
-
-    #[test]
-    fn velopack_install_carries_the_new_version() {
-        assert_eq!(
-            velopack_hook(&args(&["--veloapp-install", "2.1.3"])),
-            Some(VelopackHook::Install(String::from("2.1.3")))
-        );
-    }
-
-    #[test]
-    fn uninstall_and_update_notifications_are_recognised() {
-        assert_eq!(
-            velopack_hook(&args(&["--veloapp-uninstall", "2.1.3"])),
-            Some(VelopackHook::Uninstall)
-        );
-        assert_eq!(
-            velopack_hook(&args(&["--veloapp-updated", "2.1.3"])),
-            Some(VelopackHook::Ignored)
-        );
-        assert_eq!(
-            velopack_hook(&args(&["--veloapp-obsolete", "2.1.2"])),
-            Some(VelopackHook::Ignored)
-        );
-    }
-
-    #[test]
-    fn ordinary_subcommands_are_not_hooks() {
-        assert_eq!(velopack_hook(&args(&["doctor"])), None);
-        assert_eq!(velopack_hook(&args(&[])), None);
     }
 }
 
@@ -2478,11 +2343,7 @@ fn run_reflect(args: &[String]) -> Result<()> {
         .filter(|(i, a)| {
             !matches!(
                 a.as_str(),
-                "--quiet"
-                    | "--speak-first"
-                    | "--explore"
-                    | "--quiet-hours"
-                    | "--show-sent"
+                "--quiet" | "--speak-first" | "--explore" | "--quiet-hours" | "--show-sent"
             ) && !(quiet_hours.is_some()
                 && *i > 0
                 && args.get(i - 1).map(String::as_str) == Some("--quiet-hours"))
@@ -2754,9 +2615,6 @@ fn dispatch_cli(raw_args: Vec<String>) -> Result<()> {
         print!("{USAGE_TEXT}");
         return Ok(());
     };
-    if let Some(hook) = velopack_hook(&raw_args) {
-        return run_velopack_hook(hook);
-    }
     // login 与 pair 有自己更细的说明。
     if !matches!(subcmd.as_str(), "login" | "pair")
         && matches!(rest.first().map(String::as_str), Some("--help" | "-h"))
@@ -2805,8 +2663,39 @@ fn dispatch_cli(raw_args: Vec<String>) -> Result<()> {
     }
 }
 
+/// 几个程序装成一个文件：按被叫的名字，或第一个参数，决定这一次是谁。
+fn program_of(called: &str, args: &mut Vec<String>) -> String {
+    let known = |name: &str| {
+        matches!(name, "gleanitd" | "gleanit-sandbox-exec")
+            || (cfg!(target_os = "linux") && name == "gleanit-tray")
+    };
+    let called = Path::new(called)
+        .file_stem()
+        .and_then(std::ffi::OsStr::to_str)
+        .unwrap_or_default();
+    if known(called) {
+        return String::from(called);
+    }
+    if args.first().is_some_and(|first| known(first)) {
+        return args.remove(0);
+    }
+    String::from("glit")
+}
+
 fn main() -> ExitCode {
-    let args: Vec<String> = std::env::args().skip(1).collect();
+    let mut args: Vec<String> = std::env::args().collect();
+    let called = if args.is_empty() {
+        String::new()
+    } else {
+        args.remove(0)
+    };
+    match program_of(&called, &mut args).as_str() {
+        "gleanitd" => return gleanit_daemon::daemon_cli::run(args),
+        "gleanit-sandbox-exec" => return gleanit_sandbox::exec_cli::run(args),
+        #[cfg(target_os = "linux")]
+        "gleanit-tray" => return gleanit_tray::run(),
+        _ => {}
+    }
     match dispatch_cli(args) {
         Ok(()) => ExitCode::SUCCESS,
         Err(err) => {
@@ -2825,6 +2714,24 @@ fn main() -> ExitCode {
 #[cfg(test)]
 mod user_service_tests {
     use super::*;
+
+    #[test]
+    fn one_file_answers_to_every_name() {
+        let run = |called: &str, args: &[&str]| {
+            let mut args: Vec<String> = args.iter().map(|arg| String::from(*arg)).collect();
+            let program = program_of(called, &mut args);
+            (program, args.join(" "))
+        };
+        let is = |program: &str, args: &str| (String::from(program), String::from(args));
+        assert_eq!(run("/p/bin/glit", &["status"]), is("glit", "status"));
+        assert_eq!(run("glit", &[]), is("glit", ""));
+        assert_eq!(run("/p/bin/gleanitd", &["-V"]), is("gleanitd", "-V"));
+        assert_eq!(run("glit.exe", &["gleanitd", "-V"]), is("gleanitd", "-V"));
+        assert_eq!(
+            run("gleanit-sandbox-exec", &["-c", "gleanitd"]),
+            is("gleanit-sandbox-exec", "-c gleanitd")
+        );
+    }
 
     #[test]
     fn each_command_can_explain_itself() {

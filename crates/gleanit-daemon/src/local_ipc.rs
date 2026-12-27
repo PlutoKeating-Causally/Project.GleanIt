@@ -66,8 +66,54 @@ pub(crate) fn decode_hex_32_constant(s: &str) -> ([u8; 32], bool) {
     (out, ok)
 }
 
-#[derive(Clone, Debug, Serialize, Deserialize)]
-#[serde(tag = "method", content = "params", rename_all = "snake_case")]
+/// 线上写作 `{tag: 名字, content: 内容}` 的枚举。
+///
+/// serde 自己读这种写法时，要为「内容先到、名字后到」把每个成员的解码代码再生成一遍；这里先读成
+/// JSON，换成 `{名字: 内容}` 再认，只要一份。
+macro_rules! tagged {
+    ($tag:literal, $content:literal, $remote:literal, pub enum $name:ident { $($body:tt)* }) => {
+        #[derive(Clone, Debug, Serialize)]
+        #[serde(tag = $tag, content = $content, rename_all = "snake_case")]
+        pub enum $name { $($body)* }
+
+        const _: () = {
+            #[derive(Deserialize)]
+            #[serde(remote = $remote, rename_all = "snake_case")]
+            #[allow(dead_code)]
+            enum Wire { $($body)* }
+
+            impl<'de> Deserialize<'de> for $name {
+                fn deserialize<D: serde::Deserializer<'de>>(source: D) -> std::result::Result<Self, D::Error> {
+                    by_name(serde_json::Value::deserialize(source)?, $tag, $content)
+                        .and_then(Wire::deserialize)
+                        .map_err(serde::de::Error::custom)
+                }
+            }
+        };
+    };
+}
+
+/// `{tag: 名字, content: 内容}` → `{名字: 内容}`；没有内容时就是名字。
+fn by_name(
+    value: serde_json::Value,
+    tag: &'static str,
+    content: &str,
+) -> serde_json::Result<serde_json::Value> {
+    use serde::de::Error as _;
+    let serde_json::Value::Object(mut fields) = value else {
+        return Err(serde_json::Error::custom("expected an object"));
+    };
+    let Some(serde_json::Value::String(name)) = fields.remove(tag) else {
+        return Err(serde_json::Error::missing_field(tag));
+    };
+    Ok(match fields.remove(content) {
+        None | Some(serde_json::Value::Null) => serde_json::Value::String(name),
+        Some(inner) => serde_json::Value::Object([(name, inner)].into_iter().collect()),
+    })
+}
+
+tagged! {
+"method", "params", "IpcRequest",
 pub enum IpcRequest {
     Status,
     /// Master IPC only: never exposed in Web or host tool allowlists.
@@ -256,9 +302,10 @@ pub enum IpcRequest {
     FabricNodes,
     Shutdown,
 }
+}
 
-#[derive(Clone, Debug, Serialize, Deserialize)]
-#[serde(tag = "kind", content = "data", rename_all = "snake_case")]
+tagged! {
+"kind", "data", "IpcResponse",
 pub enum IpcResponse {
     Status(Box<DaemonStatus>),
     Account(crate::network_account::Reply),
@@ -323,6 +370,7 @@ pub enum IpcResponse {
         code: String,
         detail: String,
     },
+}
 }
 
 fn is_strict_loopback_authority(authority: &str) -> bool {

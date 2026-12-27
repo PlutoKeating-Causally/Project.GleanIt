@@ -2,6 +2,7 @@
 
 pub mod auth;
 pub mod conn;
+mod crypto;
 pub mod endpoint;
 pub mod meet;
 pub mod punch;

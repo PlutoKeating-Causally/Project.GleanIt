@@ -4,6 +4,7 @@
 //! 提问与记忆各自切成词（拉丁字母与数字按单词，中日韩文字按相邻两字），取交集并按稀有度加权。
 //! 全部是确定性计算，不调用任何模型。
 
+use gleanit_types::Arrange as _;
 use std::collections::{BTreeMap, BTreeSet};
 use std::sync::LazyLock;
 
@@ -496,7 +497,7 @@ pub fn search_memories_as(
             score: best + memory.salience,
         });
     }
-    found.sort_by(|a, b| cmp_f64_desc(a.score, b.score).then_with(|| cmp_utf16(&a.id, &b.id)));
+    found.arrange_by(|a, b| cmp_f64_desc(a.score, b.score).then_with(|| cmp_utf16(&a.id, &b.id)));
     found.truncate(limit);
     found
 }

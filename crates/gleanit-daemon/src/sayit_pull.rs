@@ -8,6 +8,7 @@
 //! - `410 cursor_too_old`：从 `after=0` 重建；重建完整成功前不覆盖持久游标。
 //! - 数据读取失败不写新游标；ack 失败保留本地已提交进度。重试靠快照哈希与来源账本幂等。
 
+use gleanit_types::Arrange as _;
 use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
 use std::path::Path;
@@ -279,7 +280,7 @@ fn ordered_changes(
         .into_iter()
         .map(|(key, (rev, change))| (rev, key, change))
         .collect();
-    pending.sort_by(|a, b| a.0.cmp(&b.0).then_with(|| a.1.cmp(&b.1)));
+    pending.arrange_by(|a, b| a.0.cmp(&b.0).then_with(|| a.1.cmp(&b.1)));
     pending
         .into_iter()
         .map(|(_, key, change)| (key, change))

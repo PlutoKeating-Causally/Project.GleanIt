@@ -2603,6 +2603,8 @@ impl GleanItDaemon {
     pub fn start(config: DaemonConfig) -> Result<DaemonHandle> {
         // One fixed home lock covers recovery and the complete daemon lifetime.
         let home_lock = HomeLock::acquire(&config.gleanit_home)?;
+        // 4.3.0 在这里留过一份现在没有用处的东西。
+        let _ = fs::remove_dir_all(config.gleanit_home.join("standing"));
         let resumed = crate::pair_adopt::resume_adoption(&config.gleanit_home)?;
         let adoption = crate::pair_adopt::adoption_gate(&config.gleanit_home)?;
         if resumed.is_some() && matches!(adoption, crate::pair_adopt::AdoptionGate::NoAdoption) {

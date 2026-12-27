@@ -1,15 +1,10 @@
-#![forbid(unsafe_code)]
-// 登录任务拉起它时不弹出终端窗口；输出仍写进交给它的句柄。
-#![cfg_attr(windows, windows_subsystem = "windows")]
-#![deny(clippy::unwrap_used, clippy::expect_used, clippy::panic, clippy::todo)]
-
-//! `gleanitd` — GleanIt 本机后台独占脊柱守护进程可执行入口。
+//! `gleanitd` — GleanIt 本机后台独占脊柱守护进程的命令行入口。
 
 use std::net::SocketAddr;
 use std::path::PathBuf;
 use std::process::ExitCode;
 
-use gleanit_daemon::{DaemonConfig, GleanItDaemon, resolve_gleanit_home};
+use crate::{DaemonConfig, GleanItDaemon, resolve_gleanit_home};
 use gleanit_types::{GleanItError, Result};
 
 const VERSION_BANNER: &str = concat!("gleanitd ", env!("CARGO_PKG_VERSION"));
@@ -147,8 +142,8 @@ fn parse_args(args: Vec<String>) -> Result<DaemonCli> {
     Ok(DaemonCli::Run(Box::new(cfg)))
 }
 
-fn main() -> ExitCode {
-    let raw_args: Vec<String> = std::env::args().skip(1).collect();
+#[must_use]
+pub fn run(raw_args: Vec<String>) -> ExitCode {
     match parse_args(raw_args) {
         Ok(DaemonCli::Help) => {
             print!("{HELP_TEXT}");

@@ -69,6 +69,9 @@ zstd.workspace = true
 uuid.workspace = true
 zeroize.workspace = true
 
+[target.'cfg(target_os = "linux")'.dependencies]
+gleanit-tray.workspace = true
+
 [target.'cfg(not(windows))'.dependencies]
 jiff.workspace = true
 

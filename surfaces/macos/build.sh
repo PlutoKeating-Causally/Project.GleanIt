@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Builds target/release-kit/gleanit-<version>-macos.dmg on a Mac: GleanIt.app (arm64 + x86_64, ad-hoc signed) beside a
-# shortcut to /Applications. The programs and the web console live in GleanIt.app/Contents/Resources/bin.
+# shortcut to /Applications. glit, two links to it and the web console live in GleanIt.app/Contents/Resources/bin.
+# The image stays within 10,000,000 bytes.
 # Needs Xcode, rustup and surfaces/web/dist, which is built beforehand on any machine with Node.js.
 set -euo pipefail
 cd "$(dirname "$0")/../.."
@@ -12,7 +13,7 @@ export PATH="$HOME/.cargo/bin:$PATH" MACOSX_DEPLOYMENT_TARGET=14.0
 for arch in aarch64 x86_64; do
   rustup target add "$arch-apple-darwin" >/dev/null
   cargo build --release --locked --target "$arch-apple-darwin" \
-    -p gleanit-daemon --bin glit --bin gleanitd -p gleanit-sandbox --bin gleanit-sandbox-exec
+    -p gleanit-daemon --bin glit
 done
 (cd surfaces/macos && swift build -c release --arch arm64 --arch x86_64)
 
@@ -22,9 +23,8 @@ bin=$app/Contents/Resources/bin
 rm -rf "$stage"
 mkdir -p "$app/Contents/MacOS" "$bin" "$root/target/release-kit"
 cp "$(cd surfaces/macos && swift build -c release --arch arm64 --arch x86_64 --show-bin-path)/GleanItMac" "$app/Contents/MacOS/GleanIt"
-for b in glit gleanitd gleanit-sandbox-exec; do
-  lipo -create -output "$bin/$b" "target/aarch64-apple-darwin/release/$b" "target/x86_64-apple-darwin/release/$b"
-done
+lipo -create -output "$bin/glit" target/aarch64-apple-darwin/release/glit target/x86_64-apple-darwin/release/glit
+for name in gleanitd gleanit-sandbox-exec; do ln -s glit "$bin/$name"; done
 cp -R surfaces/web/dist "$bin/web"
 cp LICENSE "$app/Contents/Resources/LICENSE"
 
@@ -58,13 +58,14 @@ cat > "$app/Contents/Info.plist" <<PLIST
 </plist>
 PLIST
 plutil -lint "$app/Contents/Info.plist"
-for b in glit gleanitd gleanit-sandbox-exec; do codesign --force --sign - "$bin/$b"; done
+codesign --force --sign - "$bin/glit"
 codesign --force --sign - "$app"
 codesign --verify --strict "$app"
 
 ln -s /Applications "$stage/Applications"
 dmg=$root/target/release-kit/gleanit-$version-macos.dmg
 rm -f "$dmg"
-hdiutil create -volname GleanIt -srcfolder "$stage" -format UDZO -fs HFS+ -ov "$dmg" >/dev/null
+hdiutil create -volname GleanIt -srcfolder "$stage" -format ULMO -fs HFS+ -ov "$dmg" >/dev/null
 rm -rf "$stage"
 ls -l "$dmg"
+[ "$(stat -f %z "$dmg")" -le 10000000 ] || { echo "the image is larger than 10,000,000 bytes" >&2; exit 1; }

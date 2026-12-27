@@ -1,3 +1,4 @@
+use gleanit_types::Arrange as _;
 use std::collections::{BTreeMap, BTreeSet};
 
 use gleanit_crypto::{PackCompartment, hex_encode};
@@ -87,7 +88,7 @@ pub struct Proposal {
 #[must_use]
 pub fn compute_evidence_hash(episode_ids: &[String]) -> String {
     let mut sorted: Vec<&str> = episode_ids.iter().map(String::as_str).collect();
-    sorted.sort_by(|a, b| cmp_utf16(a, b));
+    sorted.arrange_by(|a, b| cmp_utf16(a, b));
     sorted.dedup();
     let mut sha = Sha256::new();
     for (idx, id) in sorted.iter().enumerate() {
@@ -142,8 +143,8 @@ fn episodes_are_independent(a: &Episode, b: &Episode, min_gap_ms: u64) -> bool {
     let diff_peer = {
         let mut pa = a.peer_ids.clone();
         let mut pb = b.peer_ids.clone();
-        pa.sort_by(|x, y| cmp_utf16(x, y));
-        pb.sort_by(|x, y| cmp_utf16(x, y));
+        pa.arrange_by(|x, y| cmp_utf16(x, y));
+        pb.arrange_by(|x, y| cmp_utf16(x, y));
         pa != pb
     };
     let diff_channel = a.channel != b.channel;
@@ -250,7 +251,7 @@ impl ConscienceArbiter {
         }
         let min_gap_ms = min_gap_hours.saturating_mul(HOUR_MS);
         let mut ordered = episodes.to_vec();
-        ordered.sort_by(|a, b| {
+        ordered.arrange_by(|a, b| {
             a.started_at_ms
                 .cmp(&b.started_at_ms)
                 .then_with(|| cmp_utf16(&a.id, &b.id))

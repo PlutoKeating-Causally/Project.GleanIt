@@ -8,6 +8,7 @@
 //! - 一条“流”是一个可靠有序的数据通道。消息首字节区分数据与结束标记。
 
 use super::stun::{self, Observation, TransactionId};
+use gleanit_types::Arrange as _;
 use std::{
     collections::{HashMap, VecDeque},
     io,
@@ -262,7 +263,7 @@ impl Transport {
         let locals = std::iter::once(local)
             .chain(extra.iter().map(|(_, at)| *at))
             .collect::<Arc<[_]>>();
-        let provider = Arc::new(str0m::crypto::from_feature_flags());
+        let provider = Arc::new(super::crypto::provider());
         let cert = provider
             .dtls_provider
             .generate_certificate()
@@ -1335,7 +1336,7 @@ impl Driver {
                 self.probes.retain(|_, (_, r)| *r != id);
                 round
                     .seen
-                    .sort_by_key(|o| round.servers.iter().position(|s| *s == o.server));
+                    .arrange_by_key(|o| round.servers.iter().position(|s| *s == o.server));
                 if let Some(reply) = round.reply.take() {
                     let _ = reply.send(round.seen);
                 }

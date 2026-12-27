@@ -9,6 +9,7 @@
 //!
 //! 恢复只放进一个空目录：在新机器上以同一个身份继续，原来那台不再使用。
 
+use gleanit_types::Arrange as _;
 use std::fmt::Write as _;
 use std::fs;
 use std::path::Path;
@@ -204,7 +205,7 @@ pub(crate) fn readable_sea_files(conscience: &Conscience) -> Vec<(String, Vec<u8
 
     let mut past = String::from("# 往事\n\n");
     let mut ordered: Vec<_> = active_memories.collect();
-    ordered.sort_by_key(|m| std::cmp::Reverse(m.valid_from_ms));
+    ordered.arrange_by_key(|m| std::cmp::Reverse(m.valid_from_ms));
     for memory in ordered {
         let mut notes = Vec::new();
         if memory.muted {
@@ -317,7 +318,7 @@ fn install_restored(staging: &Path, glit_home: &Path) -> std::io::Result<()> {
     for entry in fs::read_dir(staging)? {
         names.push(entry?.file_name());
     }
-    names.sort_by_key(|name| name == "identity");
+    names.arrange_by_key(|name| name == "identity");
     for name in names {
         let target = glit_home.join(&name);
         if target.is_dir() {

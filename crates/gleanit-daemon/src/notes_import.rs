@@ -4,6 +4,7 @@
 //! 每次导入是一批，有自己的编号；整批可以撤回（撤回就是逐条抹除，真删）。
 //! 导入的内容记作往事，或者按你说的记进「关于我」，都标明来源；不会成为他的核心或你的底线。
 
+use gleanit_types::Arrange as _;
 use std::collections::BTreeSet;
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -161,7 +162,7 @@ pub(crate) fn chunk_chat_export(origin: &str, raw: &str) -> Option<Vec<Chunk>> {
                     Some((at, text.trim().to_owned()))
                 })
                 .collect();
-            entries.sort_by(|a, b| a.0.total_cmp(&b.0));
+            entries.arrange_by(|a, b| a.0.total_cmp(&b.0));
             said.extend(entries.into_iter().map(|(_, text)| text));
         }
         said.retain(|text| !text.is_empty());

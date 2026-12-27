@@ -7,7 +7,6 @@ pub enum TrayAction {
     OpenGovernance,
     StartDaemon,
     StopDaemon,
-    #[allow(dead_code)]
     QuitTray,
 }
 
@@ -21,7 +20,7 @@ pub fn status_text(online: bool) -> String {
     }
 }
 
-/// 托盘和 `glit` 同目录：安装后的 `current/bin` 或 Velopack 的 `current`。
+/// 托盘和 `glit` 同目录：安装后的 `bin`。
 pub fn sibling_glit() -> Result<PathBuf, String> {
     let exe = std::env::current_exe().map_err(|e| format!("无法确定托盘路径: {e}"))?;
     let dir = exe.parent().ok_or_else(|| String::from("托盘没有父目录"))?;

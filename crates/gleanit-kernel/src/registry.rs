@@ -3,6 +3,7 @@
 
 //! 盲内核接口注册表、汇点分级与工作区内容寻址树摘要。
 
+use gleanit_types::Arrange as _;
 use std::collections::BTreeMap;
 use std::fs;
 #[cfg(unix)]
@@ -131,7 +132,7 @@ fn walk_workspace_dir(
         dir_children.push((name, item.path(), ftype));
     }
 
-    dir_children.sort_by(|a, b| a.0.cmp(&b.0));
+    dir_children.arrange_by(|a, b| a.0.cmp(&b.0));
 
     for (name, full_path, ftype) in dir_children {
         let rel_path = if rel_prefix.is_empty() {
@@ -213,7 +214,7 @@ pub fn compute_workspace_tree_manifest(workspace_dir: &Path) -> Result<ArtifactM
 
     let mut entries = Vec::<ArtifactEntry>::new();
     walk_workspace_dir(workspace_dir, "", &mut entries)?;
-    entries.sort_by(|a, b| a.rel_path.cmp(&b.rel_path));
+    entries.arrange_by(|a, b| a.rel_path.cmp(&b.rel_path));
 
     let mut tree_hasher = blake3::Hasher::new_derive_key(WORKSPACE_TREE_DOMAIN);
     tree_hasher.update(&(entries.len() as u64).to_be_bytes());

@@ -39,6 +39,8 @@ opt-level = "z"
 lto = "fat"
 codegen-units = 1
 strip = true
+# 没有一处靠 catch_unwind 续命：线程崩了以前是悄悄少一块，现在整个退出，由系统拉起。
+panic = "abort"
 
 [workspace.dependencies]
 aes-gcm = { version = "0.11.1", default-features = false, features = ["aes", "alloc", "zeroize"] }
@@ -61,9 +63,12 @@ mdns-sd = "=0.22.1"
 if-addrs = "0.15"
 # 与产品往来的信封：RFC 9180，P-256 + HKDF-SHA256 + AES-256-GCM，与浏览器能用的那一套相同。
 hpke = { version = "=0.15.3", default-features = false, features = ["aes", "alloc", "getrandom", "nistp"] }
-# 设备间传输（ADR-029）：不做网络 I/O 的 WebRTC 实现，套接字由 gleanit-fabric 持有；纯 Rust 密码后端，不引入 C 构建。
+# 设备间传输（ADR-029）：不做网络 I/O 的 WebRTC 实现，套接字由 gleanit-fabric 持有。密码后端在 transport/crypto.rs：
+# str0m 自带的那一份会再链接整套 AWS-LC。dimpl 的版本跟着 str0m 走。
 socket2 = "0.6"
-str0m = { version = "=0.26.0", default-features = false, features = ["rust-crypto"] }
+str0m = { version = "=0.26.0", default-features = false }
+dimpl = { version = "0.9.0", default-features = false, features = ["rust-crypto"] }
+ring = "0.17"
 jiff = { version = "=1.1.0", default-features = false, features = ["tz-system", "tzdb-zoneinfo"] }
 ml-kem = { version = "0.2.3", features = ["deterministic", "zeroize"] }
 oauth2 = { version = "=5.0.0", default-features = false, features = ["timing-resistant-secret-traits"] }
@@ -77,16 +82,18 @@ gleanit-kernel = { version = "4.4.0", path = "crates/gleanit-kernel" }
 gleanit-redact = { version = "4.4.0", path = "crates/gleanit-redact" }
 gleanit-sandbox = { version = "4.4.0", path = "crates/gleanit-sandbox" }
 gleanit-spine = { version = "4.4.0", path = "crates/gleanit-spine" }
+gleanit-tray = { version = "4.4.0", path = "crates/gleanit-tray" }
 gleanit-types = { version = "4.4.0", path = "crates/gleanit-types" }
 rand_core = { version = "0.6.4", features = ["getrandom"] }
-rcgen = "0.14.10"
-regex = "1.12"
+rcgen = { version = "0.14.10", default-features = false, features = ["ring", "pem"] }
+# 只连写成 ASCII 的域名，不带整套 Unicode 域名表。
+idna_adapter = "=1.0.0"
+regex-lite = "0.1.9"
 reqwest = { version = "0.13.2", default-features = false, features = ["rustls-no-provider", "json"] }
 rpassword = "7.5.5"
 rusqlite = { version = "=0.43.0", default-features = false, features = ["bundled"] }
 rustls = { version = "0.23.46", default-features = false, features = ["ring", "std", "tls12"] }
 rustls-native-certs = "0.8.3"
-webpki-roots = "1"
 rustls-pki-types = { version = "1.15.1", features = ["std"] }
 serde = { version = "1.0.219", features = ["derive"] }
 serde_json = { version = "1.0.142", features = ["raw_value"] }
@@ -100,4 +107,4 @@ uuid = { version = "1.18.1", features = ["v4", "serde"] }
 x25519-dalek = { version = "=3.0.0", features = ["static_secrets"] }
 zeroize = { version = "1.9.2", features = ["derive", "serde"] }
 zip = { version = "9.0.5", default-features = false, features = ["deflate-flate2-zlib-rs"] }
-zstd = "0.13.5"
+zstd = { version = "0.13.5", default-features = false, features = ["thin"] }

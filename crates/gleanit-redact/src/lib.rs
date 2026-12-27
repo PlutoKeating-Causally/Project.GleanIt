@@ -12,7 +12,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::sync::LazyLock;
 
-use regex::Regex;
+use regex_lite::Regex;
 use serde::{Deserialize, Serialize};
 
 mod rules;
@@ -89,18 +89,16 @@ impl Term {
 const MIN_TERM_CHARS: usize = 2;
 /// 占位的几种常见走样也认：换了括号、多了空格、大小写不同、下划线写成空格。
 static PLACEHOLDER: LazyLock<Option<Regex>> = LazyLock::new(|| {
-    Regex::new(
+    rules::compile(
         r"(?i)(?:⟦|\[\[?|【|<)\s*(SECRET|NAME|EMAIL|ID|CARD|PHONE|ADDRESS|IP|OTHER)\s*[_ -]\s*([0-9]{1,4})\s*(?:⟧|\]\]?|】|>)",
     )
-    .ok()
 });
 
 /// 连括号都丢了的占位，或只剩半边括号。
 static LEFTOVER: LazyLock<Option<Regex>> = LazyLock::new(|| {
-    Regex::new(
+    rules::compile(
         r"[⟦⟧]|(?:^|[^A-Za-z0-9_])(?:SECRET|NAME|EMAIL|ID|CARD|PHONE|ADDRESS|IP|OTHER)_[0-9]{1,4}(?:$|[^A-Za-z0-9_])",
     )
-    .ok()
 });
 
 #[derive(Clone, Copy)]
@@ -250,10 +248,24 @@ fn apply_rules(text: &str, rules: &[Rule], spans: &mut Vec<Span>) {
     }
 }
 
+/// 不分大小写地找这几个字。引擎自带的 `(?i)` 只认 ASCII，「José」要能对上「JOSÉ」。
+fn any_case(text: &str) -> String {
+    let mut out = String::new();
+    for c in text.chars() {
+        let upper: String = c.to_uppercase().collect();
+        let lower: String = c.to_lowercase().collect();
+        let forms = [c.to_string(), upper, lower].map(|form| regex_lite::escape(&form));
+        out.push_str("(?:");
+        out.push_str(&forms.join("|"));
+        out.push(')');
+    }
+    out
+}
+
 fn apply_terms(text: &str, terms: &[Term], spans: &mut Vec<Span>) {
     for term in terms {
         let ascii = term.text.is_ascii();
-        let Ok(pattern) = Regex::new(&format!("(?i){}", regex::escape(&term.text))) else {
+        let Ok(pattern) = Regex::new(&any_case(&term.text)) else {
             continue;
         };
         for found in pattern.find_iter(text) {
@@ -457,7 +469,7 @@ impl Redactor {
             return String::from(text);
         };
         pattern
-            .replace_all(text, |captures: &regex::Captures<'_>| {
+            .replace_all(text, |captures: &regex_lite::Captures<'_>| {
                 let key = key_of(captures);
                 self.values
                     .get(&key)
@@ -480,7 +492,7 @@ impl Redactor {
 }
 
 /// 占位里的「类别_序号」。
-fn key_of(captures: &regex::Captures<'_>) -> String {
+fn key_of(captures: &regex_lite::Captures<'_>) -> String {
     format!(
         "{}_{}",
         captures[1].to_ascii_uppercase(),
@@ -605,6 +617,8 @@ mod tests {
                 .pattern
                 .as_ref()
                 .map_or("", |p| p.as_str())
+                .replace(&format!("[{}]", crate::rules::WIDE), r"\s")
+                .replace(crate::rules::WIDE, r"\s")
                 .replace('`', r"\x60");
             let expected = format!(
                 "{}\", String.raw`{pattern}`, {}, ",

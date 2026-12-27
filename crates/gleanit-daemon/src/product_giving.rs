@@ -3,6 +3,7 @@
 //! 挑哪几类由工具页上这款产品的开关决定；内容只封给用户核对过短码的那把库公钥，云端打不开。
 //! 接上与换代后跟上照 `causally.vault.v1` 4.3。用户在产品里删掉的，编号或摘要相同的不再送。
 
+use gleanit_types::Arrange as _;
 use std::collections::BTreeSet;
 use std::fs;
 use std::path::Path;
@@ -379,7 +380,7 @@ fn choose(product: &str, conscience: &Conscience, access: &HostAccess) -> Vec<(S
         "preference" => 3,
         _ => 4,
     };
-    chosen.sort_by(|(a_id, a), (b_id, b)| {
+    chosen.arrange_by(|(a_id, a), (b_id, b)| {
         rank(a.kind)
             .cmp(&rank(b.kind))
             .then(b.at.cmp(&a.at))

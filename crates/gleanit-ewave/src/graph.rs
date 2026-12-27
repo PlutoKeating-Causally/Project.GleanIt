@@ -1,3 +1,4 @@
+use gleanit_types::Arrange as _;
 use std::cmp::Ordering;
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -1410,7 +1411,7 @@ impl SerpentineGraph {
                 None => true,
             })
             .collect();
-        list.sort_by(|a, b| cmp_utf16(&a.id, &b.id));
+        list.arrange_by(|a, b| cmp_utf16(&a.id, &b.id));
         list
     }
 
@@ -1477,7 +1478,7 @@ impl SerpentineGraph {
                 true
             })
             .collect();
-        out.sort_by(|a, b| cmp_utf16(&a.key(), &b.key()));
+        out.arrange_by(|a, b| cmp_utf16(&a.key(), &b.key()));
         out
     }
 
@@ -1928,7 +1929,7 @@ impl SerpentineGraph {
                     (pid, dist)
                 })
                 .collect();
-            candidates.sort_by(|(id_a, da), (id_b, db)| {
+            candidates.arrange_by(|(id_a, da), (id_b, db)| {
                 cmp_f64_asc(*da, *db).then_with(|| cmp_utf16(id_a, id_b))
             });
             candidates.into_iter().next().map(|(pid, _)| pid)
@@ -2846,7 +2847,7 @@ impl SerpentineGraph {
                 score: cosine_similarity(vector, centroid)?,
             });
         }
-        scored.sort_by(|a, b| {
+        scored.arrange_by(|a, b| {
             cmp_f64_desc(a.score, b.score).then_with(|| cmp_utf16(&a.node.id, &b.node.id))
         });
         Ok(scored)
@@ -2903,7 +2904,7 @@ impl SerpentineGraph {
             if primary_kids.is_empty() {
                 break;
             }
-            primary_kids.sort_by(|(a, da), (b, db)| {
+            primary_kids.arrange_by(|(a, da), (b, db)| {
                 cmp_f64_asc(*da, *db).then_with(|| cmp_utf16(&a.id, &b.id))
             });
             for &(kid, _) in &primary_kids {
@@ -2959,7 +2960,7 @@ impl SerpentineGraph {
                 });
             }
         }
-        scored.sort_by(|a, b| {
+        scored.arrange_by(|a, b| {
             cmp_f64_desc(a.score, b.score).then_with(|| cmp_utf16(&a.node.id, &b.node.id))
         });
         scored.truncate(limit);
@@ -3090,10 +3091,10 @@ impl SerpentineGraph {
                 }
             }
 
-            supporting.sort_by(|a, b| {
+            supporting.arrange_by(|a, b| {
                 cmp_f64_desc(a.score, b.score).then_with(|| cmp_utf16(&a.node.id, &b.node.id))
             });
-            conflicting.sort_by(|a, b| {
+            conflicting.arrange_by(|a, b| {
                 cmp_f64_desc(a.score, b.score).then_with(|| cmp_utf16(&a.node.id, &b.node.id))
             });
 
@@ -3110,7 +3111,7 @@ impl SerpentineGraph {
                 .filter(|n| n.kind != NodeKind::Root)
                 .map(|n| n.time.slice_id.clone())
                 .collect();
-            slices.sort_by(|a, b| cmp_utf16(a, b));
+            slices.arrange_by(|a, b| cmp_utf16(a, b));
             slices.dedup();
 
             regions.push(ActivatedRegion {
@@ -3181,7 +3182,7 @@ impl SerpentineGraph {
                 None => 0.0,
             };
             let mut node_ids: Vec<NodeId> = group_nodes.iter().map(|n| n.id.clone()).collect();
-            node_ids.sort_by(|a, b| cmp_utf16(a, b));
+            node_ids.arrange_by(|a, b| cmp_utf16(a, b));
 
             summaries.push(TimeSliceSummary {
                 slice_id,
@@ -3200,7 +3201,7 @@ impl SerpentineGraph {
             });
         }
 
-        summaries.sort_by(|a, b| {
+        summaries.arrange_by(|a, b| {
             a.start_at
                 .cmp(&b.start_at)
                 .then_with(|| cmp_utf16(&a.slice_id, &b.slice_id))
@@ -3271,7 +3272,7 @@ impl SerpentineGraph {
                 snap
             })
             .collect();
-        nodes_vec.sort_by(|a, b| cmp_utf16(&a.id, &b.id));
+        nodes_vec.arrange_by(|a, b| cmp_utf16(&a.id, &b.id));
 
         let parent_additions: Vec<(NodeId, NodeId)> = nodes_vec
             .iter()
@@ -3291,7 +3292,7 @@ impl SerpentineGraph {
             .filter(|e| keep.contains(&e.from) && keep.contains(&e.to))
             .map(GraphEdge::to_snapshot)
             .collect();
-        edges_vec.sort_by(|a, b| {
+        edges_vec.arrange_by(|a, b| {
             let ka = match a.kind {
                 EdgeKind::Link => format!("link:{}>{}", a.from, a.to),
                 EdgeKind::Hierarchy => format!("hierarchy:{}>{}", a.from, a.to),
@@ -3832,7 +3833,7 @@ impl SerpentineGraph {
     pub fn to_snapshot(&self) -> EwaveSnapshot {
         let pending_set: BTreeSet<&str> = self.pending_reembed.iter().map(String::as_str).collect();
         let mut node_list: Vec<&GraphNode> = self.nodes.values().collect();
-        node_list.sort_by(|a, b| cmp_utf16(&a.id, &b.id));
+        node_list.arrange_by(|a, b| cmp_utf16(&a.id, &b.id));
         let mut nodes: Vec<NodeSnapshot> = node_list
             .into_iter()
             .map(|n| {
@@ -3849,7 +3850,7 @@ impl SerpentineGraph {
 
         if !self.sayit_records.is_empty() {
             let mut records: Vec<&SayItSessionRecord> = self.sayit_records.values().collect();
-            records.sort_by(|a, b| {
+            records.arrange_by(|a, b| {
                 cmp_utf16(&a.sayit_user_hash, &b.sayit_user_hash)
                     .then_with(|| cmp_utf16(&a.slice_id, &b.slice_id))
                     .then_with(|| cmp_utf16(&a.session_id, &b.session_id))
@@ -3865,7 +3866,7 @@ impl SerpentineGraph {
 
         if !self.sayit_tombstones.is_empty() {
             let mut tombstones: Vec<&SayItTombstone> = self.sayit_tombstones.values().collect();
-            tombstones.sort_by(|a, b| {
+            tombstones.arrange_by(|a, b| {
                 cmp_utf16(&a.key.user_hash, &b.key.user_hash)
                     .then_with(|| cmp_utf16(&a.key.slice_id, &b.key.slice_id))
                     .then_with(|| cmp_utf16(&a.key.session_id, &b.key.session_id))
@@ -3880,11 +3881,11 @@ impl SerpentineGraph {
         }
 
         let mut edge_list: Vec<&GraphEdge> = self.edges.values().collect();
-        edge_list.sort_by(|a, b| cmp_utf16(&a.key(), &b.key()));
+        edge_list.arrange_by(|a, b| cmp_utf16(&a.key(), &b.key()));
         let edges = edge_list.into_iter().map(GraphEdge::to_snapshot).collect();
 
         let mut lock_list: Vec<NodeLock> = self.locks.values().cloned().collect();
-        lock_list.sort_by(|a, b| cmp_utf16(&a.scope_root, &b.scope_root));
+        lock_list.arrange_by(|a, b| cmp_utf16(&a.scope_root, &b.scope_root));
         let locks = if lock_list.is_empty() {
             None
         } else {
@@ -4112,7 +4113,7 @@ impl SerpentineGraph {
             })
             .map(|n| n.id.clone())
             .collect();
-        pending_ids.sort_by(|a, b| cmp_utf16(a, b));
+        pending_ids.arrange_by(|a, b| cmp_utf16(a, b));
         graph.pending_reembed = pending_ids;
 
         let mut hierarchy_meta: BTreeMap<String, EdgeSnapshot> = BTreeMap::new();

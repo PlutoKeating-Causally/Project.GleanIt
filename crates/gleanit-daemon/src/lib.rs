@@ -7,6 +7,7 @@ pub mod access;
 pub mod account_session;
 pub mod approvals;
 pub mod daemon;
+pub mod daemon_cli;
 pub mod fabric;
 pub mod host_connect;
 pub mod host_connect_codex;

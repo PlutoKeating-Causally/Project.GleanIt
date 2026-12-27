@@ -3,6 +3,7 @@
 
 //! 把别的设备的密文历史合入本机脊柱。
 
+use gleanit_types::Arrange as _;
 use std::collections::BTreeMap;
 
 use gleanit_crypto::SealedPackfile;
@@ -30,7 +31,7 @@ pub fn ingest_packfiles_and_rehydrate<S: MaterializedStore>(
 
     let mut total_events = 0usize;
     for ((sender_dev, epoch), mut group_packs) in grouped {
-        group_packs.sort_by_key(|p| (p.aad.first_seq, p.aad.last_seq));
+        group_packs.arrange_by_key(|p| (p.aad.first_seq, p.aad.last_seq));
 
         let epoch_key = kernel
             .spine()

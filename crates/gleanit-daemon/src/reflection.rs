@@ -9,6 +9,7 @@
 //!
 //! 送出去之前，本人的身份信息先在本机抹成占位（见 `owner_identity`），回答回来再还原。
 
+use gleanit_types::Arrange as _;
 use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
 use std::io::{Read, Write};
@@ -1224,7 +1225,7 @@ impl SharedDaemonCore {
                 Some((touched_ms, meta.len(), id, path))
             })
             .collect();
-        waiting.sort_by(|a, b| b.0.cmp(&a.0).then_with(|| a.2.cmp(b.2)));
+        waiting.arrange_by(|a, b| b.0.cmp(&a.0).then_with(|| a.2.cmp(b.2)));
         for (touched_ms, len, id, path) in waiting {
             let mark = ledger.mark_of(id, len);
             let chunk = read_chunk(path, mark, CHUNK_CHARS)

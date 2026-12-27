@@ -6,6 +6,10 @@
 //! 本 crate 零 I/O、零 `unsafe`、零供应商耦合，作为盲微内核、密码学状态脊柱与
 //! `gleanit-ewave` 的最底层类型契约。
 
+mod arrange;
+
+pub use arrange::Arrange;
+
 use std::fmt;
 use std::str::FromStr;
 

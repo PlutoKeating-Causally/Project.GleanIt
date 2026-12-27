@@ -5,7 +5,7 @@ use native_windows_derive::NwgUi;
 use native_windows_gui as nwg;
 use nwg::NativeUi as _;
 
-use gleanit_tray::model::{TrayAction, daemon_online, perform, sibling_glit, status_text};
+use crate::model::{TrayAction, daemon_online, perform, sibling_glit, status_text};
 
 /// 原生 Win32 托盘：消息窗口接收鼠标事件，菜单由 Windows 自己绘制。
 #[derive(Default, NwgUi)]

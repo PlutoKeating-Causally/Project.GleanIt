@@ -264,6 +264,17 @@ fn one_round_trip_shares_one_table() {
     assert_eq!(redactor.counts().values().sum::<usize>(), 2);
 }
 
+#[test]
+fn case_and_wide_spaces_do_not_hide_anything() {
+    let mut redactor = Redactor::new([Term::name("José")]);
+    assert_eq!(
+        redactor.redact("找 JOSÉ 和 josé"),
+        "找 ⟦NAME_1⟧ 和 ⟦NAME_1⟧"
+    );
+    let hidden = redactor.redact("密码\u{3000}：\u{3000}hunter2xyz");
+    assert!(!hidden.contains("hunter2xyz"), "{hidden}");
+}
+
 /// 十万字一段要跑多久：`cargo test --release -p gleanit-redact -- --ignored --nocapture`。
 #[test]
 #[ignore = "量用时"]
