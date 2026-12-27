@@ -28,7 +28,7 @@ rustup target add "$target" >/dev/null
 (cd surfaces/web && npm ci --no-audit --no-fund && npm run build)
 # glit.exe is the whole program; gleanitd.exe only starts it without a console window.
 cargo build --release --locked --target "$target" -p gleanit-daemon --bin glit --bin gleanitd -p gleanit-tray --bin gleanit-tray \
-  -p gleanit-sandbox --bin gleanit-sandbox-exec -p gleanit-window
+  -p gleanit-sandbox --bin gleanit-sandbox-exec -p gleanit-window --bin gleanit-window
 
 built=${CARGO_TARGET_DIR:-target}/$target/release
 window=$built/gleanit-window.exe
