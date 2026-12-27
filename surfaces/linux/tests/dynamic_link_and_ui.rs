@@ -630,12 +630,8 @@ fn public_brand_is_gleanit_and_internal_identifiers_stay() {
     let package = read("../macos/Package.swift");
     assert!(package.contains(".executableTarget(\n            name: \"GleanItMac\""));
 
-    let windows_xaml = read("../windows/src/GleanIt.App/MainWindow.xaml");
-    assert!(windows_xaml.contains("x:Class=\"GleanIt.App.MainWindow\""));
-    assert!(windows_xaml.contains("Text=\"GleanIt\""));
-    let windows_code = read("../windows/src/GleanIt.App/MainWindow.xaml.cs");
-    assert!(windows_code.contains("namespace GleanIt.App;"));
-    assert!(windows_code.contains("Title = \"GleanIt\";"));
+    let window = read("../windows/src/win/window.rs");
+    assert!(window.contains("const NAME: PCWSTR = w!(\"GleanIt\");"));
 }
 
 // ---------------------------------------------------------------------------

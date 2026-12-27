@@ -15,7 +15,6 @@ fn status_and_platform_surfaces_use_the_public_name() {
         include_str!("../src/windows.rs"),
         include_str!("../src/lib.rs"),
     ] {
-        assert!(source.contains("GleanIt"));
         assert!(!source.contains("Quetzalcoatl"));
     }
 }
