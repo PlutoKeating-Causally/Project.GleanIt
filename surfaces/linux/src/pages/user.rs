@@ -48,7 +48,6 @@ pub struct UserPage {
     /// 上次送出去的样子与抹不抹；没读到时那一段不出现。
     sent: RefCell<Option<SentView>>,
     sent_open: Cell<bool>,
-    sent_failure: RefCell<Option<String>>,
     /// 不离开这台机器的词；没读到时那一段不出现。
     private: RefCell<Option<Vec<String>>>,
     private_failure: RefCell<Option<String>>,
@@ -69,7 +68,6 @@ impl UserPage {
             details: Rc::new(DetailCache::default()),
             sent: RefCell::new(None),
             sent_open: Cell::new(false),
-            sent_failure: RefCell::new(None),
             private: RefCell::new(None),
             private_failure: RefCell::new(None),
             private_writer: RefCell::new(None),
@@ -262,54 +260,10 @@ impl UserPage {
         });
     }
 
-    fn set_hide(&self, hide: bool) {
-        if self.sent.borrow().as_ref().is_some_and(|v| v.hide == hide) {
-            return;
-        }
-        let weak = self.me.clone();
-        let ctx = self.ctx.clone();
-        self.ctx.api.sent_hide_set(hide, move |result| {
-            ctx.note(&result);
-            upgrade(&weak, |page| {
-                match result {
-                    Ok(view) => {
-                        *page.sent.borrow_mut() = Some(view);
-                        *page.sent_failure.borrow_mut() = None;
-                        ctx.say(if hide {
-                            "以后先抹掉再送。"
-                        } else {
-                            "以后照原样送，密码一类仍会抹掉。"
-                        });
-                    }
-                    Err(error) => {
-                        *page.sent_failure.borrow_mut() =
-                            Some(format!("没有改成：{}", error.describe()));
-                    }
-                }
-                page.render();
-            });
-        });
-    }
-
-    /// 他回想时送给云端模型的：送之前抹不抹，以及上一次送出去的原样。
+    /// 他回想时送给云端模型的：先抹掉什么，以及上一次送出去的原样。
     fn sent_section(&self, view: &SentView) -> gtk::Box {
         let content = vbox(12);
         content.set_widget_name("sent");
-        let weak = self.me.clone();
-        let choice = segmented(
-            &[("yes", "先抹掉再送"), ("no", "照原样送")],
-            if view.hide { "yes" } else { "no" },
-            move |key| upgrade(&weak, |page| page.set_hide(key == "yes")),
-        );
-        choice.set_widget_name("sent-hide");
-        let sentence = hbox(16);
-        sentence.add_css_class("gleanit-sentence");
-        sentence.append(&line("你说过的话", &["gleanit-body"]));
-        sentence.append(&self.ctx.guard(choice));
-        content.append(&sentence);
-        if let Some(message) = self.sent_failure.borrow().as_ref() {
-            content.append(&amber_hint(message));
-        }
         if let Some(last) = &view.last {
             let open = self.sent_open.get();
             let toggle = button_text(&if open {
@@ -343,7 +297,7 @@ impl UserPage {
             "送出去之前",
             true,
             Some(
-                "他回想时要用云端模型。认得出的人名、单位、地点和号码先在这台机器上换成代号，回来再换回去；难免有漏的。密码一类始终抹掉。",
+                "他回想时要用云端模型。认得出你的部分会先抹掉，换成代号送去，回来再换回原字；你提到的别人的名字不会。密码一类始终不送。",
             ),
             &content,
         );
@@ -445,7 +399,7 @@ impl UserPage {
             "不离开这台机器的词",
             true,
             Some(
-                "他回想和出去读的时候，姓名、电话、邮箱、地址、证件号和密码会先抹掉。还有别的，写在这里。",
+                "他回想和出去读的时候，你的姓名、电话、邮箱、地址、证件号和密码会先抹掉。还有别的，写在这里。",
             ),
             &content,
         );

@@ -8,8 +8,7 @@ use std::path::Path;
 
 use gleanit_crypto::PassphraseVerifier;
 use gleanit_ewave::journal::{self, SEA_CHANGE_KIND, SeaChangeEvent, SeaLayer};
-use gleanit_ewave::{Authority, Conscience, MemoryEntry, ProtectedDirective, search_memories_as};
-use gleanit_sense::Purpose;
+use gleanit_ewave::{Authority, Conscience, MemoryEntry, ProtectedDirective, search_memories};
 use gleanit_spine::MaterializedStore;
 use gleanit_types::{DeviceId, GleanItError, Result};
 use serde::{Deserialize, Serialize};
@@ -697,7 +696,6 @@ impl DaemonMutableState {
     fn sea_memories(
         &self,
         query: Option<&str>,
-        near: &BTreeMap<String, f64>,
         state: Option<&str>,
         cursor: Option<&str>,
         limit: Option<usize>,
@@ -711,7 +709,7 @@ impl DaemonMutableState {
             _ => m.invalid_at_ms.is_none() && !m.muted,
         };
         let mut matching: Vec<&MemoryEntry> = match query.map(str::trim).filter(|q| !q.is_empty()) {
-            Some(query) => search_memories_as(conscience, &[query], near, MAX_PAGE * 5)
+            Some(query) => search_memories(conscience, query, MAX_PAGE * 5)
                 .into_iter()
                 .filter_map(|hit| conscience.memories.iter().find(|m| m.id == hit.id))
                 .filter(|m| in_state(m))
@@ -1038,10 +1036,7 @@ impl SharedDaemonCore {
         limit: Option<usize>,
     ) -> IpcResponse {
         self.with_state(|state| {
-            let near = query.map_or_else(BTreeMap::new, |query| {
-                self.sense.near(&state.conscience, &[query], Purpose::Find)
-            });
-            IpcResponse::SeaMemories(state.sea_memories(query, &near, state_filter, cursor, limit))
+            IpcResponse::SeaMemories(state.sea_memories(query, state_filter, cursor, limit))
         })
         .unwrap_or_else(|| error("STORAGE_ERROR", BUSY))
     }

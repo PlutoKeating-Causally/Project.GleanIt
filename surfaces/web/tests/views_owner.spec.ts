@@ -170,10 +170,6 @@ describe("我：送出去之前", () => {
     expect(ui.all('[data-role="sent-text"]')).toHaveLength(0);
     press(ui.q('[data-role="sent-open"]'));
     expect(ui.q('[data-role="sent-text"]').textContent).toContain("⟦NAME_1⟧下周搬家");
-    press(ui.q('[data-sent-hide="no"]'));
-    await settle();
-    expect(ui.api.callsTo("sea_sent_hide_set").map((call) => call.params)).toEqual([{ hide: false }]);
-    expect(ui.q('[data-sent-hide="no"]').getAttribute("aria-checked")).toBe("true");
   });
 });
 

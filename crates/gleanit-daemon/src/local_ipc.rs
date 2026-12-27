@@ -208,11 +208,8 @@ pub enum IpcRequest {
     },
     /// 送往云端模型前要抹掉的、本人自己加的词。
     SeaPrivateTerms,
-    /// 他上一次回想时送出去的样子，以及送之前抹不抹。
+    /// 他上一次回想时送出去的样子。
     SeaSent,
-    SeaSentHideSet {
-        hide: bool,
-    },
     SeaPrivateTermSet {
         text: String,
         keep: bool,

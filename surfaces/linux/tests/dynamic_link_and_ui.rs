@@ -1570,7 +1570,7 @@ fn probe_write(out: &Path) -> serde_json::Value {
     });
     app::pump_events(300);
 
-    // 我页：看上次送出去的样子，改成照原样送。抹除往事时那份样子也会一起清掉，所以排在抹除前面。
+    // 我页：看上次送出去的样子。抹除往事时那份样子也会一起清掉，所以排在抹除前面。
     wait_for_any(&user, &["sent-open"], 4_000);
     click_named(&user, "sent-open");
     app::pump_events(200);
@@ -1583,21 +1583,6 @@ fn probe_write(out: &Path) -> serde_json::Value {
     if let Some(dir) = shots_dir() {
         let _ = screenshot(&window, &dir.join("write-sent.png"));
     }
-    if let Some(plain) = find_named(&user, "sent-hide")
-        .and_then(|choice| choice.last_child())
-        .and_downcast::<gtk::Button>()
-    {
-        plain.emit_clicked();
-    }
-    steps.insert(
-        "sent_plain".into(),
-        app::pump_until(5_000, || {
-            find_named(&user, "sent-hide")
-                .and_then(|choice| choice.last_child())
-                .is_some_and(|plain| plain.has_css_class("is-active"))
-        })
-        .into(),
-    );
 
     // 往事页：抹除另一条（经二次确认）。
     shell.navigate(PageKey::Memories);
@@ -2562,7 +2547,7 @@ fn every_write_in_the_governance_surface_reaches_the_daemon() {
     fs::create_dir_all(&reflection).expect("建回想目录");
     fs::write(
         reflection.join("last_sent.json"),
-        r#"{"at_ms":1,"hidden":true,"counts":{"NAME":1},"text":"用户：⟦NAME_1⟧下周搬家"}"#,
+        r#"{"at_ms":1,"counts":{"NAME":1},"text":"用户：⟦NAME_1⟧下周搬家"}"#,
     )
     .expect("写上次送出去的样子");
     let (report, output) = run_gov_child("write", 1440, &home.path().join("h"), None);
@@ -2590,7 +2575,6 @@ fn every_write_in_the_governance_surface_reaches_the_daemon() {
         "erase_confirmed",
         "erase_notice",
         "sent_shown",
-        "sent_plain",
         "private_term",
         "about_written",
         "us_written",
@@ -2636,9 +2620,6 @@ fn every_write_in_the_governance_surface_reaches_the_daemon() {
         limit: None,
     });
     assert!(muted["data"]["total"].as_u64().unwrap_or(0) >= 1, "{muted}");
-    // 送之前抹不抹，改到了后台程序。
-    let sent = value(&IpcRequest::SeaSent);
-    assert_eq!(sent["data"]["hide"], false, "{sent}");
     // 「我们」与自述都写进去了，来历写着是你。
     let us = value(&IpcRequest::SeaUs);
     assert_eq!(us["data"]["moments"][0]["by_owner"], true, "{us}");

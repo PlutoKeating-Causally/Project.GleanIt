@@ -90,12 +90,6 @@ const PLAN: Step[] = [
   },
   { method: "sea_sent", call: (client) => client.sent(), reply: (api) => api.sent() },
   {
-    method: "sea_sent_hide_set",
-    params: { hide: false },
-    call: (client) => client.sentHideSet(false),
-    reply: (api) => api.sentHideSet(false),
-  },
-  {
     method: "sea_private_term_set",
     params: { text: "栗子路", keep: false },
     call: (client) => client.privateTermSet("栗子路", false),
@@ -182,7 +176,7 @@ describe("类型化客户端：每个方法的请求体与答复", () => {
     }
 
     const sent = net.rpc();
-    expect(sent).toHaveLength(28);
+    expect(sent).toHaveLength(24);
     sent.forEach((request, index) => {
       const step = PLAN[index];
       expect(request.method).toBe("POST");

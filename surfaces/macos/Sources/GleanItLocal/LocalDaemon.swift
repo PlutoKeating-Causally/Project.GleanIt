@@ -14,9 +14,8 @@ public struct Sent: Decodable, Equatable, Sendable {
     }
 }
 
-/// 送之前抹不抹，以及上一次送出去的样子。
+/// 上一次送出去的样子。
 public struct SentView: Decodable, Equatable, Sendable {
-    public let hide: Bool
     public let last: Sent?
 }
 
@@ -43,10 +42,6 @@ public struct LocalDaemon: Sendable {
 
     public func sent() async throws -> SentView {
         try await call("sea_sent")
-    }
-
-    public func setHide(_ hide: Bool) async throws -> SentView {
-        try await call("sea_sent_hide_set", ["hide": hide])
     }
 
     public func privateTerms() async throws -> [String] {

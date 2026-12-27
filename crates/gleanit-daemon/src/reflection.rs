@@ -17,7 +17,7 @@ use std::process::{Command, Stdio};
 use std::sync::Mutex;
 use std::time::{Duration, Instant};
 
-use gleanit_redact::{Kind, Redactor, Term, has_placeholder};
+use gleanit_redact::{Kind, Redactor, has_placeholder};
 
 use gleanit_ewave::{
     Authority, Conscience, MemoryEntry, ModelRef, ModelRole, Proposal, ProposalStatus,
@@ -156,33 +156,24 @@ const SENT_FILE: &str = "reflection/last_sent.json";
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Sent {
     pub at_ms: u64,
-    /// 当时有没有先抹掉身份。
-    pub hidden: bool,
     /// 每一类各抹了几个不同的值。
     pub counts: BTreeMap<Kind, usize>,
     pub text: String,
 }
 
-/// 送之前抹不抹，以及上一次送出去的样子。
+/// 上一次送出去的样子。
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct SentView {
-    pub hide: bool,
     pub last: Option<Sent>,
 }
 
 #[must_use]
 pub fn sent_view(glit_home: &Path) -> SentView {
     SentView {
-        hide: !ReflectionLedger::load(glit_home).send_plain,
         last: fs::read(glit_home.join(SENT_FILE))
             .ok()
             .and_then(|raw| serde_json::from_slice(&raw).ok()),
     }
-}
-
-/// 打开或关掉「先抹掉再送」。
-pub fn set_hide(glit_home: &Path, hide: bool) -> Result<()> {
-    ReflectionLedger::update(glit_home, |ledger| ledger.send_plain = !hide)
 }
 
 fn keep_sent(glit_home: &Path, sent: &Sent) -> Result<()> {
@@ -426,9 +417,8 @@ pub struct ReflectionReport {
 }
 
 /// 提示词里怎么说明占位。
-const PLACEHOLDER_NOTE: &str = "形如 ⟦NAME_1⟧ 的是抹掉的身份信息：NAME 是人，ADDRESS 是地点，OTHER 是单位、专名或账号，\
-同一个编号是同一个人或同一处；要提到时连括号原样照抄，不要猜它是什么，也不要自己编。\
-抹掉的人和事一样值得记，照常留下。";
+const PLACEHOLDER_NOTE: &str = "形如 ⟦NAME_1⟧、⟦PHONE_1⟧ 的是抹掉的身份信息，同一个编号是同一个人或同一个号码；\
+要提到时原样照抄，不要猜它是什么，也不要自己编。";
 
 /// 一次回想要带上的东西。正文都已经抹过身份信息。
 struct ReflectionBrief<'a> {
@@ -1060,7 +1050,7 @@ impl SharedDaemonCore {
         fs::create_dir_all(&workdir).map_err(|e| GleanItError::StorageError {
             detail: format!("无法创建探索目录: {e}"),
         })?;
-        let mut redactor = self.redactor(&glit_home, ledger.send_plain, "", &[&topic])?;
+        let mut redactor = self.redactor(&glit_home)?;
         let asked = redactor.redact(&topic);
         let prompt = format!(
             "去了解一件事：{asked}\n{PLACEHOLDER_NOTE}搜索时不要带上占位。\n只用搜索与读网页弄清楚，不要改动任何文件、不要执行命令、不要替任何人做事。\
@@ -1270,7 +1260,7 @@ impl SharedDaemonCore {
             .iter()
             .map(|leaning| (leaning.id.clone(), leaning.statement.clone()))
             .collect();
-        let (agent_name, mut core, mut known) = {
+        let (agent_name, mut core, mut known, mut redactor) = {
             let guard = self.state.lock().map_err(|_| GleanItError::StorageError {
                 detail: String::from("后台程序状态锁中毒"),
             })?;
@@ -1285,7 +1275,6 @@ impl SharedDaemonCore {
             let core: Vec<String> = seen
                 .values
                 .iter()
-                crate::owner_identity::redactor_for(glit_home, conscience)?,
                 .filter(|v| {
                     v.invalid_at_ms.is_none()
                         && matches!(v.authority, Authority::SelfCore | Authority::SelfSoft)
@@ -1296,17 +1285,8 @@ impl SharedDaemonCore {
                 crate::host_sessions::agent_name_of(conscience),
                 core,
                 search_memories(&seen, &chunk.text, 12),
+                crate::owner_identity::redactor_for(glit_home, conscience)?,
             )
-        };
-        let mut redactor = {
-            let texts: Vec<&str> = core
-                .iter()
-                .chain(leanings.iter().map(|(_, statement)| statement))
-                .chain(known.iter().map(|memory| &memory.content))
-                .chain([&chunk.text])
-                .map(String::as_str)
-                .collect();
-            self.redactor(glit_home, ledger.send_plain, &agent_name, &texts)?
         };
         let workdir = glit_home.join("reflection/work");
         fs::create_dir_all(&workdir).map_err(|e| host_failed(format!("无法创建反思目录: {e}")))?;
@@ -1329,7 +1309,6 @@ impl SharedDaemonCore {
             glit_home,
             &Sent {
                 at_ms: now_unix_ms(),
-                hidden: !ledger.send_plain,
                 counts: redactor.counts(),
                 text: prompt.clone(),
             },

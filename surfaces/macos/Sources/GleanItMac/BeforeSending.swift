@@ -2,7 +2,7 @@ import AppKit
 import GleanItLocal
 import SwiftUI
 
-/// 送出去之前：回想时先抹什么、上次送出去的原样、不离开这台机器的词。与管理页「我」里的两段一致。
+/// 送出去之前：回想时先抹掉什么、上次送出去的原样、不离开这台机器的词。与管理页「我」里的两段一致。
 /// 读不到后台程序时整块不出现。
 struct BeforeSending: View {
     let palette: Palette
@@ -23,11 +23,10 @@ struct BeforeSending: View {
             if let view {
                 Rectangle().fill(palette.line).frame(height: 1)
                 title("送出去之前")
-                note("他回想时要用云端模型。认得出的人名、单位、地点和号码先在这台机器上换成代号，回来再换回去；难免有漏的。密码一类始终抹掉。")
-                choice(view.hide)
+                note("他回想时要用云端模型。认得出你的部分会先抹掉，换成代号送去，回来再换回原字；你提到的别人的名字不会。密码一类始终不送。")
                 lastSent(view.last)
                 title("不离开这台机器的词").padding(.top, 12)
-                note("姓名、电话、邮箱、地址、证件号和密码会先抹掉。还有别的，写在这里。")
+                note("你的姓名、电话、邮箱、地址、证件号和密码会先抹掉。还有别的，写在这里。")
                 ForEach(terms, id: \.self) { term in
                     HStack(spacing: 12) {
                         Text(term).foregroundStyle(palette.ink)
@@ -67,34 +66,6 @@ struct BeforeSending: View {
             .buttonStyle(.plain)
             .underline()
             .foregroundStyle(palette.support)
-    }
-
-    private func choice(_ hide: Bool) -> some View {
-        HStack(spacing: 12) {
-            Text("你说过的话").foregroundStyle(palette.support)
-            HStack(spacing: 2) {
-                segment("先抹掉再送", on: hide) { setHide(true) }
-                    .accessibilityIdentifier("sent-hide")
-                segment("照原样送", on: !hide) { setHide(false) }
-                    .accessibilityIdentifier("sent-plain")
-            }
-            .padding(3)
-            .overlay(RoundedRectangle(cornerRadius: 6).stroke(palette.line))
-        }
-    }
-
-    private func segment(_ label: String, on: Bool, _ action: @escaping () -> Void) -> some View {
-        Button { if !on { action() } } label: {
-            Text(label)
-                .font(.system(size: 12, weight: .medium))
-                .foregroundStyle(on ? palette.ink : palette.support)
-                .padding(.vertical, 4)
-                .padding(.horizontal, 11)
-                .background(RoundedRectangle(cornerRadius: 4).fill(on ? palette.active : .clear))
-                .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-        .accessibilityAddTraits(on ? .isSelected : [])
     }
 
     @ViewBuilder
@@ -141,13 +112,6 @@ struct BeforeSending: View {
             view = sent
         } catch {
             view = nil
-        }
-    }
-
-    private func setHide(_ hide: Bool) {
-        write("没有改成") {
-            view = try await daemon.setHide(hide)
-            said = hide ? "以后先抹掉再送。" : "以后照原样送，密码一类仍会抹掉。"
         }
     }
 

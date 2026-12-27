@@ -64,24 +64,9 @@ export class UserView extends BaseView<SeaUser> {
     }
   }
 
-  /** 他回想时送给云端模型的：送之前抹不抹，以及上一次送出去的原样。 */
+  /** 他回想时送给云端模型的：先抹掉什么，以及上一次送出去的原样。 */
   #drawSent(view: SentView): void {
-    const { hide, last } = view;
-    const option = (on: boolean, label: string): Child =>
-      this.ctx.guard(
-        h(
-          "button",
-          {
-            type: "button",
-            role: "radio",
-            class: cls("gleanit-segment", on === hide && "is-active"),
-            "aria-checked": on === hide ? "true" : "false",
-            "data-sent-hide": on ? "yes" : "no",
-            onclick: () => void this.#setHide(on, view),
-          },
-          label,
-        ),
-      );
+    const { last } = view;
     redraw(this.#sent, [
       h(
         "div",
@@ -90,18 +75,7 @@ export class UserView extends BaseView<SeaUser> {
         h(
           "p",
           { class: "gleanit-view-section-note" },
-          "他回想时要用云端模型。认得出的人名、单位、地点和号码先在这台机器上换成代号，回来再换回去；难免有漏的。密码一类始终抹掉。",
-        ),
-      ),
-      h(
-        "p",
-        { class: "gleanit-sentence" },
-        h("span", { id: "sea-user-sent-choice" }, "你说过的话"),
-        h(
-          "span",
-          { class: "gleanit-segmented", role: "radiogroup", "aria-labelledby": "sea-user-sent-choice" },
-          option(true, "先抹掉再送"),
-          option(false, "照原样送"),
+          "他回想时要用云端模型。认得出你的部分会先抹掉，换成代号送去，回来再换回原字；你提到的别人的名字不会。密码一类始终不送。",
         ),
       ),
       last === null
@@ -126,16 +100,6 @@ export class UserView extends BaseView<SeaUser> {
     ]);
   }
 
-  async #setHide(hide: boolean, before: SentView): Promise<void> {
-    if (hide === before.hide) return;
-    try {
-      this.#drawSent(await this.ctx.api.sentHideSet(hide));
-      this.ctx.say(hide ? "以后先抹掉再送。" : "以后照原样送，密码一类仍会抹掉。");
-    } catch (error) {
-      this.ctx.alert(`没有改成：${describeError(error)}`);
-    }
-  }
-
   /** 不离开这台机器的词：送往云端模型之前先抹掉。读不到时这一段不出现，不影响上面。 */
   async #loadPrivate(): Promise<void> {
     try {
@@ -154,7 +118,7 @@ export class UserView extends BaseView<SeaUser> {
         h(
           "p",
           { class: "gleanit-view-section-note" },
-          "他回想和出去读的时候，姓名、电话、邮箱、地址、证件号和密码会先抹掉。还有别的，写在这里。",
+          "他回想和出去读的时候，你的姓名、电话、邮箱、地址、证件号和密码会先抹掉。还有别的，写在这里。",
         ),
       ),
       terms.length === 0

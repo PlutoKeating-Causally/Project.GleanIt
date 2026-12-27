@@ -9,9 +9,7 @@ private let liveHome = ProcessInfo.processInfo.environment["GLEANIT_TEST_HOME"]
 @Test(.enabled(if: liveHome != nil))
 func talksToARealDaemon() async throws {
     let daemon = LocalDaemon(home: URL(fileURLWithPath: try #require(liveHome)))
-    let before = try await daemon.sent()
-    #expect(try await daemon.setHide(!before.hide).hide == !before.hide)
-    #expect(try await daemon.setHide(before.hide) == before)
+    #expect(try await daemon.sent().last == nil)
 
     let products = try await daemon.products()
     #expect(products.products.map(\.product) == ["jellit", "sayit"])

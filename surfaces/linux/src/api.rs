@@ -408,21 +408,6 @@ impl Api {
         );
     }
 
-    pub fn sent_hide_set(
-        &self,
-        hide: bool,
-        done: impl FnOnce(Result<SentView, ApiError>) + 'static,
-    ) {
-        self.call(
-            IpcRequest::SeaSentHideSet { hide },
-            |r| match r {
-                IpcResponse::SeaSentHideSet(v) => Some(v),
-                _ => None,
-            },
-            done,
-        );
-    }
-
     pub fn private_terms(&self, done: impl FnOnce(Result<Vec<String>, ApiError>) + 'static) {
         self.call(
             IpcRequest::SeaPrivateTerms,

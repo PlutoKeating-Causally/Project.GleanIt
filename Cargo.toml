@@ -34,22 +34,11 @@ expect_used = "deny"
 panic = "deny"
 todo = "deny"
 
-# 小模型在没优化的构建里要慢几十倍，测试等不起。
-[profile.dev.package]
-gleanit-sense = { opt-level = 3 }
-ndarray = { opt-level = 3 }
-matrixmultiply = { opt-level = 3 }
-
 [profile.release]
 opt-level = "z"
 lto = "fat"
 codegen-units = 1
 strip = true
-
-[profile.release.package]
-gleanit-sense = { opt-level = 3 }
-ndarray = { opt-level = 3 }
-matrixmultiply = { opt-level = 3 }
 
 [workspace.dependencies]
 aes-gcm = { version = "0.11.1", default-features = false, features = ["aes", "alloc", "zeroize"] }
@@ -63,7 +52,6 @@ ed25519-dalek = { version = "=3.0.0", features = ["rand_core"] }
 hkdf = "0.12.4"
 hmac = "0.12.1"
 futures-util = { version = "=0.3.34", features = ["sink"] }
-ndarray = { version = "0.17", default-features = false, features = ["std"] }
 prost = "=0.14.6"
 tokio-websockets = { version = "=0.13.3", features = ["client", "ring", "fastrand", "rustls-native-roots"] }
 tokio-rustls = { version = "=0.26.6", default-features = false, features = ["ring", "tls12"] }

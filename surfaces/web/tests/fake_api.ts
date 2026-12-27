@@ -171,7 +171,7 @@ export function fullFixture(): Fixture {
     ],
     memories,
     privateTerms: ["栗子路"],
-    sent: { hide: true, last: { at_ms: NOW - 3 * HOUR, hidden: true, text: "用户：⟦NAME_1⟧下周搬家" } },
+    sent: { last: { at_ms: NOW - 3 * HOUR, text: "用户：⟦NAME_1⟧下周搬家" } },
     us: {
       moments: [
         memory("us-1", "约好每次发版之前先一起看一遍变更说明。", 40, { topic: "你们", source: GREW }),
@@ -265,7 +265,7 @@ export function freshFixture(): Fixture {
     facts: [],
     memories: [],
     privateTerms: [],
-    sent: { hide: true, last: null },
+    sent: { last: null },
     us: { moments: [], relations: [], focus: { self_weight: 0.5, us_weight: 0.5, floor_self: 0.2, floor_locked: true } },
     baseline: {
       directives: [],
@@ -476,13 +476,6 @@ export class FakeApi implements SeaApi {
 
   sent(): Promise<SentView> {
     return this.#run("sea_sent", null, () => ({ ...this.data.sent }));
-  }
-
-  sentHideSet(hide: boolean): Promise<SentView> {
-    return this.#run("sea_sent_hide_set", { hide }, () => {
-      this.data.sent = { ...this.data.sent, hide };
-      return this.data.sent;
-    });
   }
 
   privateTerms(): Promise<PrivateTerms> {

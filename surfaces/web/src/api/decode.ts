@@ -285,8 +285,7 @@ const audit: Decoder<AuditPage> = obj<AuditPage>({
 const entryWrite: Decoder<EntryWrite> = obj<EntryWrite>({ id: str, audit_seq: num });
 
 const sentView: Decoder<SentView> = obj<SentView>({
-  hide: bool,
-  last: nullable(obj({ at_ms: num, hidden: bool, text: str })),
+  last: nullable(obj({ at_ms: num, text: str })),
 });
 const privateTerms: Decoder<PrivateTerms> = obj<PrivateTerms>({ terms: arr(str) });
 
@@ -309,7 +308,6 @@ export const RESULT_DECODERS: { [M in SeaMethod]: Decoder<SeaMethods[M]["result"
   sea_self_write: self,
   sea_host_access_set: hosts,
   sea_private_term_set: privateTerms,
-  sea_sent_hide_set: sentView,
   sea_entry_update: entryWrite,
   sea_entry_mute: entryWrite,
   sea_entry_erase: entryWrite,

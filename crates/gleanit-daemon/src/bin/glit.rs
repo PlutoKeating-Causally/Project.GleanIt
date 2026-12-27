@@ -60,8 +60,7 @@ Commands:
               --quiet stops him from bringing things up first, --speak-first turns it back on;
               --explore sends him out to read about something he got curious about (read-only);
               --quiet-hours 23-8 keeps both out of those hours (off to clear);
-              --show-sent prints exactly what was last sent to the model; names, places and
-              numbers are masked first, --send-plain turns that off, --hide turns it back on
+              --show-sent prints exactly what was last sent to the model
   login       Sign in with your browser; register this Agent or report pairing_required
   pair        Signed invitation pairing (start | join | approve | status | resume | cancel | revoke)
   nodes       List this Agent's devices and how each is connected
@@ -2467,8 +2466,6 @@ fn run_reflect(args: &[String]) -> Result<()> {
     let quiet = args.iter().any(|a| a == "--quiet");
     let speak = args.iter().any(|a| a == "--speak-first");
     let explore = args.iter().any(|a| a == "--explore");
-    let hide = args.iter().any(|a| a == "--hide");
-    let send_plain = args.iter().any(|a| a == "--send-plain");
     let show_sent = args.iter().any(|a| a == "--show-sent");
     let quiet_hours = args
         .iter()
@@ -2485,8 +2482,6 @@ fn run_reflect(args: &[String]) -> Result<()> {
                     | "--speak-first"
                     | "--explore"
                     | "--quiet-hours"
-                    | "--hide"
-                    | "--send-plain"
                     | "--show-sent"
             ) && !(quiet_hours.is_some()
                 && *i > 0
@@ -2516,29 +2511,8 @@ fn run_reflect(args: &[String]) -> Result<()> {
         }
         return Ok(());
     }
-    if hide || send_plain {
-        gleanit_daemon::reflection::set_hide(&glit_home, hide)?;
-        println!(
-            "{}",
-            if hide {
-                "他回想之前，会先在这台机器上把认得出的人名、单位、地点和号码换成代号，回来再换回去。"
-            } else {
-                "他回想时照原样送出去，只有密码一类仍会抹掉。用 glit reflect --hide 恢复。"
-            }
-        );
-        return Ok(());
-    }
     if show_sent {
-        let view = gleanit_daemon::reflection::sent_view(&glit_home);
-        println!(
-            "现在{}。",
-            if view.hide {
-                "先抹掉再送"
-            } else {
-                "照原样送，只抹密码一类"
-            }
-        );
-        match view.last {
+        match gleanit_daemon::reflection::sent_view(&glit_home).last {
             Some(sent) => println!("上一次送出去的原样：\n\n{}", sent.text),
             None => println!("还没有送出去过。"),
         }

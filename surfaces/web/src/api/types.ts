@@ -284,13 +284,10 @@ export interface EntryWrite {
 /** 他回想时送给云端模型的一次，原样。 */
 export interface Sent {
   at_ms: number;
-  hidden: boolean;
   text: string;
 }
 
 export interface SentView {
-  /** 送之前抹不抹身份；密码一类始终抹掉。 */
-  hide: boolean;
   last: Sent | null;
 }
 
@@ -357,7 +354,6 @@ export interface SeaMethods {
     result: HostsView;
   };
   sea_sent: { params: null; result: SentView };
-  sea_sent_hide_set: { params: { hide: boolean }; result: SentView };
   sea_private_term_set: { params: { text: string; keep: boolean }; result: PrivateTerms };
   sea_entry_update: { params: { id: string; text: string }; result: EntryWrite };
   sea_entry_mute: { params: { id: string; muted: boolean }; result: EntryWrite };
@@ -394,7 +390,6 @@ export const SEA_WRITE_METHODS = [
   "sea_self_write",
   "sea_host_access_set",
   "sea_private_term_set",
-  "sea_sent_hide_set",
   "sea_entry_update",
   "sea_entry_mute",
   "sea_entry_erase",

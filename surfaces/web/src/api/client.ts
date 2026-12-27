@@ -84,7 +84,6 @@ export interface SeaApi {
   /** 拨一个开关；`category` 为空表示看过了、就这样。 */
   hostAccessSet(host: string, category: AccessCategory | null, allowed: boolean): Promise<HostsView>;
   privateTermSet(text: string, keep: boolean): Promise<PrivateTerms>;
-  sentHideSet(hide: boolean): Promise<SentView>;
   entryUpdate(id: string, text: string): Promise<EntryWrite>;
   entryMute(id: string, muted: boolean): Promise<EntryWrite>;
   entryErase(id: string): Promise<EntryWrite>;
@@ -185,10 +184,6 @@ export class SeaClient implements SeaApi {
 
   sent(): Promise<SentView> {
     return this.call("sea_sent", null);
-  }
-
-  sentHideSet(hide: boolean): Promise<SentView> {
-    return this.call("sea_sent_hide_set", { hide });
   }
 
   privateTerms(): Promise<PrivateTerms> {
