@@ -521,7 +521,8 @@ pub fn search_memories_as(
     search_memories_on(conscience, phrasings, limit, None)
 }
 
-/// 问的是哪几天的事时，那几天的排在前面；只说了日子、没说什么事，就给那几天的全部。
+/// 问的是哪几天的事时，那几天的排在前面；「昨天做了什么」这样对不上具体哪件事的，给那几天的全部，
+/// 用户说过别再提的除外。
 #[must_use]
 pub fn search_memories_on(
     conscience: &Conscience,
@@ -538,7 +539,6 @@ pub fn search_memories_on(
             (text, query)
         })
         .collect();
-    let only_days = phrasings.iter().all(|(_, query)| query.is_empty());
     let active = || {
         conscience
             .memories
@@ -572,10 +572,17 @@ pub fn search_memories_on(
         let best = match best {
             Some(best) if that_day => best * THAT_DAY,
             Some(best) => best,
-            None if that_day && only_days => 0.0,
             None => continue,
         };
         found.push(RecalledMemory::of(memory, best + memory.salience));
+    }
+    if found.is_empty()
+        && let Some(on_day) = on_day
+    {
+        found = active()
+            .filter(|memory| !memory.muted && on_day(memory))
+            .map(|memory| RecalledMemory::of(memory, memory.salience))
+            .collect();
     }
     found.arrange_by(|a, b| cmp_f64_desc(a.score, b.score).then_with(|| cmp_utf16(&a.id, &b.id)));
     found.truncate(limit);

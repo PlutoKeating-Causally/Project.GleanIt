@@ -28,9 +28,8 @@ use crate::daemon::{DaemonMutableState, SEA_ACTOR_SYSTEM, SharedDaemonCore, now_
 use crate::local_ipc::IpcResponse;
 use crate::origin::origin_of;
 use crate::reflection::{DAY_MS, today};
-use crate::sea_governance::by_owner;
 use crate::sea_ops::{
-    About, Happens, Note, WrittenEntry, clean_phrasings, is_about_us, is_about_user,
+    About, Happens, Note, WrittenEntry, clean_phrasings, is_about_us, is_about_user, said_by_owner,
 };
 
 /// 宿主钩子等全局状态锁的时限。超时即放行。
@@ -194,6 +193,36 @@ fn slash_command_name(prompt: &str) -> Option<String> {
             .unwrap_or(name)
             .to_ascii_lowercase(),
     )
+}
+
+/// 条目编号（`mem-` 加 32 位十六进制）里碰巧有一长串数字时，会被认成卡号或手机号抹掉，
+/// 模型就说不出是哪一条。抹之前把编号里的数字换成 g 到 p 的字母，抹完换回来。
+fn shield_ids(text: &str, hide: bool) -> String {
+    const ID_CHARS: usize = 32;
+    let swap = |b: u8| match b {
+        b'0'..=b'9' if hide => Some(b - b'0' + b'g'),
+        b'g'..=b'p' if !hide => Some(b - b'g' + b'0'),
+        b'a'..=b'f' => Some(b),
+        _ => None,
+    };
+    let mut out = String::with_capacity(text.len());
+    let mut rest = text;
+    while let Some(at) = rest.find("mem-") {
+        let (before, after) = rest.split_at(at + 4);
+        out.push_str(before);
+        let id: String = after
+            .bytes()
+            .map_while(swap)
+            .take(ID_CHARS)
+            .map(char::from)
+            .collect();
+        rest = after;
+        if id.len() == ID_CHARS {
+            out.push_str(&id);
+            rest = &after[ID_CHARS..];
+        }
+    }
+    out + rest
 }
 
 /// 从用户原话里确定性地认出意图。不调用任何模型。
@@ -646,7 +675,7 @@ impl HostSessionRegistry {
             let mask = &mut state.mask.0;
             mask.add_terms(terms);
             mask.learn(texts.iter().map(String::as_str));
-            out = texts.map(|text| mask.redact(&text));
+            out = texts.map(|text| shield_ids(&mask.redact(&shield_ids(&text, true)), false));
         });
         out
     }
@@ -1047,7 +1076,7 @@ fn opening_entries(
         .collect();
     entries.arrange_by_key(|memory| {
         std::cmp::Reverse((
-            by_owner(&memory.provenance.written_by),
+            said_by_owner(&memory.provenance.written_by),
             memory.valid_from_ms,
         ))
     });
@@ -1055,7 +1084,10 @@ fn opening_entries(
         .into_iter()
         .take(limit)
         .map(|memory| {
-            let text: String = memory.content.chars().take(OPENING_ENTRY_CHARS).collect();
+            let mut text: String = memory.content.chars().take(OPENING_ENTRY_CHARS).collect();
+            if text.len() < memory.content.len() {
+                text.push_str("……（没写完，全文用 recall 查）");
+            }
             let text = text.replace('<', "＜").replace('\n', " ");
             let when = when_note(memory.happens_from_ms, memory.happens_until_ms, today);
             (memory.id.clone(), format!("- [{}{when}] {text}", memory.id))
@@ -1435,7 +1467,8 @@ fn judge_owner_claim(
 ) -> OwnerClaim {
     match transcript_has_prompt {
         Some(false) if owner_intent || owner_evidence => OwnerClaim::Revoke,
-        None if owner_evidence => OwnerClaim::Demote,
+        // 说了「记住」的，不因为多引了一句原话反而降级。
+        None if owner_evidence && !owner_intent => OwnerClaim::Demote,
         _ => OwnerClaim::Keep,
     }
 }
@@ -1778,18 +1811,19 @@ impl SharedDaemonCore {
                         new_id: id, text, ..
                     } = write
                     {
-                        let happens = guard
+                        let entry = guard
                             .conscience
                             .memories
                             .iter()
-                            .find(|memory| &memory.id == id)
-                            .map(Happens::of)
-                            .unwrap_or_default();
+                            .find(|memory| &memory.id == id);
+                        let happens = entry.map(Happens::of).unwrap_or_default();
+                        let about = entry.map(About::of).unwrap_or_default();
                         match guard.model_remember(
                             &home,
                             &Note {
                                 text,
                                 source: &source,
+                                about,
                                 happens,
                                 ..Note::default()
                             },
@@ -2072,6 +2106,11 @@ impl SharedDaemonCore {
             );
         }
         let owner_asked = owner_evidence || explicit_intent;
+        // 常驻的话以后每次都算数，要用得上用户这句话里的词：网页让他记的不算。
+        let wants_always =
+            arguments.get("always").and_then(serde_json::Value::as_bool) == Some(true);
+        let always =
+            wants_always && owner_asked && evidence_term_overlap(&active.prompt, text) >= 2;
         if !explicit_intent && active.model_writes >= MODEL_WRITES_PER_SESSION {
             return tool_error("这个会话里模型自己记下的已经够多了。用户明确要求的不受这个限制。");
         }
@@ -2087,7 +2126,7 @@ impl SharedDaemonCore {
             source: &source,
             also: list_arg(arguments, "also"),
             happens,
-            always: arguments.get("always").and_then(serde_json::Value::as_bool) == Some(true),
+            always,
         };
         let written: Option<WrittenEntry> = if owner_asked {
             let result = if owner_evidence {
@@ -2118,13 +2157,18 @@ impl SharedDaemonCore {
             },
             !explicit_intent,
         );
+        let note = if wants_always && !always {
+            "没有设成每次开场都带：用户这句话里没有说到它。"
+        } else {
+            ""
+        };
         if owner_evidence {
             tool_ok(format!(
-                "记下了 [{}]（{}，来自用户原话）。",
+                "记下了 [{}]（{}，来自用户原话）。{note}",
                 entry.id, entry.layer
             ))
         } else if owner_asked {
-            tool_ok(format!("记下了 [{}]（{}）。", entry.id, entry.layer))
+            tool_ok(format!("记下了 [{}]（{}）。{note}", entry.id, entry.layer))
         } else {
             tool_ok(format!(
                 "记下了 [{}]，来源是模型自己的判断，所以只当参考。",
@@ -2256,6 +2300,14 @@ impl SharedDaemonCore {
             }
             true
         } else {
+            let always = guard
+                .conscience
+                .memories
+                .iter()
+                .any(|memory| memory.id == id && memory.constant);
+            if always && evidence_term_overlap(&active.prompt, text) == 0 {
+                return tool_error("这一条每次开场都带，新说法要用上用户这句话里的词。未做改动。");
+            }
             false
         };
         let home = self.config.gleanit_home.clone();
@@ -2598,6 +2650,20 @@ mod tests {
     }
 
     #[test]
+    fn entry_ids_survive_masking_even_when_they_look_like_numbers() {
+        let mut mask = gleanit_redact::Redactor::default();
+        for id in [
+            "mem-b2c3d4e5f6a13812345678abcdefabcd",
+            "mem-a4111111111111111b2c3d4e5f6a7b8c",
+        ] {
+            let text = format!("- [{id}] 手机 13812345678，mem-短");
+            let hidden = super::shield_ids(&mask.redact(&super::shield_ids(&text, true)), false);
+            assert!(hidden.contains(id), "{hidden}");
+            assert!(!hidden.contains("手机 138"), "{hidden}");
+        }
+    }
+
+    #[test]
     fn a_busy_lock_is_given_up_on_within_the_budget_instead_of_blocking_the_host() {
         let shared = Arc::new(Mutex::new(0u32));
         let (held_tx, held_rx) = mpsc::channel();
@@ -2707,6 +2773,7 @@ mod tests {
         );
         assert_eq!(judge_owner_claim(false, true, Some(true)), OwnerClaim::Keep);
         assert_eq!(judge_owner_claim(true, false, None), OwnerClaim::Keep);
+        assert_eq!(judge_owner_claim(true, true, None), OwnerClaim::Keep);
         assert_eq!(
             judge_owner_claim(true, false, Some(false)),
             OwnerClaim::Revoke

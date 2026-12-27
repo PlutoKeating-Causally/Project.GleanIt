@@ -1816,7 +1816,7 @@ fn jellit_code(
 fn open_product_consent(url: zeroize::Zeroizing<String>) -> Result<()> {
     let blocked = || {
         GleanItError::PermissionDenied {
-        detail: "接产品要在有桌面和浏览器的终端里做，这里打不开浏览器。到桌面上的终端里再运行一次，或者用控制台的「工具」页接：glit open".into(),
+        detail: "接产品要在有桌面和浏览器的终端里做，这里打不开浏览器。到桌面上的终端里再运行一次，或者用控制台的「你的产品」页接：glit open".into(),
     }
     };
     let (program, leading) = browser_opener().ok_or_else(blocked)?;
@@ -2125,7 +2125,7 @@ fn show_giving(
         println!("{}", item.text);
     }
     println!(
-        "以上 {} 条会封好交给 {name}，只有你的 {name} 设备打得开。给哪几类在 glit open 的「工具」页拨。",
+        "以上 {} 条会封好交给 {name}，只有你的 {name} 设备打得开。给哪几类在 glit open 的「编程工具」页拨。",
         view.items.iter().filter(|item| !item.refused).count()
     );
     if view.refused > 0 {

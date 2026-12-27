@@ -9,7 +9,7 @@ GleanIt 给你的 AI 一份属于他自己的记忆和性格，换工具、换�
 - **他自己长大。** 名字、自述、底线都由他自己写，你在控制台里看得到。
 - **不占你的窗口。** GleanIt 没有聊天框，想和他说话，打开你平时用的编程工具就行。
 
-当前版本 `4.4.2`，提供 Linux（x64、arm64）、macOS 14+ 和 Windows 10 / 11（x64）安装包。命令叫 `glit`，后台程序叫 `gleanitd`，数据默认放在 `~/.gleanit`（可用 `GLEANIT_HOME` 改）。
+当前版本 `4.5.0`，提供 Linux（x64、arm64）、macOS 14+ 和 Windows 10 / 11（x64）安装包。命令叫 `glit`，后台程序叫 `gleanitd`，数据默认放在 `~/.gleanit`（可用 `GLEANIT_HOME` 改）。
 
 ## 1. 安装
 
@@ -126,7 +126,7 @@ glit doctor     # 看每个编程工具接得通不通
 | `glit pair` | 加设备、移除设备，步骤见下一节 |
 | `glit nodes` | 看有哪些设备、怎么连着的 |
 
-每个命令的完整参数用 `glit <命令> --help` 查看。SayIt 与 JellIt 可以在控制台「工具」里点「接上」，也可以用命令：`glit sayit connect --all-projects` 接入 SayIt 的记录，每条记录成为一条往事；`glit sayit disconnect` 断开。`glit jellit connect` 接上 JellIt，再用 `glit jellit link` 核对六位数，他记得的人和事在 JellIt 里也问得到。
+每个命令的完整参数用 `glit <命令> --help` 查看。SayIt 与 JellIt 可以在控制台「连接」的「你的产品」里点「接上」，也可以用命令：`glit sayit connect --all-projects` 接入 SayIt 的记录，每条记录成为一条往事；`glit sayit disconnect` 断开。`glit jellit connect` 接上 JellIt，再用 `glit jellit link` 核对六位数，他记得的人和事在 JellIt 里也问得到。
 
 ## 4. 加一台设备
 

@@ -419,7 +419,7 @@ const PASSPHRASE_MISMATCH: &str = "PASSPHRASE_MISMATCH";
 
 const BUSY: &str = "后台程序此刻正忙，请稍后再试。";
 
-pub(crate) fn by_owner(written_by: &str) -> bool {
+fn by_owner(written_by: &str) -> bool {
     written_by == SEA_ACTOR_OWNER
 }
 
@@ -1295,8 +1295,6 @@ impl SharedDaemonCore {
             text,
             about: About::parse(Some(about)),
             source: "governance",
-            // 你亲手写下的关于自己的事，每次见面他都该知道。
-            always: about == "user",
             ..Note::default()
         };
         match self.with_state(|state| state.owner_remember(&home, &note, now_unix_ms())) {

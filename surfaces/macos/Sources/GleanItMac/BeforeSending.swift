@@ -2,7 +2,7 @@ import AppKit
 import GleanItLocal
 import SwiftUI
 
-/// 送出去之前：回想时先抹掉什么、上次送出去的原样、不离开这台机器的词。与控制台「我」里的两段一致。
+/// 送出去之前：回想时先抹掉什么、上次送出去的原样、不离开这台机器的词。与控制台「设置」里的两段一致。
 /// 读不到后台程序时整块不出现。
 struct BeforeSending: View {
     let palette: Palette

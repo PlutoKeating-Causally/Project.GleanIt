@@ -410,3 +410,23 @@ fn a_managed_run_is_told_how_to_use_what_it_is_given() -> TestResult {
     );
     Ok(())
 }
+
+#[test]
+fn asking_only_about_a_day_gives_that_day_but_not_what_was_hushed() -> TestResult {
+    let mut hushed = memory("mem-hushed", "和前任吵了一架。", &[], false);
+    hushed.muted = true;
+    let mut older = memory("mem-older", "换了客厅的灯泡。", &[], false);
+    older.valid_from_ms = BASE_MS - 5 * 86_400_000;
+    let conscience = sample(vec![
+        memory("mem-lamp", "评审会改到周三。", &[], false),
+        hushed,
+        older,
+    ])?;
+    let day = |ms: u64| ms / 86_400_000;
+    let spoken = gleanit_ewave::SpokenDays::hear("昨天做了什么", day(BASE_MS) + 1).ok_or("日子")?;
+    let on_day = |memory: &MemoryEntry| spoken.covers(memory, day);
+    let found = gleanit_ewave::search_memories_on(&conscience, &["昨天做了什么"], 8, Some(&on_day));
+    let ids: Vec<&str> = found.iter().map(|one| one.id.as_str()).collect();
+    assert_eq!(ids, ["mem-lamp"]);
+    Ok(())
+}

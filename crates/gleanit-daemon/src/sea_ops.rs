@@ -29,6 +29,11 @@ pub(crate) const SEA_ACTOR_SELF: &str = "self";
 pub(crate) const SEA_ACTOR_OWNER: &str = "owner";
 /// 变更事件里的执行者标记：本人原话提供了逐字证据，Agent 据此自动改动。
 pub(crate) const SEA_ACTOR_OWNER_EVIDENCE: &str = "owner_evidence";
+
+/// 是用户说的：亲手写下的，或引了他原话的。
+pub(crate) fn said_by_owner(written_by: &str) -> bool {
+    [SEA_ACTOR_OWNER, SEA_ACTOR_OWNER_EVIDENCE].contains(&written_by)
+}
 /// 变更事件里的执行者标记：仲裁器放行的模型提案。
 pub(crate) const SEA_ACTOR_ARBITER: &str = "arbiter";
 
@@ -122,6 +127,11 @@ impl About {
             Self::Us => vec![String::from("us")],
             Self::World => Vec::new(),
         }
+    }
+
+    /// 一条写好的往事是谁的事。
+    pub(crate) fn of(entry: &MemoryEntry) -> Self {
+        Self::parse(entry.about.first().map(String::as_str))
     }
 
     pub(crate) fn parse(text: Option<&str>) -> Self {

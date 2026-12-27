@@ -64,6 +64,7 @@ impl Gathered {
             return;
         }
         // 先抹掉密码与密钥再切段：切开之后，后半截就认不出来了。
+        let title = super::without_secrets(title);
         for text in passages_of(&super::without_secrets(text)) {
             if self.full() {
                 self.note = Some(String::from(PARTLY));
@@ -190,12 +191,20 @@ pub(super) fn folder(
             got.note = Some(String::from(PARTLY));
             break;
         }
-        let text = (*size <= MAX_FILE_BYTES)
-            .then(|| fs::read_to_string(file).ok())
-            .flatten();
-        let Some(text) = text else {
+        if *size > MAX_FILE_BYTES {
             skipped += 1;
             continue;
+        }
+        let text = match fs::read_to_string(file) {
+            Ok(text) => text,
+            Err(error) => {
+                skipped += 1;
+                // 一时打不开的，下次不论目录变没变都再读一遍；不是文字的再读也一样。
+                if error.kind() != std::io::ErrorKind::InvalidData {
+                    got.mark = None;
+                }
+                continue;
+            }
         };
         let title = file.file_stem().unwrap_or_default().to_string_lossy();
         let place = file.strip_prefix(root).unwrap_or(file).to_string_lossy();
