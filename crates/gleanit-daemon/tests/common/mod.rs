@@ -85,7 +85,8 @@ pub fn temp_root(prefix: &str) -> std::io::Result<PathBuf> {
     let nanos = SystemTime::now()
         .duration_since(UNIX_EPOCH)
         .map_or(0, |d| d.as_nanos() as u64);
-    let nonce = (nanos ^ (u64::from(std::process::id()) << 20) ^ seq) & 0xff_ffff;
+    // 序号独占高位，同一进程里不会重名；低位的时间避开同号进程留下的旧目录。
+    let nonce = ((seq & 0xfff) << 12) | (nanos >> 10 & 0xfff);
     let tag: String = prefix.chars().take(6).collect();
     let dir = base.join(format!("q{}-{tag}-{nonce:06x}", std::process::id()));
     std::fs::create_dir_all(&dir)?;

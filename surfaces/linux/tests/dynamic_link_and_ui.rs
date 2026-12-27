@@ -2239,7 +2239,10 @@ fn seeded_daemon(tag: &str) -> (TempDir, gleanit_daemon::DaemonHandle, IpcClient
     ] {
         match client.call(&request).expect("播种一片海") {
             IpcResponse::Error { code, detail } => panic!("播种一片海失败: {code} {detail}"),
-            IpcResponse::HostToolResult { is_error: true, text } => panic!("播种一片海失败: {text}"),
+            IpcResponse::HostToolResult {
+                is_error: true,
+                text,
+            } => panic!("播种一片海失败: {text}"),
             _ => {}
         }
     }
