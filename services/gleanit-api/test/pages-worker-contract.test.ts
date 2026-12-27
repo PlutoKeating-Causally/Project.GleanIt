@@ -146,7 +146,7 @@ describe("prebuilt Worker and built Pages request matrix", () => {
       ["/dl", 404], ["/dl?q=1", 404], ["/dl/", 404], ["/dl/?q=1", 404],
       ["/dl/missing", 404], ["/dl/missing?q=1", 404], ["/dl/missing/", 404], ["/dl/v2.3.3/gleanit-2.3.3-linux-x64.tar.gz", 404],
       ["/dl/gleanit-2.3.4-linux-x64.tar.gz", 503], ["/dl/gleanit-2.3.4.SHA256SUMS", 503], ["/dl/gleanit-2.3.4.SHA256SUMS.sig", 503],
-      ["/dl/latest/linuxx64", 503], ["/dl/latest/linuxarm64?channel=preview", 503], ["/dl/latest/windows", 404],
+      ["/dl/latest/linuxx64", 503], ["/dl/latest/linuxarm64?channel=preview", 503], ["/dl/latest/windows", 503], ["/dl/latest/freebsd", 404],
       ["/api/version", 503], ["/api/releases/channels", 503],
     ] as const) {
       for (const method of ["GET", "HEAD"] as const) {

@@ -5,7 +5,6 @@ WORKDIR /repo/services/gleanit-api
 COPY services/gleanit-api/package.json services/gleanit-api/package-lock.json services/gleanit-api/.npmrc ./
 RUN --mount=type=secret,id=npm,env=NODE_AUTH_TOKEN npm ci
 COPY release-kit.json /repo/
-COPY spec/agents.json spec/standing-keys.json /repo/spec/
 COPY services/gleanit-api/src ./src
 RUN npm run build:node
 

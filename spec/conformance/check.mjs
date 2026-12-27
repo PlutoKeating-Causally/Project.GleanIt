@@ -126,23 +126,6 @@ checks.export = () => {
   refuses("unknown-format", text.replace("export.v1", "export.v9"));
 };
 
-checks.agents = () => {
-  const register = JSON.parse(readFileSync(new URL("../agents.json", import.meta.url), "utf8"));
-  same("agents/format", register.format, "gleanit.agents.v1");
-  const ids = register.agents.map((agent) => agent.id);
-  same("agents/ids", ids.filter((id, i) => !/^[a-z][a-z0-9-]*$/.test(id) || ids.indexOf(id) !== i), []);
-  for (const agent of register.agents) {
-    same(`agents/${agent.id}/record`, [typeof agent.checked, /^https:\/\//.test(agent.contact)], ["string", true]);
-    if (agent.withdrawn) same(`agents/${agent.id}/withdrawn`, [/^\d{4}-\d{2}-\d{2}$/.test(agent.withdrawn.on), agent.withdrawn.why.length > 0], [true, true]);
-    same(`agents/${agent.id}`, [typeof agent.name, /^\d{4}-\d{2}-\d{2}$/.test(agent.vouched_on), agent.why.length > 0], ["string", true, true]);
-  }
-  const published = JSON.parse(readFileSync(new URL("../standing-keys.json", import.meta.url), "utf8"));
-  same("standing-keys/format", published.format, "gleanit.standing-keys.v1");
-  for (const [season, keys] of Object.entries(published.keys))
-    same(`standing-keys/${season}`, [/^\d{4}Q[1-4]$/.test(season), ids.every((id) => /^[0-9a-f]{64}$/.test(keys[id]))], [true, true]);
-  same("agents/reasons", register.reasons.map((reason) => reason.bit), register.reasons.map((_, i) => 2 ** i));
-};
-
 const wanted = process.argv.slice(2);
 for (const [name, check] of Object.entries(checks)) {
   if (wanted.length === 0 || wanted.includes(name)) await check();

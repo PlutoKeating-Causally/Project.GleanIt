@@ -66,7 +66,6 @@ export const messages: Record<(typeof INFO_PAGES)[number], Record<Lang, Info>> =
         { title: "6. 保存与删除", text: [
           "设备上的数据由你掌管。卸载时加上 `--purge`，或者删除 `~/.gleanit` 目录，本机的记忆就全部清除。",
           "云端的账号与设备信息在你使用同步期间保留。注销账号后，我们删除设备登记、名册、撤销记录和配对数据，只留下一条防止旧设备重新登记的记录，内容是账号的哈希值和时间。需要帮助时，请发邮件给我们。",
-          `给工具打分（${NEXT} 起）：只在你点「匿名送出」之后发生。先用账号领一张票，票面盲化过，领票的一方看不见；半天之内再不带账号地投出去，只含工具、分数和你勾的理由。云端记得你的账号这一季领过票，不记哪一份是你打的；打的人很少时，凭时间先后可能猜得出来，所以不足 20 份不公布。打分和看评分时按来源 IP 限次，只在那一分钟里计数，不保存。注销账号时领票记录一起删除，投出去的评分对不上任何人，会留在总数里。`,
           "反馈：你点了「发送」，表单上看得到的内容才会发给我们；看不到的只有格式版本和一个防止重复入库的随机编号。内容 180 天后删除，你留的邮箱 90 天后删除，数据库的恢复记录最多再留 30 天。网络传输经过 Cloudflare，它在传输时会用到 IP，我们不保存。",
         ] },
         { title: "7. 地区补充说明", text: [
@@ -115,7 +114,6 @@ export const messages: Record<(typeof INFO_PAGES)[number], Record<Lang, Info>> =
         { title: "6. Retention and deletion", text: [
           "You control the data on your devices. Uninstall with `--purge`, or delete the `~/.gleanit` directory, to remove every memory on that device.",
           "We keep account and device details in the cloud while you use sync. When your account is deleted, we delete the device registrations, the device list, the revocation records and the pairing data. One record remains to stop old devices from registering again; it holds a hash of the account and a time. Email us if you need help.",
-          `Rating a tool (from ${NEXT}): this happens only after you choose to send a rating. Your account first collects a ticket that is blinded, so the issuer cannot see it. Within half a day the rating is sent without your account and contains only the tool, the score and the reasons you ticked. The cloud remembers that your account collected a ticket this season but does not record which rating is yours. When very few people rate, timing could hint at who did, so nothing is published below 20 ratings. Requests are limited per IP address; the count lasts one minute and is not stored. Deleting your account deletes the ticket record. Ratings already sent match nobody and stay in the totals.`,
           "Feedback: only when you press Send does the form go to us. Apart from what you see on the form, it carries a format version and a random number that prevents duplicates. We delete the content after 180 days and any email address you left after 90 days. Database recovery records may last up to 30 more days. The transfer goes through Cloudflare, which uses your IP address in transit. We do not keep it.",
         ] },
         { title: "7. Regional information", text: [

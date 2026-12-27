@@ -10,7 +10,7 @@ import { resumeDeletion } from '../deletion';
 import { SqliteDb, SqlQueue, atomic } from './sqlite';
 import { SqliteStorage } from './storage';
 
-export async function openNodePlatform(home: string, seed?: string) {
+export async function openNodePlatform(home: string) {
   if (!home || !isAbsolute(home)) throw new Error('GLEANIT_HOME must be an explicit absolute path');
   mkdirSync(home, { recursive: true, mode: 0o700 });
   chmodSync(home, 0o700);
@@ -27,7 +27,7 @@ export async function openNodePlatform(home: string, seed?: string) {
     await atomic(connection, async () => {
       connection.exec('CREATE TABLE IF NOT EXISTS node_migrations (name TEXT PRIMARY KEY, digest TEXT NOT NULL)');
       const dir = new URL('../../migrations/', import.meta.url);
-      for (const name of ['0000_meta.sql', '0001_revoked_device_keys.sql', '0002_revoked_key_aliases.sql', '0003_registry_anchors.sql', '0004_agent_ratings.sql']) {
+      for (const name of ['0000_meta.sql', '0001_revoked_device_keys.sql', '0002_revoked_key_aliases.sql', '0003_registry_anchors.sql']) {
         const sql = readFileSync(new URL(name, dir), 'utf8');
         const digest = createHash('sha256').update(sql).digest('hex');
         const old = connection.prepare('SELECT digest FROM node_migrations WHERE name=?').get(name);
@@ -86,7 +86,7 @@ export async function openNodePlatform(home: string, seed?: string) {
     const db = new SqliteDb(connection, schedule);
     const runtime = (owner: string): RegistryRuntime => ({
       exclusive: (fn, durableSteps = false) => schedule(() => {
-        const run = () => fn({ db: SqliteDb.exclusive(connection), storage: new SqliteStorage(connection, owner), seed });
+        const run = () => fn({ db: SqliteDb.exclusive(connection), storage: new SqliteStorage(connection, owner) });
         return durableSteps ? run() : atomic(connection, run);
       }),
     });

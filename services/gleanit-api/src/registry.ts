@@ -8,7 +8,6 @@ import { checkSignature, fields, hex, uint, uuid, emptyHead, index, transition, 
 import { enroll, pairings } from './onboarding';
 import { beginDeletion, DELETE_INTENT, resumeDeletion } from './deletion';
 import { accountMetadata } from './account-metadata';
-import { admit, BALLOT, count } from './standing';
 
 const json = (body: unknown, status = 200) =>
   Response.json(body, { status, headers: { "Cache-Control": "no-store" } });
@@ -52,7 +51,6 @@ export class Registry {
     const { db, storage: store } = scope;
     const url = new URL(req.url);
     const [, owner, agent, action, pairing] = url.pathname.split("/");
-    if (owner === BALLOT && req.method === 'POST') return count(req, scope);
     if (!hex(owner, 32)) return error("invalid registry address", 400);
     // Must be INSIDE the same serialization gate as purge, including after eviction.
     if (!db) return error("deletion state unavailable", 503);
@@ -62,7 +60,6 @@ export class Registry {
     }
     if (await store.get(DELETE_INTENT) || await db.prepare('SELECT 1 FROM deleted_subs WHERE sub_hash=?').bind(owner).first()) return error('account deleted', 410);
     if (agent === 'metadata') return accountMetadata(req, owner, db);
-    if (agent === 'standing' && action && req.method === 'POST') return admit(scope, action, url.searchParams.get('ticket'));
     const A = url.searchParams.get('authority');
     if (agent === 'default') return hex(A, 32) ? enroll(req, scope, owner, A) : error('invalid authority', 400);
     if (!uuid(agent)) return error('invalid registry address', 400);

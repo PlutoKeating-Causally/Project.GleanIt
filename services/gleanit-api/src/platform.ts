@@ -33,12 +33,7 @@ export interface RegistryStorage extends RegistryTransaction {
   deleteAll(): Promise<void>;
   transaction<T>(fn: (storage: RegistryTransaction) => Promise<T>): Promise<T>;
 }
-export interface RegistryScope {
-  db: MetaDb | undefined;
-  storage: RegistryStorage;
-  /** 评分盖章的种子（`STANDING_SEED`）。 */
-  seed?: string;
-}
+export interface RegistryScope { db: MetaDb | undefined; storage: RegistryStorage }
 export interface RegistryRuntime {
   exclusive<T>(fn: (scope: RegistryScope) => Promise<T>, durableSteps?: boolean): Promise<T>;
 }
