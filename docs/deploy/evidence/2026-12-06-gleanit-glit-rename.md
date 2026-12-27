@@ -41,7 +41,7 @@
 
 ## 设计系统接口
 
-本仓产品源与治理面同步：`--gleanit-*`、`.gleanit-*`、`data-gleanit-*`、`window.GleanItOptics`。
+本仓产品源与控制台同步：`--gleanit-*`、`.gleanit-*`、`data-gleanit-*`、`window.GleanItOptics`。
 上游来源仍是 `profile-readme` 的 `Quetzalcoatl design system`，提交 `bee7e7bd17dbdf5f2da674034c3d5265c735d0a2`；本地命名派生摘要为 `b18bdf64d39942594c390be8098a7a9cf3d4552a48eabc9034e44306ca68cd5b`。
 不改 SayIt/JellIt 的外部设计契约，官网消费者由 controller 协调同步。
 

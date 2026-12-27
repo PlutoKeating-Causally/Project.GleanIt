@@ -1,8 +1,8 @@
 #![forbid(unsafe_code)]
 
-//! 管理页的原生构件：状态词、发丝线栅格、定义列表、状态版面……
+//! 控制台的原生构件：状态词、发丝线栅格、定义列表、状态版面……
 //!
-//! 全部只挂 `style/governance.css` 里的类名；这里不出现任何颜色或字号。
+//! 全部只挂 `style/console.css` 里的类名；这里不出现任何颜色或字号。
 //! 没有「发送」类构件：唯一可编辑的控件是搜索框、改一条的文本框与口令框。
 
 use gtk::prelude::*;
@@ -643,7 +643,7 @@ pub fn wordmark_markup(dark: bool) -> String {
 }
 
 /// 产品家族字标（`.gleanit-wordmark`）：「Glean」身份色、「It」文字色，Sora 500，字距 -0.02em。
-/// 字号、字重与字距在 `governance.css` 的 `.gleanit-wordmark`；身份色随深浅主题切换。
+/// 字号、字重与字距在 `console.css` 的 `.gleanit-wordmark`；身份色随深浅主题切换。
 #[must_use]
 pub fn family_wordmark() -> gtk::Label {
     let label = gtk::Label::new(None);

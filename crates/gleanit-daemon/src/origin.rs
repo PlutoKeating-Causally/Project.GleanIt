@@ -63,7 +63,7 @@ pub(crate) fn origin_of(provenance: &ProvenanceRecord) -> MemorySource {
     } else if source == "explore" || source.starts_with("explore:") {
         ("explore", String::from("他自己读到的"))
     } else if source == "governance" {
-        ("owner", String::from("你在管理页里写的"))
+        ("owner", String::from("你在控制台里写的"))
     } else if source.starts_with("ep-") {
         let label = match (sources.len(), host_of_episode(source)) {
             (1, Some(host)) => format!("他回想你们在 {host} 里的一段相处时留下的"),
@@ -144,7 +144,7 @@ mod tests {
             ),
             ("agent_reflection", vec!["explore"], "explore", "读到"),
             ("agent_reflection", vec!["sayit:slice-1"], "sayit", "SayIt"),
-            ("owner", vec!["governance"], "owner", "管理页"),
+            ("owner", vec!["governance"], "owner", "控制台"),
             ("import", vec!["import:b1:notes"], "import", "b1"),
             ("self", vec!["host:opencode/s"], "self", "OpenCode"),
             ("genesis", vec![], "system", "出厂"),

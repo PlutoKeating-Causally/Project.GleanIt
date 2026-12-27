@@ -38,5 +38,9 @@
   [
     "/docs/reference/release-signing",
     "/docs"
+  ],
+  [
+    "/docs/guide/governance",
+    "/docs/guide/console"
   ]
 ]

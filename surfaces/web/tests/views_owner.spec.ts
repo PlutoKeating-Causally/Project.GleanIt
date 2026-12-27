@@ -124,7 +124,7 @@ describe("我们：亲手写一条", () => {
     expect(ui.api.callsTo("sea_entry_add")[0]?.params).toEqual({ about: "us", text: "约好周五一起散步" });
     const row = ui.q('[data-section="moments"] .gleanit-row.is-current');
     expect(row.textContent).toContain("约好周五一起散步");
-    expect(row.textContent).toContain("你在管理页写下的");
+    expect(row.textContent).toContain("你在控制台写下的");
     expect(ui.q<HTMLTextAreaElement>('[data-role="us-writer-text"]').value).toBe("");
   });
 
@@ -154,7 +154,7 @@ describe("他：自述能改，每条问得到来历", () => {
     await settle();
     expect(ui.api.callsTo("sea_self_write")[0]?.params).toEqual({ about: "我说话直接，也肯听人说。" });
     expect(ui.q('[data-entry="soul"]').textContent).toBe("我说话直接，也肯听人说。");
-    expect(ui.aside.textContent).toContain("你在管理页写下的");
+    expect(ui.aside.textContent).toContain("你在控制台写下的");
   });
 
   it("核心价值的出处栏写着它从哪来", async () => {

@@ -13,7 +13,7 @@ struct GleanItMacApp: App {
     }
 }
 
-/// 唯一的窗口：第一次打开时在后台登记并接上编程工具，之后用来打开管理页、重新接上或停用，
+/// 唯一的窗口：第一次打开时在后台登记并接上编程工具，之后用来打开控制台、重新接上或停用，
 /// 也看得到、改得了送出去之前抹什么。
 struct HomeView: View {
     @State private var status = "正在准备…"
@@ -55,9 +55,9 @@ struct HomeView: View {
                 .foregroundStyle(palette.support)
                 .fixedSize(horizontal: false, vertical: true)
                 .accessibilityIdentifier("status")
-            Button("打开管理页") { act("已经在浏览器里打开。") { try Glit.run(["open"]) } }
+            Button("打开控制台") { act("已经在浏览器里打开。") { try Glit.run(["open"]) } }
                 .buttonStyle(PrimaryButtonStyle(palette: palette))
-                .accessibilityIdentifier("open-governance")
+                .accessibilityIdentifier("open-console")
             HStack(spacing: 18) {
                 quiet("接上编程工具") { act("接好了，打开你的编程工具就能用。") { try Glit.run(["connect"]) } }
                     .accessibilityIdentifier("connect")

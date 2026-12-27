@@ -32,7 +32,7 @@ pub struct WindowsTray {
     #[nwg_events(OnMenuItemSelected: [WindowsTray::show_window])]
     window_item: nwg::MenuItem,
 
-    #[nwg_control(parent: menu, text: "打开管理页")]
+    #[nwg_control(parent: menu, text: "打开控制台")]
     #[nwg_events(OnMenuItemSelected: [WindowsTray::open])]
     open_item: nwg::MenuItem,
 
@@ -51,7 +51,7 @@ pub struct WindowsTray {
 
 impl WindowsTray {
     fn open(&self) {
-        let _ = perform(TrayAction::OpenGovernance, self.glit.borrow().as_path());
+        let _ = perform(TrayAction::OpenConsole, self.glit.borrow().as_path());
     }
 
     fn show_window(&self) {

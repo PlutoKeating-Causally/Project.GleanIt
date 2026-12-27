@@ -301,7 +301,7 @@ describe("品牌名与兼容标识", () => {
     expect(read("../src/app.ts")).toContain('const TITLE = "GleanIt"');
   });
 
-  it("管理页所有页面都不显示内部代号", async () => {
+  it("控制台所有页面都不显示内部代号", async () => {
     const ui = await mount();
     for (const hash of EVERY_HASH) {
       await ui.go(hash);

@@ -86,7 +86,7 @@ pub fn unavailable(body: &gtk::Box, error: &ApiError, retry: Rc<dyn Fn()>) {
                 tone: Tone::Amber,
                 word: "接口未就绪",
                 title: "这个后台程序还不提供这一页的内容",
-                body: "页面已经连上它，但它不认识这一页要用的读取方法。通常是后台程序的版本比管理页旧。",
+                body: "页面已经连上它，但它不认识这一页要用的读取方法。通常是后台程序的版本比控制台旧。",
                 steps: &[
                     Step {
                         title: "升级",

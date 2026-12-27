@@ -1,6 +1,6 @@
 # GleanIt Windows 端
 
-一个窗口，只用 Windows 自带的接口（Win32、Direct2D、DirectWrite、DWM、UI Automation），不带运行时。「打开管理页」调用旁边的 `glit open`。下面是「接你的产品」：先登录，再点「接上」去浏览器里同意 JellIt 或 SayIt，回来核对六位数，之后在同一处停用或断开。再下面是「送给编程工具的」：看上次送出去的原样。两块都经本机接口问后台程序，后台程序没在运行时不出现。
+一个窗口，只用 Windows 自带的接口（Win32、Direct2D、DirectWrite、DWM、UI Automation），不带运行时。「打开控制台」调用旁边的 `glit open`。下面是「接你的产品」：先登录，再点「接上」去浏览器里同意 JellIt 或 SayIt，回来核对六位数，之后在同一处停用或断开。再下面是「送给编程工具的」：看上次送出去的原样。两块都经本机接口问后台程序，后台程序没在运行时不出现。
 
 - `src/lib.rs` 不碰系统接口：`daemon.rs` 问后台程序，`words.rs` 是中英文案，`page.rs` 决定页面上有哪几块。在任何系统上都能测。
 - `src/win/` 直接调用系统接口：排版、绘制、读屏、窗口。

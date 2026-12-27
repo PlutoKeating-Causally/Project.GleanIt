@@ -2,7 +2,7 @@
 #![deny(clippy::unwrap_used, clippy::expect_used, clippy::panic, clippy::todo)]
 
 //! 新手验收回归：
-//! 1. `glit up` 不打印任何地址，只把人引向宿主；`glit open` 在无桌面时打印管理页的地址并以 0 退出；
+//! 1. `glit up` 不打印任何地址，只把人引向宿主；`glit open` 在无桌面时打印控制台的地址并以 0 退出；
 //! 2. 宿主没有任何登录凭据时，`glit delegate` 返回单前缀的 `MODEL_NOT_CONFIGURED`，并**绝不**向上游发请求；
 //! 3. 自家对话入口 `glit chat` 已不存在。
 //!
@@ -172,7 +172,7 @@ fn glit_open_prints_console_url_and_unconfigured_chat_is_typed_without_upstream_
         "glit up must point the user at their host: {up_stdout}"
     );
 
-    // 管理页只在用户主动要看时才打开：`glit open` 在无桌面时打印它的地址，并以 0 退出。
+    // 控制台只在用户主动要看时才打开：`glit open` 在无桌面时打印它的地址，并以 0 退出。
     let open_out = run_glit(&glit, home.path(), &glit_home, &["open"])?;
     assert!(
         open_out.status.success(),
@@ -182,7 +182,7 @@ fn glit_open_prints_console_url_and_unconfigured_chat_is_typed_without_upstream_
     let surface_url = String::from_utf8_lossy(&open_out.stdout).trim().to_owned();
     assert!(
         surface_url.starts_with("http://127.0.0.1:") && surface_url.ends_with('/'),
-        "unexpected governance surface URL: {surface_url}"
+        "unexpected console URL: {surface_url}"
     );
 
     // `glit status` 仍然是健康的。

@@ -2,7 +2,7 @@
 
 //! 样式层：把 `packages/design-system` 的 token 落到 GTK。
 //!
-//! 全部颜色、字号与间距集中在 `governance.css` 一处，视图代码只挂类名。
+//! 全部颜色、字号与间距集中在 `console.css` 一处，视图代码只挂类名。
 //! 字体（Sora、JetBrains Mono，均为 SIL OFL 1.1）随包携带：首次启动时落到用户缓存目录，
 //! 再经 Pango 加入字体表，不污染系统字体。
 
@@ -14,8 +14,8 @@ use gtk4 as gtk;
 use libadwaita as adw;
 use pango::prelude::FontMapExt;
 
-/// 管理页的 GTK CSS（token → GTK）。
-pub const GOVERNANCE_CSS: &str = include_str!("governance.css");
+/// 控制台的 GTK CSS（token → GTK）。
+pub const GOVERNANCE_CSS: &str = include_str!("console.css");
 
 const FONTS: [(&str, &[u8]); 5] = [
     (
@@ -106,7 +106,7 @@ pub fn install(morning: bool) {
         });
         if morning {
             provider.load_from_string(concat!(
-                include_str!("governance.css"),
+                include_str!("console.css"),
                 include_str!("morning.css")
             ));
         } else {

@@ -303,7 +303,7 @@ pub(crate) fn dsh_runner(glit_home: &Path) -> Option<DshRunner> {
     Some(DshRunner { dsh_bin, overlay })
 }
 
-/// 管理页「宿主」页用的本机状态。
+/// 控制台「宿主」页用的本机状态。
 pub(crate) fn dsh_local_state(glit_home: &Path) -> crate::host_connect::ClaudeCodeLocalState {
     let connected = dsh_home_dir().is_some_and(|dsh_home| {
         manifest_lists_bundle(&DshTarget {

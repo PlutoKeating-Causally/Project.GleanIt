@@ -975,7 +975,7 @@ impl OpeningNotes<'_> {
         if self.owner_rewrote_about {
             block(
                 "about_was_edited",
-                "用户在管理页里改过你的自述，上面的就是改过之后的。你可以认下，也可以用 myself 工具再改；有不同的想法就告诉他。",
+                "用户在控制台里改过你的自述，上面的就是改过之后的。你可以认下，也可以用 myself 工具再改；有不同的想法就告诉他。",
             );
         }
         if let Some(said) = self.bring_up {
@@ -1159,7 +1159,7 @@ const OFF_RECORD_ENDED_NOTE: &str = "<gleanit_notice>用户这句话关闭了无
 /// 没有写明自己是谁的工具。
 const UNNAMED_HOST: &str = "unnamed";
 const NOT_ALLOWED_TO_WRITE_NOTICE: &str =
-    "用户没有让这个工具改动记忆。要打开，请用户在管理页「接入」里拨这个工具的「记下新的」。";
+    "用户没有让这个工具改动记忆。要打开，请用户在控制台「接入」里拨这个工具的「记下新的」。";
 const NEEDS_OWNER_NOTICE: &str =
     "这个改动需要用户亲口明确要求或当前原话作为证据，并且能在对话记录里核对到。";
 const NEEDS_EVIDENCE_NOTICE: &str = "这次调用没有引用当前用户消息里亲口说的原话，未做改动。可以先把新信息作为普通记忆留下，证据足够后再自动接替。";
@@ -1748,7 +1748,7 @@ impl SharedDaemonCore {
         IpcResponse::HostStatusLine(view)
     }
 
-    /// 这个工具现在看得到什么。第一次见到的陌生工具记下来，让用户在管理页上看得到。
+    /// 这个工具现在看得到什么。第一次见到的陌生工具记下来，让用户在控制台上看得到。
     fn access_for(&self, host: &str) -> HostAccess {
         let home = &self.config.gleanit_home;
         if let Err(error) = crate::access::note_stranger(home, host) {
@@ -2171,7 +2171,7 @@ impl SharedDaemonCore {
             .and_then(|path| transcript_contains_prompt(path, &active.prompt));
         if verified != Some(true) {
             return tool_error(
-                "抹除不可恢复，而这一次无法在对话记录里核对到用户的原话，所以没有执行。请用户在管理页里抹除它。",
+                "抹除不可恢复，而这一次无法在对话记录里核对到用户的原话，所以没有执行。请用户在控制台里抹除它。",
             );
         }
         let Some(mut guard) = self.host_state_guard(TOOL_LOCK_BUDGET) else {

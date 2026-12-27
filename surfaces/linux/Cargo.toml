@@ -1,6 +1,6 @@
 [package]
 name = "gleanit-desktop"
-description = "GleanIt Linux 原生管理页（GTK4 + 动态 libadwaita）"
+description = "GleanIt Linux 原生控制台（GTK4 + 动态 libadwaita）"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true

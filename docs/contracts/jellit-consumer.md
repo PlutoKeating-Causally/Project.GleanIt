@@ -13,7 +13,7 @@ glit jellit disconnect   # 加 --local 只清掉这台机器上的，不联系 J
 
 用途是 `behavior_context`，授权恰为 `jellit.behavior.read` 与 `jellit.context.write`。JellIt 答 `503 not_ready` 时什么也没建成，可以 `cancel`。
 
-也可以在管理页或桌面端的「工具」里点「接上」，六位数在同一处核对。
+也可以在控制台或桌面端的「工具」里点「接上」，六位数在同一处核对。
 
 ## 核对
 

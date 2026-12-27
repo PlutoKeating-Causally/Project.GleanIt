@@ -1,6 +1,6 @@
-//! 管理页的接口（`docs/GOVERNANCE_SURFACE.md` 第 3 节）：看他是谁、记了什么，改掉记错的事。
+//! 控制台的接口（`docs/CONSOLE.md` 第 3 节）：看他是谁、记了什么，改掉记错的事。
 //!
-//! 读方法把良知、记忆与脊柱整理成各页要的形状；写方法都是本人在管理页上亲手触发的，
+//! 读方法把良知、记忆与脊柱整理成各页要的形状；写方法都是本人在控制台上亲手触发的，
 //! 按本人的显式信号处理，经同一个变更日志落盘。这里没有任何把一句话发给他的入口。
 
 use gleanit_types::Arrange as _;
@@ -1061,7 +1061,7 @@ impl SharedDaemonCore {
         })
     }
 
-    /// 管理页打开了，或在看设备。
+    /// 控制台打开了，或在看设备。
     pub(crate) fn looked_at(&self) {
         if let Some(account) = self.account.get() {
             account.looked_at();
@@ -1280,7 +1280,7 @@ impl SharedDaemonCore {
         }
     }
 
-    /// 你在管理页里亲手写下一条：关于你、你们之间，或者别的往事。
+    /// 你在控制台里亲手写下一条：关于你、你们之间，或者别的往事。
     pub(crate) fn sea_entry_add(&self, about: &str, text: &str) -> IpcResponse {
         let home = self.config.gleanit_home.clone();
         let note = Note {

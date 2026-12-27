@@ -30,14 +30,14 @@ export const messages: Messages = {
         { kind: "cmd", label: "启动本机后台服务：", head: "Terminal", text: "glit up" },
         {
           kind: "p",
-          text: "支持托盘的桌面环境中，可从 GleanIt 的浪图标查看状态。没有托盘时，也可以运行 `glit open` 打开本机管理页面。",
+          text: "支持托盘的桌面环境中，可从 GleanIt 的浪图标查看状态。没有托盘时，也可以运行 `glit open` 打开本机控制台。",
         },
         {
           kind: "table",
           head: ["托盘里的动作", "做什么"],
           rows: [
             ["状态", "显示后台程序正在运行还是未运行"],
-            ["打开仪表盘", "打开本机的仪表盘"],
+            ["打开控制台", "打开本机的控制台"],
             ["启动 / 停止后台程序", "按当前状态执行对应动作"],
             ["退出托盘", "只关闭托盘图标，后台程序继续运行"],
           ],
@@ -98,14 +98,14 @@ export const messages: Messages = {
         { kind: "cmd", label: "Start the local background service:", head: "Terminal", text: "glit up" },
         {
           kind: "p",
-          text: "On desktops with tray support, use the GleanIt wave icon to check status. Without a tray, run `glit open` to open the local management page.",
+          text: "On desktops with tray support, use the GleanIt wave icon to check status. Without a tray, run `glit open` to open the local console.",
         },
         {
           kind: "table",
           head: ["Tray action", "What it does"],
           rows: [
             ["Status", "shows whether the daemon is running"],
-            ["Open dashboard", "opens the local dashboard"],
+            ["Open console", "opens the local console"],
             ["Start / stop the daemon", "runs the action that matches the current state"],
             ["Quit tray", "closes only the tray icon; the daemon keeps running"],
           ],

@@ -6,7 +6,7 @@ GleanIt 给你的 AI 一份属于他自己的记忆和性格，换工具、换�
 
 - **只对你开放。** 记忆加密存在你自己的设备上，多台设备之间直接连接同步。云端只有账号、设备和签名名册，没有记忆正文。
 - **旧的不会悄悄丢。** 记错了就改，旧说法留作历史，新说法接上。只有你明确要求忘掉的，才会彻底抹除。
-- **他自己长大。** 名字、自述、底线都由他自己写，你在管理页里看得到。
+- **他自己长大。** 名字、自述、底线都由他自己写，你在控制台里看得到。
 - **不占你的窗口。** GleanIt 没有聊天框，想和他说话，打开你平时用的编程工具就行。
 
 当前版本 `4.4.2`，提供 Linux（x64、arm64）、macOS 14+ 和 Windows 10 / 11（x64）安装包。命令叫 `glit`，后台程序叫 `gleanitd`，数据默认放在 `~/.gleanit`（可用 `GLEANIT_HOME` 改）。
@@ -46,7 +46,7 @@ glit doctor     # 看每个编程工具接得通不通
 
 升级就是重跑一次安装命令，或者装一遍新的安装包。有多台设备时，请都升到同一个版本。各版本的变化见 [CHANGELOG.md](CHANGELOG.md)。
 
-安装包里有命令行、后台程序和网页版管理页；Linux 与 Windows 带托盘，macOS 与 Windows 带窗口。Linux 桌面界面只有源码，不在安装包里。
+安装包里有命令行、后台程序和网页版控制台；Linux 与 Windows 带托盘，macOS 与 Windows 带窗口。Linux 桌面界面只有源码，不在安装包里。
 
 ## 2. 支持的编程工具
 
@@ -91,7 +91,7 @@ glit doctor     # 看每个编程工具接得通不通
 | `glit status` | 看是否在运行、记录、账号、别的设备和上次回想 |
 | `glit doctor` | 逐个检查编程工具接得通不通 |
 | `glit connect` | 接上本机的编程工具；`--undo` 撤下，`--profile <名字>` 指定 DeepSeek Harness 的配置（默认 `web`，桌面版是 `desktop`） |
-| `glit open` | 打开管理页 |
+| `glit open` | 打开控制台 |
 | `glit identity` | 看他的名字和自述 |
 
 **带进来、带出去**
@@ -123,7 +123,7 @@ glit doctor     # 看每个编程工具接得通不通
 | `glit pair` | 加设备、移除设备，步骤见下一节 |
 | `glit nodes` | 看有哪些设备、怎么连着的 |
 
-每个命令的完整参数用 `glit <命令> --help` 查看。SayIt 与 JellIt 可以在管理页「工具」里点「接上」，也可以用命令：`glit sayit connect --all-projects` 接入 SayIt 的记录，每条记录成为一条往事；`glit sayit disconnect` 断开。`glit jellit connect` 接上 JellIt，再用 `glit jellit link` 核对六位数，他记得的人和事在 JellIt 里也问得到。
+每个命令的完整参数用 `glit <命令> --help` 查看。SayIt 与 JellIt 可以在控制台「工具」里点「接上」，也可以用命令：`glit sayit connect --all-projects` 接入 SayIt 的记录，每条记录成为一条往事；`glit sayit disconnect` 断开。`glit jellit connect` 接上 JellIt，再用 `glit jellit link` 核对六位数，他记得的人和事在 JellIt 里也问得到。
 
 ## 4. 加一台设备
 
@@ -145,11 +145,11 @@ glit pair approve --fingerprint <完整指纹>
 - 设备之间只走直连，目前需要 IPv4。网络连不通时同步会暂停，并告诉你原因，本机照常能用。
 - 两台设备各自改过他的名字或自述时，会停下来等他自己选一版。
 - 新设备配对前自己记下的内容不会自动混进来，要的话运行 `glit bring --before-pairing`。
-- 设备丢了，在管理页的「设备」里移除，或者运行 `glit pair revoke --device <设备编号>`。
+- 设备丢了，在控制台的「设备」里移除，或者运行 `glit pair revoke --device <设备编号>`。
 
 只有一台设备时，记得用 `glit export` 留一份备份。
 
-## 5. 管理页
+## 5. 控制台
 
 `glit open` 打开。这里能看他是谁、他怎么看你、他记得什么、每条往事从哪来，也能改往事、让他别再提、彻底抹除、移除设备。
 
@@ -157,7 +157,7 @@ glit pair approve --fingerprint <完整指纹>
 
 口令用来锁住恢复包和设备管理要用的密钥，至少 8 个字符。第一次导出恢复包时会请你设一个。没设过口令时，移除设备不会问口令。**口令忘了没有办法找回。**
 
-各页的内容和接口见 [docs/GOVERNANCE_SURFACE.md](docs/GOVERNANCE_SURFACE.md)。
+各页的内容和接口见 [docs/CONSOLE.md](docs/CONSOLE.md)。
 
 ## 6. 数据和安全
 
@@ -174,7 +174,7 @@ glit pair approve --fingerprint <完整指纹>
 ```mermaid
 flowchart LR
   Tools["编程工具<br/>Claude Code / Codex / OpenCode / DeepSeek Harness"]
-  Page["管理页"]
+  Page["控制台"]
   Daemon["后台程序 gleanitd"]
   Sea["本机加密的记录"]
   Peer["你的另一台设备"]
@@ -191,7 +191,7 @@ flowchart LR
 | --- | --- |
 | `crates/` | 后台程序、命令行、托盘、加密、同步与沙箱（Rust） |
 | `packages/harness-enhancers/` | 各编程工具的插件 |
-| `surfaces/` | 网页版管理页，以及 Linux、macOS、Windows 界面源码 |
+| `surfaces/` | 网页版控制台，以及 Linux、macOS、Windows 界面源码 |
 | `services/gleanit-api/` | 云端服务，也可以自己部署 |
 | `website/` | 官网 |
 
@@ -200,7 +200,7 @@ flowchart LR
 ```bash
 cargo build -p gleanit-daemon --release     # gleanitd 与 glit
 npm --prefix surfaces/web ci
-npm --prefix surfaces/web run build         # 管理页
+npm --prefix surfaces/web run build         # 控制台
 ```
 
 构建整个工作区还需要 GTK 4.14+、libadwaita 1.9+ 和 xvfb。提交前运行：
@@ -220,7 +220,7 @@ bash scripts/tests/docs_links.test.sh
 | 文档 | 内容 |
 | --- | --- |
 | [docs/USER_SCENARIOS.md](docs/USER_SCENARIOS.md) | 常见场景：怎么做、会发生什么、有哪些限制 |
-| [docs/GOVERNANCE_SURFACE.md](docs/GOVERNANCE_SURFACE.md) | 管理页的内容、交互和接口 |
+| [docs/CONSOLE.md](docs/CONSOLE.md) | 控制台的内容、交互和接口 |
 | [spec/README.md](spec/README.md) | 规范：别的 agent 与产品照着接上来，附一致性检查 |
 | [docs/GOVERNANCE.md](docs/GOVERNANCE.md) | 治理：规范由谁定、怎么提修改 |
 | [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | 架构与数据流 |

@@ -2,7 +2,7 @@ import AppKit
 import GleanItLocal
 import SwiftUI
 
-/// 接你的产品：JellIt 与 SayIt 各一行。点一下去浏览器里同意，回来在这里核对六位数。与管理页「工具」里的一致。
+/// 接你的产品：JellIt 与 SayIt 各一行。点一下去浏览器里同意，回来在这里核对六位数。与控制台「工具」里的一致。
 /// 读不到后台程序时整块不出现。
 struct YourProducts: View {
     let palette: Palette

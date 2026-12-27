@@ -110,7 +110,7 @@ pub(crate) struct ReflectionLedger {
     /// 想提起的话与好奇的事各出自哪一段相处；抹除往事时据此一起清掉。
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub origins: BTreeMap<String, String>,
-    /// 用户在管理页改过他的自述，还没告诉他。
+    /// 用户在控制台改过他的自述，还没告诉他。
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub owner_rewrote_about: bool,
 }

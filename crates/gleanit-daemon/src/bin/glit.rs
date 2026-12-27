@@ -43,7 +43,7 @@ Commands:
               --undo detaches cleanly; --profile <p> picks the dsh profile (default web)
   doctor      Check, host by host, that his core, memories and signals get through
   down        Gracefully shut down running gleanitd
-  open        Open the local governance surface (prints the URL when no desktop is available)
+  open        Open the local console (prints the URL when no desktop is available)
   feedback    Tell us how it feels: opens an anonymous form in your browser; nothing is sent from here
   status      Show daemon, sovereign spine and fabric status
   agents      Discover installed Coding Agents (<10ms parallel probe)
@@ -338,8 +338,8 @@ fn console_url(addr: std::net::SocketAddr) -> String {
     format!("http://{addr}/")
 }
 
-/// 安装包把管理页的静态资源放在可执行文件旁的 `web/`；源码构建（`target/debug`）默认没有。
-/// 只用于在打印管理页地址时给出诚实的说明，绝不阻断。
+/// 安装包把控制台的静态资源放在可执行文件旁的 `web/`；源码构建（`target/debug`）默认没有。
+/// 只用于在打印控制台地址时给出诚实的说明，绝不阻断。
 fn bundled_surface_available() -> bool {
     std::env::current_exe()
         .ok()
@@ -442,7 +442,7 @@ fn run_open(args: &[String]) -> Result<()> {
             }
             if !bundled_surface_available() {
                 eprintln!(
-                    "note: this build carries no bundled governance surface assets (installed releases do); the page will not load"
+                    "note: this build carries no bundled console assets (installed releases do); the page will not load"
                 );
             }
             println!("{url}");

@@ -133,7 +133,7 @@ function Compact({ id, spec }: { id: string; spec: Spec }) {
 /** 文档总览：从安装到看见他只有三步；其余的等需要时再读。 */
 const journey: Record<Lang, Spec> = {
   zh: {
-    aria: "时间线：安装，接上编程工具，打开编程工具就能用。之后的仪表盘与带走，等需要时再用。",
+    aria: "时间线：安装，接上编程工具，打开编程工具就能用。之后的控制台与带走，等需要时再用。",
     rows: [
       {
         title: "从安装到他在",
@@ -142,14 +142,14 @@ const journey: Record<Lang, Spec> = {
           { label: "安装", note: "一行命令", mark: "pass" },
           { label: "接上编程工具", note: "安装时自动完成", mark: "pass" },
           { label: "打开编程工具就能用", note: "状态栏上有他的名字", mark: "end" },
-          { label: "仪表盘", note: "看看他记得什么", mark: "later" },
+          { label: "控制台", note: "看看他记得什么", mark: "later" },
           { label: "带走", note: "导出与恢复", mark: "later" },
         ],
       },
     ],
   },
   en: {
-    aria: "Timeline: install, connect a host, open the host and your agent is there. The dashboard and export come later, when you need them.",
+    aria: "Timeline: install, connect a host, open the host and your agent is there. The console and export come later, when you need them.",
     rows: [
       {
         title: "From install to there",
@@ -158,7 +158,7 @@ const journey: Record<Lang, Spec> = {
           { label: "Install", note: "one command", mark: "pass" },
           { label: "Connect a host", note: "done by the installer", mark: "pass" },
           { label: "Open the host", note: "the name is in the status bar", mark: "end" },
-          { label: "Dashboard", note: "see what is remembered", mark: "later" },
+          { label: "Console", note: "see what is remembered", mark: "later" },
           { label: "Export", note: "take it with you", mark: "later" },
         ],
       },

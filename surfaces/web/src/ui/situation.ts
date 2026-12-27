@@ -141,7 +141,7 @@ export function unreachableSituation(retry: () => void): HTMLElement {
     tone: "amber",
     word: "联系不上",
     title: "联系不上本机的后台程序",
-    body: "管理页的每一页都从它读取。它没有在运行，或者刚刚被重启。启动之后这一页会自己读出来。",
+    body: "控制台的每一页都从它读取。它没有在运行，或者刚刚被重启。启动之后这一页会自己读出来。",
     command: { label: "在终端启动它：", text: "glit up" },
     action: { label: "重试", run: retry },
   });
@@ -154,7 +154,7 @@ export function notReadySituation(error: SeaError, retry: () => void): HTMLEleme
     tone: "amber",
     word: "接口未就绪",
     title: "这个后台程序还不提供这一页的内容",
-    body: "页面已经连上它，本机握手也通过了，但它不认识这一页要用的读取方法。通常是后台程序的版本比管理页旧。",
+    body: "页面已经连上它，本机握手也通过了，但它不认识这一页要用的读取方法。通常是后台程序的版本比控制台旧。",
     steps: [
       { title: "升级", text: "把 GleanIt 升级到最新版本。" },
       { title: "重启后台程序", text: "在终端先运行 glit down，再运行 glit up。" },

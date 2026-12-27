@@ -1,7 +1,7 @@
 import type { Lang } from "~/i18n/core";
 
 /** 文档里可以放进正文的图（app/diagrams/ 里各有宽、窄两版）。 */
-export type FigureId = "journey" | "installer" | "session" | "governance" | "topology" | "levels" | "export";
+export type FigureId = "journey" | "installer" | "session" | "console" | "topology" | "levels" | "export";
 
 export type RailCell = {
   num?: string;

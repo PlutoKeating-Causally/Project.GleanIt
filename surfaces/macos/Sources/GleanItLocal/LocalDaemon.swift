@@ -105,7 +105,7 @@ public struct LocalDaemon: Sendable {
     }
 }
 
-/// 离现在多久，写法与管理页一致。
+/// 离现在多久，写法与控制台一致。
 public func ago(_ ms: UInt64, now: Date = Date(), calendar: Calendar = .current) -> String {
     let then = Date(timeIntervalSince1970: Double(ms) / 1000)
     let elapsed = now.timeIntervalSince(then)

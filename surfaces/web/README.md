@@ -1,12 +1,12 @@
-# `surfaces/web`：网页版管理页
+# `surfaces/web`：网页版控制台
 
 用来看他是谁、他记得什么，也能改往事、管设备。想和他聊天，打开编程工具。
 
-规范在 [`docs/GOVERNANCE_SURFACE.md`](../../docs/GOVERNANCE_SURFACE.md)：用户来这里要什么、三栏版面、每一页的结构、与后台程序的接口。视觉语言只有一份，在 [`packages/design-system`](../../packages/design-system)；这里不带任何样式，也不重述数值。
+规范在 [`docs/CONSOLE.md`](../../docs/CONSOLE.md)：用户来这里要什么、三栏版面、每一页的结构、与后台程序的接口。视觉语言只有一份，在 [`packages/design-system`](../../packages/design-system)；这里不带任何样式，也不重述数值。
 
 TypeScript（`strict`、`noUncheckedIndexedAccess`、无裸 `any`），原生 DOM，无框架，无远程依赖。页面由本机 `gleanitd` 同源托管，`glit open` 打开。
 
-导航旁的日月图标按钮在原页切换 `dark | morning`，默认深色；选择只保存在管理页的浏览器来源下，和官网互不影响。首屏脚本 `assets/theme.js` 在样式前恢复选择，并把旧命名空间里的 `light` 首次读取后迁移为 `morning`。晨光只替换调色变量，版式与控件几何保持不变；系统外观不会覆盖显式选择。字体与许可随包离线提供；背景是纯底色，没有光效层。
+导航旁的日月图标按钮在原页切换 `dark | morning`，默认深色；选择只保存在控制台的浏览器来源下，和官网互不影响。首屏脚本 `assets/theme.js` 在样式前恢复选择，并把旧命名空间里的 `light` 首次读取后迁移为 `morning`。晨光只替换调色变量，版式与控件几何保持不变；系统外观不会覆盖显式选择。字体与许可随包离线提供；背景是纯底色，没有光效层。
 
 配色、字体与字标按 eWave 产品家族定稿（见设计系统 README 的「产品家族统一」）：深色底 `#161827`、身份色 `#9097F5`，晨光底 `#F6F5F1`、身份色 `#4950C2`；Sora 加 Noto Sans SC（中文用系统里的 Noto）。导航顶上的品牌是「标志＋字标」：标志来自仓库根的 `design/brand/`，字标「Glean」身份色、「It」文字色。
 

@@ -6,7 +6,7 @@ cd "$(dirname "$0")/../.."
 files=(
   README.md
   docs/USER_SCENARIOS.md
-  docs/GOVERNANCE_SURFACE.md
+  docs/CONSOLE.md
   website/app/routes/docs/in-host/i18n.ts
   packages/harness-enhancers/claude-code-plugin/README.md
   packages/harness-enhancers/opencode-plugin/README.md

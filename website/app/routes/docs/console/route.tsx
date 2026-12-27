@@ -5,5 +5,5 @@ import { messages } from "./i18n";
 export const meta = ({ location }: { location: { pathname: string } }) => docMeta(messages, location);
 
 export default function Page() {
-  return <DocPage path="/docs/guide/governance" messages={messages} />;
+  return <DocPage path="/docs/guide/console" messages={messages} />;
 }

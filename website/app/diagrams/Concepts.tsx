@@ -1,9 +1,9 @@
 import type { Lang } from "~/i18n/core";
 import { Bar, Box, Canvas, Corners, Node, Rule, T, Trace, Wire, ink, line } from "./kit";
 
-/* ── 仪表盘：线框 ──────────────────────────────── */
+/* ── 控制台：线框 ──────────────────────────────── */
 
-type GovernanceLabels = {
+type ConsoleLabels = {
   aria: string;
   pages: string[];
   lines: string;
@@ -12,29 +12,29 @@ type GovernanceLabels = {
   note: string;
 };
 
-const governance: Record<Lang, GovernanceLabels> = {
+const consolePage: Record<Lang, ConsoleLabels> = {
   zh: {
-    aria: "线框示意：仪表盘。左侧是九页——总览、他、我、我们、往事、底线、工具、设备、记录。右侧是内容；他自己立下的底线用冰蓝角标框出，旁边写着他为什么这么定。整个界面没有聊天框。",
+    aria: "线框示意：控制台。左侧是九页——总览、他、我、我们、往事、底线、工具、设备、记录。右侧是内容；他自己立下的底线用冰蓝角标框出，旁边写着他为什么这么定。整个界面没有聊天框。",
     pages: ["总览", "他", "我", "我们", "往事", "底线", "工具", "设备", "记录"],
     lines: "底线",
     signed: "他自己写的",
     why: "为什么",
-    note: "仪表盘",
+    note: "控制台",
   },
   en: {
-    aria: "Wireframe: the dashboard. Nine pages on the left: Overview, Agent, Me, Us, Memories, Bottom lines, Hosts, Devices, Records. Content on the right; the bottom lines your agent wrote are framed with ice corner marks, with the reason beside them. There is no chat box anywhere.",
+    aria: "Wireframe: the console. Nine pages on the left: Overview, Agent, Me, Us, Memories, Bottom lines, Hosts, Devices, Records. Content on the right; the bottom lines your agent wrote are framed with ice corner marks, with the reason beside them. There is no chat box anywhere.",
     pages: ["Overview", "Agent", "Me", "Us", "Memories", "Bottom lines", "Hosts", "Devices", "Records"],
     lines: "Bottom lines",
     signed: "in its own words",
     why: "Why",
-    note: "dashboard",
+    note: "console",
   },
 };
 
-export function GovernanceWide({ lang }: { lang: Lang }) {
-  const t = governance[lang];
+export function ConsoleWide({ lang }: { lang: Lang }) {
+  const t = consolePage[lang];
   return (
-    <Canvas id="governance-wide" w={760} h={360} label={t.aria}>
+    <Canvas id="console-wide" w={760} h={360} label={t.aria}>
       <line x1="168.5" y1="0" x2="168.5" y2="360" stroke={line.edge} />
       <rect x="12" y="24" width="144" height="30" fill={ink.white} fillOpacity="0.06" />
       <line x1="12.75" y1="24" x2="12.75" y2="54" stroke={ink.white} strokeWidth="1.5" />
@@ -68,10 +68,10 @@ export function GovernanceWide({ lang }: { lang: Lang }) {
   );
 }
 
-export function GovernanceCompact({ lang }: { lang: Lang }) {
-  const t = governance[lang];
+export function ConsoleCompact({ lang }: { lang: Lang }) {
+  const t = consolePage[lang];
   return (
-    <Canvas id="governance-compact" w={360} h={410} label={t.aria}>
+    <Canvas id="console-compact" w={360} h={410} label={t.aria}>
       <line x1="12.75" y1="20" x2="12.75" y2="46" stroke={ink.white} strokeWidth="1.5" />
       <text x="22" y="38" fontFamily="var(--gleanit-font-sans)" fontSize="11.5">
         {t.pages.map((page, i) => (

@@ -27,7 +27,7 @@ pub struct Words {
 static ZH: Words = Words {
     theme: "切换深色与浅色",
     intro: "他在这台电脑上，打开你的编程工具就能说话。",
-    open: "打开管理页",
+    open: "打开控制台",
     opened: "已经在浏览器里打开。",
     no_glit: "没有找到 glit，重新安装 GleanIt 再试。",
     not_kept: "外观已切换，但无法在重启后保留。",
@@ -223,7 +223,7 @@ impl Lang {
         }
     }
 
-    /// 离现在多久，写法与管理页一致。`offset_ms` 是本地时间比世界时快多少。
+    /// 离现在多久，写法与控制台一致。`offset_ms` 是本地时间比世界时快多少。
     #[must_use]
     pub fn ago(self, then_ms: i64, now_ms: i64, offset_ms: i64) -> String {
         const MINUTE: i64 = 60_000;

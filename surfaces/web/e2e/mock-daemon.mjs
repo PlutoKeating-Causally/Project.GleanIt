@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// 假守护进程：按 docs/GOVERNANCE_SURFACE.md 第 3 节的契约应答二十一个 `sea_*` 方法。
+// 假守护进程：按 docs/CONSOLE.md 第 3 节的契约应答二十一个 `sea_*` 方法。
 // - 静态托管 surfaces/web/dist（与 gleanitd 同源的语义：同一个端口既是页面也是接口）
 // - GET /health、POST /auth/local（必须带同源 Origin）、POST /rpc（Bearer 会话令牌）
 // - 写操作真的改变内存里的数据，界面的就地更新因此可以被测到
@@ -182,7 +182,7 @@ const SOURCES = [
   { kind: "sayit", label: "来自你在 SayIt 里说的话", by: "import" },
   { kind: "host", label: "他在 OpenCode 里记下的", by: "arbiter" },
   { kind: "import", label: "你带进来的笔记（批次 b-1）", by: "import" },
-  { kind: "owner", label: "你在管理页写下的", by: "owner" },
+  { kind: "owner", label: "你在控制台写下的", by: "owner" },
 ];
 
 function excerpt(text, max = 20) {
@@ -307,7 +307,7 @@ function buildFull(now) {
       muted: false,
       untrusted: false,
       by_owner,
-      source: by_owner ? { kind: "owner", label: "你在管理页写下的" } : { kind: "host", label: "他在 Claude Code 里记下的" },
+      source: by_owner ? { kind: "owner", label: "你在控制台写下的" } : { kind: "host", label: "他在 Claude Code 里记下的" },
       supersedes: null,
       history,
     });
@@ -884,7 +884,7 @@ const METHODS = {
       muted: false,
       untrusted: false,
       by_owner: true,
-      source: { kind: "owner", label: "你在管理页写下的" },
+      source: { kind: "owner", label: "你在控制台写下的" },
       supersedes: null,
       history: [{ at_ms, action: "created", by: "owner" }],
     });
@@ -902,7 +902,7 @@ const METHODS = {
         text,
         layer: "SELF_SOFT",
         since_ms: Date.now(),
-        source: { kind: "owner", label: "你在管理页写下的" },
+        source: { kind: "owner", label: "你在控制台写下的" },
       },
     ];
     audit("自述", excerpt(text, 28));

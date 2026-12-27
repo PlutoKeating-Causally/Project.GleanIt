@@ -198,7 +198,7 @@ pub fn access_of(glit_home: &Path, host: &str) -> HostAccess {
     }
 }
 
-/// 出现过、不在 `glit connect` 名单里的 agent，管理页也要列出来。
+/// 出现过、不在 `glit connect` 名单里的 agent，控制台也要列出来。
 #[must_use]
 pub fn other_hosts(glit_home: &Path) -> Vec<String> {
     load(glit_home)
@@ -234,7 +234,7 @@ pub fn change_access(
     Ok(changed)
 }
 
-/// 第一次见到一个认不出的 agent：记下来，好让用户在管理页上看到并拨开关。
+/// 第一次见到一个认不出的 agent：记下来，好让用户在控制台上看到并拨开关。
 pub(crate) fn note_stranger(glit_home: &Path, host: &str) -> Result<()> {
     if KNOWN_HOSTS.contains(&host) {
         return Ok(());

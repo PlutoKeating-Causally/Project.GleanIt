@@ -46,10 +46,10 @@ export const DOC_NAV: DocEntry[] = [
     summary: { zh: "日常的六件事，各是一句话。", en: "Six everyday things, one sentence each." },
   },
   {
-    path: "/docs/guide/governance",
-    dir: "governance",
+    path: "/docs/guide/console",
+    dir: "console",
     section: "guide",
-    label: { zh: "仪表盘", en: "Dashboard" },
+    label: { zh: "控制台", en: "Console" },
     summary: { zh: "看看他是谁、记得什么，改掉记错的事。", en: "See who your agent is and what it remembers, and fix what is wrong." },
   },
   {

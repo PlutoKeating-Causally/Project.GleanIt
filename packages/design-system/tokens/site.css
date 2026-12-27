@@ -1,5 +1,5 @@
 /* 官网的取值：奶油纸做底，靛蓝墨写字，稻草金点缀；收尾与首屏铺深靛蓝墙纸。
-   只由官网在 styles.css 之后加载，连同下面对 morning 中性色的替换；管理页不受影响。 */
+   只由官网在 styles.css 之后加载，连同下面对 morning 中性色的替换；控制台不受影响。 */
 html[data-theme="morning"] {
   --gleanit-site-bg: #f7f3ea;
   --gleanit-site-ink: #262a45;

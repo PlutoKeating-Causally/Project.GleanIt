@@ -1,6 +1,6 @@
 #![forbid(unsafe_code)]
 
-//! 九页：总览是进来的第一眼，其余八页各回答一个问题（`docs/GOVERNANCE_SURFACE.md` 第 1 节）。
+//! 九页：总览是进来的第一眼，其余八页各回答一个问题（`docs/CONSOLE.md` 第 1 节）。
 
 /// 九个视图的键，顺序即导航顺序。
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]

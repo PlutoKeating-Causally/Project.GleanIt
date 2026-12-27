@@ -1,6 +1,6 @@
 #![forbid(unsafe_code)]
 
-//! 管理页与守护进程之间的接口（`docs/GOVERNANCE_SURFACE.md` 第 3 节）。
+//! 控制台与守护进程之间的接口（`docs/CONSOLE.md` 第 3 节）。
 //!
 //! 单脊柱持有者：这里只经本机认证 IPC（`gleanit_daemon::IpcClient`）调用 `sea_*` 方法，
 //! 进程内绝不打开 `spine.sqlite`。守护进程每次启动都会换令牌与端口，所以每次调用都现读
@@ -21,7 +21,7 @@ use gleanit_daemon::{IpcClient, IpcRequest, IpcResponse};
 use gtk::{gio, glib};
 use gtk4 as gtk;
 
-/// 读取与写入的时限：管理页是本机调用，超过它就当作联系不上。
+/// 读取与写入的时限：控制台是本机调用，超过它就当作联系不上。
 const CALL_TIMEOUT: Duration = Duration::from_secs(8);
 /// 带口令的写（吊销）要做 Argon2id：多给些时间。
 const PASSPHRASE_CALL_TIMEOUT: Duration = Duration::from_secs(45);

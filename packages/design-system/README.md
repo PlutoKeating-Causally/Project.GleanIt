@@ -4,7 +4,7 @@
 
 正式产品入口是 Linux 上的 `glit`、`gleanitd` 与 Coding Agent 宿主接入；官网、回环 Web 与 Linux GTK 只提供安装说明和低频治理，不承担对话、模型调用或远程明文数据访问。
 
-官网与本机治理面共享 `styles.css`、本地字体、光效和 `scripts/theme.js`。外观选择只有 `dark | morning`，默认 `dark`；用户显式选择后，系统外观不会覆盖。旧版本存下的 `light` 只在首次读取时作为 `morning` 的别名并立即改写。官网、回环治理 Web 的浏览器来源及 Linux GTK 的桌面配置互不共享偏好。下文描述默认的深色主题；2026-12-12 起配色、字体与字标统一到 eWave 产品家族定稿（见下文「产品家族统一」）。
+官网与本机控制台共享 `styles.css`、本地字体、光效和 `scripts/theme.js`。外观选择只有 `dark | morning`，默认 `dark`；用户显式选择后，系统外观不会覆盖。旧版本存下的 `light` 只在首次读取时作为 `morning` 的别名并立即改写。官网、本机控制台 的浏览器来源及 Linux GTK 的桌面配置互不共享偏好。下文描述默认的深色主题；2026-12-12 起配色、字体与字标统一到 eWave 产品家族定稿（见下文「产品家族统一」）。
 
 来源锁定 `profile-readme@bee7e7bd17dbdf5f2da674034c3d5265c735d0a2`，目录 `Quetzalcoatl design system/` 的 Git tree 摘要 `e08476f2e00d3a63790d2c29d8abe52e56b11964`。产品组件、复制控件、主题偏好与原生映射随 GleanIt 提交版本锁定；回退基线 `15a0a82a`。见[逐面验收用例](THEME-QA.md)。
 
@@ -14,7 +14,7 @@
 
 ## 发布来源清单
 
-Git tree object ID `e08476f2e00d3a63790d2c29d8abe52e56b11964` 是 Git 对象 ID，不是 SHA-256。2026-11-28 的历史导入提交是 `52c6cd5b3e49cf34481a4f807ae0a9dfe65a484b`；发布来源仍是完整的 `bee7e7bd17dbdf5f2da674034c3d5265c735d0a2`。当前 GleanIt 制品明确包含产品例外：`components/components.css`、`styles.css`、`tokens/base.css`、`tokens/colors.css`、`tokens/optics.css` 是治理面扩展，`scripts/theme.js` 与 `tokens/product.css` 是新增产品文件。其余列出的上游文件保持获批字节。2026-12-12 按 eWave 产品家族定稿统一配色、字体与字标，`components/components.css`、`tokens/colors.css`、`tokens/morning.css`、`tokens/optics.css`、`tokens/product.css`、`tokens/typography.css` 随之改动，`fileSetSha256` 与 `SHA256SUMS` 已重算；上游 `tokens/morning.css` 与 `tokens/typography.css` 因此也成为产品例外。2026-12-26 `components/components.css` 的 `.gleanit-deflist dd` 加 `position: relative`（开关里看不见的勾选框以它定位，不再把页面撑长），摘要随之重算。2026-12-27 新增 `tokens/site.css`，是官网自己的一组取值。下面的 `fileSetSha256` 锁定含这些已记录例外的本地发布制品，按排序后的 `path\0sha256\n` 行计算。
+Git tree object ID `e08476f2e00d3a63790d2c29d8abe52e56b11964` 是 Git 对象 ID，不是 SHA-256。2026-11-28 的历史导入提交是 `52c6cd5b3e49cf34481a4f807ae0a9dfe65a484b`；发布来源仍是完整的 `bee7e7bd17dbdf5f2da674034c3d5265c735d0a2`。当前 GleanIt 制品明确包含产品例外：`components/components.css`、`styles.css`、`tokens/base.css`、`tokens/colors.css`、`tokens/optics.css` 是控制台扩展，`scripts/theme.js` 与 `tokens/product.css` 是新增产品文件。其余列出的上游文件保持获批字节。2026-12-12 按 eWave 产品家族定稿统一配色、字体与字标，`components/components.css`、`tokens/colors.css`、`tokens/morning.css`、`tokens/optics.css`、`tokens/product.css`、`tokens/typography.css` 随之改动，`fileSetSha256` 与 `SHA256SUMS` 已重算；上游 `tokens/morning.css` 与 `tokens/typography.css` 因此也成为产品例外。2026-12-26 `components/components.css` 的 `.gleanit-deflist dd` 加 `position: relative`（开关里看不见的勾选框以它定位，不再把页面撑长），摘要随之重算。2026-12-27 新增 `tokens/site.css`，是官网自己的一组取值。下面的 `fileSetSha256` 锁定含这些已记录例外的本地发布制品，按排序后的 `path\0sha256\n` 行计算。
 
 <!-- design-source-v1 -->
 ```json
@@ -145,7 +145,7 @@ GleanIt 是家族里的深色产品。定稿只规定下面几项，其余版式
 - **标志：** 卷起的浪在蓝紫色日食前（产品家族复古未来标志），源文件与位图见仓库根的 `design/brand/`。
 - **状态：** 不用状态圆点。状态词是等宽文字，中性用次要色，需要人的用琥珀；导航旁的信号是琥珀短词。
 - **官网：** 页头、首屏与收尾卡用深靛蓝，带一点身份色的光；正文用浅底，卡片再亮一档。取值只在 `tokens/site.css`。
-- **背景：** 治理面是纯底色，不放光学地平线，也不放橙、紫锥形光与暖色光带（原 `tokens/dusk.css` 已删）；层次只靠分隔线与留白。`.gleanit-optical-horizon` 只留给本目录 `Showcase.html` 演示原始光学。
+- **背景：** 控制台是纯底色，不放光学地平线，也不放橙、紫锥形光与暖色光带（原 `tokens/dusk.css` 已删）；层次只靠分隔线与留白。`.gleanit-optical-horizon` 只留给本目录 `Showcase.html` 演示原始光学。
 
 身份色沿用历史 token 名 `--gleanit-ice`（信号「已验证、激活、焦点」），字标另有别名 `--gleanit-identity`。琥珀 `#E5A03D` 仍是唯一的提醒色。
 
@@ -293,7 +293,7 @@ GleanIt 是家族里的深色产品。定稿只规定下面几项，其余版式
 
 ## 使用
 
-本仓库的官网（`website/`）与各端治理面（`surfaces/`）直接从本目录引入 tokens、组件与字体，不另存副本；原生端（GTK、SwiftUI、Windows）按同一套 token 数值落到各自的样式层。
+本仓库的官网（`website/`）与各端控制台（`surfaces/`）直接从本目录引入 tokens、组件与字体，不另存副本；原生端（GTK、SwiftUI、Windows）按同一套 token 数值落到各自的样式层。
 
 ```html
 <link rel="stylesheet" href="styles.css" />
@@ -312,4 +312,4 @@ GleanIt 是家族里的深色产品。定稿只规定下面几项，其余版式
 
 - 光谱字标的色带位置按 Sora 的字形度量写死，换字体必须重新测量 `--gleanit-wm-top` 与 `--gleanit-wm-band`。
 - 只打包了 Latin 子集字体；生产环境请使用 `@fontsource/sora` 与 `@fontsource/jetbrains-mono` 以获得完整子集。
-- 来源网站没有表单与对话框。治理面补充定义了字段 `.gleanit-field`、单行与多行输入框（`.gleanit-input`、`.gleanit-input.is-multiline`）、口令框 `.gleanit-input.is-secret`、确认对话框 `.gleanit-dialog` 与刻度滑杆 `.gleanit-scale`（见 `guidelines/components.md` 的「应用组件」）；复选框、开关与下拉仍未定义，需要时按本文的原则新增并回写到这里。
+- 来源网站没有表单与对话框。控制台补充定义了字段 `.gleanit-field`、单行与多行输入框（`.gleanit-input`、`.gleanit-input.is-multiline`）、口令框 `.gleanit-input.is-secret`、确认对话框 `.gleanit-dialog` 与刻度滑杆 `.gleanit-scale`（见 `guidelines/components.md` 的「应用组件」）；复选框、开关与下拉仍未定义，需要时按本文的原则新增并回写到这里。

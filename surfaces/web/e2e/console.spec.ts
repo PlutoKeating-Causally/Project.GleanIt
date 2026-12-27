@@ -1,6 +1,6 @@
 import { expect, test, type APIRequestContext, type Page } from "@playwright/test";
 
-// 管理页在真实 Chromium 里的验收：假守护进程按契约应答，写操作真的改它内存里的数据。
+// 控制台在真实 Chromium 里的验收：假守护进程按契约应答，写操作真的改它内存里的数据。
 
 const PASSPHRASE = "mock-passphrase";
 const VIEWS = ["", "self", "user", "us", "memories", "baseline", "hosts", "devices", "audit"] as const;

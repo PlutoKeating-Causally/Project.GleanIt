@@ -92,7 +92,7 @@ const HOST_ONLY_SUBCOMMANDS: &[&str] = &["hook", "mcp", "statusline"];
 ///
 /// 钩子和模型能执行的命令是同一个系统用户，模型可以自己调钩子冒充用户说话。
 /// 这里只是第一道闸（挡住顺手而为的冒充）；真正的限制是：以本人名义的改动还要和对话记录核对，
-/// 并且最高只能写到「关于我」这一层，底线只能在管理页里签。
+/// 并且最高只能写到「关于我」这一层，底线只能在控制台里签。
 #[must_use]
 pub fn command_calls_host_only_entry(command: &str) -> bool {
     let cleaned: String = command

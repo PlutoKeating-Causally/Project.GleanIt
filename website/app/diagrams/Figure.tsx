@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import type { Lang } from "~/i18n/core";
 import type { FigureId } from "~/lib/content";
-import { ExportCompact, ExportWide, GovernanceCompact, GovernanceWide, LevelsCompact, LevelsWide, TopologyCompact, TopologyWide } from "./Concepts";
+import { ExportCompact, ExportWide, ConsoleCompact, ConsoleWide, LevelsCompact, LevelsWide, TopologyCompact, TopologyWide } from "./Concepts";
 import { TrajectoryCompact, TrajectoryWide } from "./Trajectory";
 
 /**
@@ -24,8 +24,8 @@ export function FigureById({ id, lang }: { id: FigureId; lang: Lang }) {
     case "installer":
     case "session":
       return <Figure wide={<TrajectoryWide id={id} lang={lang} />} compact={<TrajectoryCompact id={id} lang={lang} />} />;
-    case "governance":
-      return <Figure wide={<GovernanceWide lang={lang} />} compact={<GovernanceCompact lang={lang} />} />;
+    case "console":
+      return <Figure wide={<ConsoleWide lang={lang} />} compact={<ConsoleCompact lang={lang} />} />;
     case "topology":
       return <Figure wide={<TopologyWide lang={lang} />} compact={<TopologyCompact lang={lang} />} />;
     case "levels":

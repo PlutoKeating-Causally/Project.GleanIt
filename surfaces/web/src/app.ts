@@ -1,4 +1,4 @@
-// 管理页的骨架：三栏，各有固定职责，从不互换。
+// 控制台的骨架：三栏，各有固定职责，从不互换。
 //   左：导航——八页的入口，每个入口旁可以有一个信号点；上方是守护进程联系不上时的那一行。
 //   中：正文——当前页。
 //   右：出处——当前选中条目的来历；没有选中时是这一页的一句话说明。
@@ -86,7 +86,7 @@ export function navSignals(overview: SeaOverview | null): Partial<Record<ViewKey
   return signals;
 }
 
-export class GovernanceApp {
+export class ConsoleApp {
   readonly #root: HTMLElement;
   readonly #api: SeaApi;
   readonly #now: () => number;

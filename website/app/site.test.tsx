@@ -17,8 +17,8 @@ import Devices from "./routes/docs/devices/route";
 import { messages as devicesMessages } from "./routes/docs/devices/i18n";
 import Export from "./routes/docs/export/route";
 import { messages as exportMessages } from "./routes/docs/export/i18n";
-import Governance from "./routes/docs/governance/route";
-import { messages as governanceMessages } from "./routes/docs/governance/i18n";
+import ConsoleDoc from "./routes/docs/console/route";
+import { messages as consoleMessages } from "./routes/docs/console/i18n";
 import InHost from "./routes/docs/in-host/route";
 import { messages as inHostMessages } from "./routes/docs/in-host/i18n";
 import DocsIndex, { meta as docsMeta } from "./routes/docs/index/route";
@@ -38,7 +38,7 @@ const DOC_PAGES: Record<string, { Page: ComponentType; messages: Messages }> = {
   "/docs/start/install": { Page: Install, messages: installMessages },
   "/docs/start/connect": { Page: Connect, messages: connectMessages },
   "/docs/guide/in-host": { Page: InHost, messages: inHostMessages },
-  "/docs/guide/governance": { Page: Governance, messages: governanceMessages },
+  "/docs/guide/console": { Page: ConsoleDoc, messages: consoleMessages },
   "/docs/guide/devices": { Page: Devices, messages: devicesMessages },
   "/docs/guide/export": { Page: Export, messages: exportMessages },
   "/docs/guide/trust": { Page: Trust, messages: trustMessages },
@@ -357,7 +357,6 @@ describe("design system hard rules", () => {
 describe("copy matches the product", () => {
   const banned: [string, RegExp][] = [
     ["a chat command", /glit chat/i],
-    ["a web console", /控制台|\bconsole\b/i],
     ["an API key prompt", /API\s?Key/i],
     ["the three densities", /三档|陪伴|工作台|检视|\bCompanion\b|\bWorkbench\b|\bInspector\b|densit/i],
     ["mobile clients", /\biOS\b|\bAndroid\b|\biPhone\b|\biPad\b/i],

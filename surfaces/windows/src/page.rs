@@ -405,7 +405,7 @@ mod tests {
         page.hear(Told::Sent(Err(Trouble::Unreachable)));
         assert_eq!(
             said(&page),
-            "切换深色与浅色\n他在这台电脑上，打开你的编程工具就能说话。\n打开管理页\n\n"
+            "切换深色与浅色\n他在这台电脑上，打开你的编程工具就能说话。\n打开控制台\n\n"
         );
     }
 

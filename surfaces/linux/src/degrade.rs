@@ -22,7 +22,7 @@ pub const UNREACHABLE_TITLE: &str = "联系不上本机的后台程序";
 
 /// 整页读不出来时的说明。
 pub const UNREACHABLE_BODY: &str =
-    "管理页的每一页都从它读取。它没有在运行，或者刚刚被重启。启动之后这一页会自己读出来。";
+    "控制台的每一页都从它读取。它没有在运行，或者刚刚被重启。启动之后这一页会自己读出来。";
 
 /// 一段给人看的降级说明。
 #[derive(Clone, Debug, PartialEq, Eq)]

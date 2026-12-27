@@ -1,6 +1,6 @@
-# Linux 桌面版管理页（`surfaces/linux`）
+# Linux 桌面版控制台（`surfaces/linux`）
 
-`gleanit-desktop` 是管理页的 Linux 原生版本：GTK4 + 动态链接 `libadwaita-1`。页、动作与状态和网页版一致，规范见 [`docs/GOVERNANCE_SURFACE.md`](../../docs/GOVERNANCE_SURFACE.md)。
+`gleanit-desktop` 是控制台的 Linux 原生版本：GTK4 + 动态链接 `libadwaita-1`。页、动作与状态和网页版一致，规范见 [`docs/CONSOLE.md`](../../docs/CONSOLE.md)。
 
 它目前不在安装包里，需要从源码构建。平时用 `glit open` 打开网页版就够了。
 

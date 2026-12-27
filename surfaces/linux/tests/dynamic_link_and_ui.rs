@@ -1,7 +1,7 @@
 #![forbid(unsafe_code)]
 #![allow(clippy::expect_used, clippy::unwrap_used, clippy::panic)]
 
-//! 管理页验收测试：Linux 纯原生桌面端的 ELF 动态链接合规，以及没有聊天框的管理页——
+//! 控制台验收测试：Linux 纯原生桌面端的 ELF 动态链接合规，以及没有聊天框的控制台——
 //! 九页都能从真实守护进程读出、没有给他发一句话的输入框、守护进程不在线时整页保留上一次的内容、
 //! 写动作（改、不主动提、抹除、迎合）真的落到守护进程、token 与样式层不漂移。
 //! GTK 必须跑在进程主线程里，所以每个需要窗口的用例都由父测试以 `xvfb` 子进程驱动。
@@ -592,12 +592,12 @@ fn public_brand_is_gleanit_and_internal_identifiers_stay() {
     );
     let ui = read("src/ui.rs");
     assert!(!ui.contains("spectrum"), "ui.rs 仍留着六色光谱字标");
-    let css = read("src/style/governance.css");
+    let css = read("src/style/console.css");
     let rule = css
         .split(".gleanit-wordmark {")
         .nth(1)
         .and_then(|rest| rest.split('}').next())
-        .expect("governance.css 缺少 .gleanit-wordmark");
+        .expect("console.css 缺少 .gleanit-wordmark");
     for required in [
         "font-family: \"Sora\"",
         "font-size: 18px;",
@@ -614,7 +614,7 @@ fn public_brand_is_gleanit_and_internal_identifiers_stay() {
     let pages = read("src/pages/mod.rs");
     assert!(
         pages.contains("把 GleanIt 升级到最新版本。"),
-        "管理页帮助文字仍在使用旧公开名"
+        "控制台帮助文字仍在使用旧公开名"
     );
 
     let desktop = read("resources/org.gleanit.Desktop.desktop");
@@ -1156,7 +1156,7 @@ fn bundled_fonts_are_present_with_their_licenses() {
 }
 
 // ---------------------------------------------------------------------------
-// 4. 管理页子进程探针（xvfb + 真实守护进程）
+// 4. 控制台子进程探针（xvfb + 真实守护进程）
 // ---------------------------------------------------------------------------
 
 fn find_named(root: &impl IsA<gtk::Widget>, name: &str) -> Option<gtk::Widget> {
@@ -2203,7 +2203,7 @@ fn governance_child_probe() {
         "contract-morning" => probe_contract(&out_path, true),
         other => serde_json::json!({ "ok": false, "error": format!("未知模式 {other}") }),
     };
-    fs::write(&out_path, report.to_string()).expect("写入管理页探针报告");
+    fs::write(&out_path, report.to_string()).expect("写入控制台探针报告");
 }
 
 /// 起真实守护进程并播种一片合成的海。
@@ -2276,7 +2276,7 @@ fn run_gov_child(
         .and_then(|raw| serde_json::from_slice(&raw).ok())
         .unwrap_or_else(|| {
             panic!(
-                "管理页探针没有写出报告: status={:?}\nstdout={}\nstderr={}",
+                "控制台探针没有写出报告: status={:?}\nstdout={}\nstderr={}",
                 output.status,
                 String::from_utf8_lossy(&output.stdout),
                 String::from_utf8_lossy(&output.stderr)
@@ -2295,7 +2295,7 @@ fn page_text<'a>(report: &'a serde_json::Value, slug: &str) -> &'a str {
     report["pages"][slug]["text"].as_str().unwrap_or_default()
 }
 
-/// 管理页里唯一允许存在的可编辑控件，以及它们各自的用途。
+/// 控制台里唯一允许存在的可编辑控件，以及它们各自的用途。
 /// 其中没有任何一个是「对他说一句话」。
 const ALLOWED_EDITABLES: [&str; 5] = [
     "memory-search",

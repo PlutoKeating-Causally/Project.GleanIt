@@ -1,12 +1,12 @@
-// 在 jsdom 里把管理页挂起来：一个替身守护进程、一个固定的「现在」、可选的窄屏。
+// 在 jsdom 里把控制台挂起来：一个替身守护进程、一个固定的「现在」、可选的窄屏。
 import { afterEach, vi } from "vitest";
-import { GovernanceApp } from "../src/app.js";
+import { ConsoleApp } from "../src/app.js";
 import { FakeApi, NOW } from "./fake_api.js";
 
 export interface Mounted {
   root: HTMLElement;
   api: FakeApi;
-  app: GovernanceApp;
+  app: ConsoleApp;
   main: HTMLElement;
   aside: HTMLElement;
   /** 换到另一页，等它读完。 */
@@ -19,7 +19,7 @@ export interface Mounted {
   alerted(): string;
 }
 
-const mounted: Array<{ app: GovernanceApp; root: HTMLElement }> = [];
+const mounted: Array<{ app: ConsoleApp; root: HTMLElement }> = [];
 
 afterEach(() => {
   for (const { app, root } of mounted.splice(0)) {
@@ -53,7 +53,7 @@ export async function mount(
   const root = document.createElement("div");
   root.id = "app";
   document.body.append(root);
-  const app = new GovernanceApp(root, {
+  const app = new ConsoleApp(root, {
     api,
     now: () => NOW,
     narrow: () => options.narrow ?? false,

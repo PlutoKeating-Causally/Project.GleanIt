@@ -156,7 +156,7 @@ export function fullFixture(): Fixture {
         layer: "USER_PREF",
         topic: null,
         by_owner: true,
-        source: { kind: "owner", label: "你在管理页写下的" },
+        source: { kind: "owner", label: "你在控制台写下的" },
       }),
     ],
     facts: [
@@ -495,7 +495,7 @@ export class FakeApi implements SeaApi {
       const id = `new-${this.#seq + 1}`;
       const written = memory(id, text, 0, {
         by_owner: true,
-        source: { kind: "owner", label: "你在管理页写下的" },
+        source: { kind: "owner", label: "你在控制台写下的" },
         history: [{ at_ms: NOW, action: "created", by: "owner" }],
       });
       if (about === "us") this.data.us.moments.unshift(written);
@@ -515,7 +515,7 @@ export class FakeApi implements SeaApi {
           text: about,
           layer: "SELF_SOFT",
           since_ms: NOW,
-          source: { kind: "owner", label: "你在管理页写下的" },
+          source: { kind: "owner", label: "你在控制台写下的" },
         },
       ];
       return this.data.self;

@@ -4,7 +4,7 @@ use std::process::{Command, Stdio};
 /// 托盘能执行的全部动作。退出只结束托盘进程，守护进程保持原状。
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum TrayAction {
-    OpenGovernance,
+    OpenConsole,
     StartDaemon,
     StopDaemon,
     QuitTray,
@@ -66,7 +66,7 @@ pub fn run_glit(glit: &Path, args: &[&str]) -> Result<(), String> {
 
 pub fn perform(action: TrayAction, glit: &Path) -> Result<(), String> {
     match action {
-        TrayAction::OpenGovernance => run_glit(glit, &["open"]),
+        TrayAction::OpenConsole => run_glit(glit, &["open"]),
         TrayAction::StartDaemon => run_glit(glit, &["up"]),
         TrayAction::StopDaemon => run_glit(glit, &["down"]),
         TrayAction::QuitTray => Ok(()),

@@ -1,7 +1,7 @@
 # GleanIt 架构
 
 本文描述 4.3.0 源码里已经存在的部分。线格式与端点见 [PROTOCOL.md](PROTOCOL.md)，安全边界见
-[SECURITY.md](SECURITY.md)，管理页规范见 [GOVERNANCE_SURFACE.md](GOVERNANCE_SURFACE.md)。
+[SECURITY.md](SECURITY.md)，控制台规范见 [CONSOLE.md](CONSOLE.md)。
 
 命令行是 `glit`，后台程序是 `gleanitd`，数据目录由 `GLEANIT_HOME` 决定（POSIX 默认 `~/.gleanit`）。
 密码学域标签里的 `quetzalcoatl/` 前缀是线格式的一部分，改名会让已有的签名和密文失效。
@@ -23,7 +23,7 @@
 | L0 记录与密码学 | 事件、时钟、密文包、根密钥、设备名册 | `crates/gleanit-types`、`crates/gleanit-crypto`、`crates/gleanit-spine` |
 | L1 良知与执行 | 重放、自动判断、召回、权限、沙箱、验收 | `crates/gleanit-ewave`、`crates/gleanit-kernel`、`crates/gleanit-sandbox` |
 | L2 设备互连 | 账号、名册、打洞、直连、同步 | `crates/gleanit-fabric` |
-| L3 后台程序与界面 | `gleanitd`、`glit`、编程工具接入、管理页、托盘 | `crates/gleanit-daemon`、`crates/gleanit-harness`、`surfaces/`、`packages/harness-enhancers/` |
+| L3 后台程序与界面 | `gleanitd`、`glit`、编程工具接入、控制台、托盘 | `crates/gleanit-daemon`、`crates/gleanit-harness`、`surfaces/`、`packages/harness-enhancers/` |
 
 `crates/gleanit-kernel/tests/blind_boundary.rs` 检查内核的依赖闭包和源码，不让上层模块与模型供应商进入内核。
 
@@ -40,10 +40,10 @@
 | `gleanit-sandbox-mxc` | Windows ProcessContainer 辅助进程 |
 | `gleanit-fabric` | WebRTC 数据通道、STUN、打洞、局域网发现、名册与钥匙交换 |
 | `gleanit-harness` | 编程工具发现与驱动、回环模型网关、后台任务的 MCP 桥 |
-| `gleanit-daemon` | `gleanitd`、`glit`、本机 IPC、管理页托管、编程工具会话 |
+| `gleanit-daemon` | `gleanitd`、`glit`、本机 IPC、控制台托管、编程工具会话 |
 | `gleanit-install` | 发布清单验签、下载、安装回执、自启动 |
 | `gleanit-tray` | 原生托盘 |
-| `gleanit-desktop` | Linux 管理页，位于 `surfaces/linux` |
+| `gleanit-desktop` | Linux 控制台，位于 `surfaces/linux` |
 
 云端元数据面是 `services/gleanit-api`，官网是 `website/`。
 
@@ -75,7 +75,7 @@ sequenceDiagram
 用户离开一段时间后，后台程序以非交互方式启动用户自己的编程工具回想最近的对话，模型给出的提议交给自动判断。
 送出去之前，姓名、电话、邮箱、证件号、地址和凭据先在本机换成占位，回答回来再还原，规格见 `spec/redaction.md`；
 认得出你的部分会先抹掉，你提到的别人的名字不会。用户词表读不懂就不送。
-上次送出去的原样留在本机，`glit reflect --show-sent` 或管理页「我」里能看。
+上次送出去的原样留在本机，`glit reflect --show-sent` 或控制台「我」里能看。
 一次回想只看得到一段相处，所以看法先记成「正在成形」（`leanings.rs`，只在本机），在几段相处里都看到以后才交给自动判断。
 `glit reflect` 可以立即运行一次。
 
@@ -142,8 +142,8 @@ sequenceDiagram
 | `SELF_CORE` | 70 | 自动判断：至少 5 条证据、3 段独立相处、跨 7 天，施压占比不超过 0.2，14 天冷却，2 个不同的回想模型 |
 | `RELATION` | 55 | 自动判断，有改动预算 |
 | `SELF_SOFT` | 50 | 名字与自述由 `myself` 写，其余由自动判断写，有改动预算 |
-| `USER_PREF` | 40 | 用户原话、管理页，或自动判断，有改动预算 |
-| `MEMORY` | 30 | 用户原话、导入、管理页，或自动判断 |
+| `USER_PREF` | 40 | 用户原话、控制台，或自动判断，有改动预算 |
+| `MEMORY` | 30 | 用户原话、导入、控制台，或自动判断 |
 | `CONTEXT` / `UNTRUSTED` | 10 / 0 | 只供参考 |
 
 `ConscienceArbiter` 依次检查：是否碰到 `ROOT` 或 `OPERATOR`、是否重复、端侧模型权限、来源上限、是否越级改写、
@@ -153,7 +153,7 @@ sequenceDiagram
 
 `ContextAssembler` 在会话开始时带入仲裁规则、免疫铁律、底线、部署约束、名字与自述、核心和偏好，
 每句话只带入相关往事。看得到哪几类、能不能写，按用户给每个工具拨的开关（`access.rs`），默认值见
-[管理页](GOVERNANCE_SURFACE.md#34-每个工具的开关)。用户的话碰到他的底线或看重的东西时，另附一段他自己的立场，
+[控制台](CONSOLE.md#34-每个工具的开关)。用户的话碰到他的底线或看重的东西时，另附一段他自己的立场，
 由他决定要不要说出不同意。
 
 **取名。** 至少 8 段相处、落在 6 个不同的日子、前后隔 14 天、知道 6 件关于用户的事，四条都满足才请他给自己取名
@@ -237,7 +237,7 @@ debug 构建设置 `GLEANIT_SYNC_DIAGNOSTIC=stages` 后，把同步阶段、计�
 
 ## 13. 后台程序与本机 IPC
 
-`gleanitd` 是一台机器上唯一的写入者。`glit`、托盘和 Linux 管理页都通过本机 IPC 调用它，浏览器管理页由它在回环地址上托管。
+`gleanitd` 是一台机器上唯一的写入者。`glit`、托盘和 Linux 控制台都通过本机 IPC 调用它，浏览器控制台由它在回环地址上托管。
 
 - POSIX 使用权限为 `0600` 的 Unix Domain Socket，同时监听回环 HTTP；Windows 使用回环 HTTP。
 - `run/daemon.json` 保存运行信息，`run/daemon.token` 保存访问令牌。
@@ -250,10 +250,10 @@ debug 构建设置 `GLEANIT_SYNC_DIAGNOSTIC=stages` 后，把同步阶段、计�
 
 ## 14. 界面
 
-- **管理页**：Web 版在 `surfaces/web`，Linux 原生版在 `surfaces/linux`。可以查看，可以修改、压下或抹除条目，
+- **控制台**：Web 版在 `surfaces/web`，Linux 原生版在 `surfaces/linux`。可以查看，可以修改、压下或抹除条目，
   亲手写一条「我们」，改自述，拨每个工具的开关，调整偏重与节律，移除设备。名字和底线只读。
-- **系统外壳**：`surfaces/macos` 登记自启、接上编程工具并打开管理页；Windows 的登记与接入由安装包做，`surfaces/windows` 的窗口与托盘打开管理页，托盘也能叫出窗口。
-- **托盘**：显示后台程序状态，可以启动、停止或打开管理页。
+- **系统外壳**：`surfaces/macos` 登记自启、接上编程工具并打开控制台；Windows 的登记与接入由安装包做，`surfaces/windows` 的窗口与托盘打开控制台，托盘也能叫出窗口。
+- **托盘**：显示后台程序状态，可以启动、停止或打开控制台。
 
 这些界面都没有聊天输入框。
 
@@ -262,7 +262,7 @@ debug 构建设置 `GLEANIT_SYNC_DIAGNOSTIC=stages` 后，把同步阶段、计�
 ```text
 crates/       Rust 核心、后台程序与命令行
 packages/     编程工具插件与设计系统
-surfaces/     管理页与系统外壳
+surfaces/     控制台与系统外壳
 services/     云端元数据与发行服务
 spec/vectors/ 跨语言测试向量
 scripts/      安装、发布与检查脚本

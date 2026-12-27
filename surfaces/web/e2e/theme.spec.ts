@@ -2,7 +2,7 @@ import { expect, test } from "@playwright/test";
 
 test.use({ colorScheme: "light", reducedMotion: "reduce", viewport: { width: 320, height: 720 } });
 
-const THEME_KEY = "gleanit.loopback-governance.theme";
+const THEME_KEY = "gleanit.console.theme";
 const LEGACY_THEME_KEY = "gleanit.theme";
 const SUN_PATH = "M16 12a4 4 0 1 1-8 0 4 4 0 1 1 8 0ZM12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5";
 const MOON_PATH = "M20.5 14.3A9 9 0 0 1 9.7 3.5a9 9 0 1 0 10.8 10.8Z";
@@ -67,7 +67,7 @@ test("未知外观回深色，禁用持久化仍可手动切换", async ({ page 
   await expect(page.locator("body")).toHaveCSS("background-color", "rgb(22, 24, 39)");
 });
 
-test("旧 light 偏好首次读取即迁移到管理页自己的 morning 命名空间", async ({ page }) => {
+test("旧 light 偏好首次读取即迁移到控制台自己的 morning 命名空间", async ({ page }) => {
   await page.addInitScript(({ legacyKey }) => localStorage.setItem(legacyKey, "light"), {
     legacyKey: LEGACY_THEME_KEY,
   });
@@ -82,7 +82,7 @@ test("旧 light 偏好首次读取即迁移到管理页自己的 morning 命名�
   ).toEqual({ current: "morning", legacy: null });
 });
 
-test("网站与回环管理页的浏览器来源不共享显式选择", async ({ page, baseURL }) => {
+test("网站与回环控制台的浏览器来源不共享显式选择", async ({ page, baseURL }) => {
   await page.goto("/#/devices");
   await page.getByRole("button", { name: "晨光主题" }).click();
   await expect(page.locator("html")).toHaveAttribute("data-theme", "light");
@@ -135,7 +135,7 @@ test("深浅主题之间只改变颜色、阴影与日月 glyph", async ({ page 
   expect(await page.evaluate(() => getComputedStyle(document.body).backgroundImage)).toBe("none");
 });
 
-test("辅助管理页只经回环 sea 接口读取且没有对话输入", async ({ page, baseURL }) => {
+test("辅助控制台只经回环 sea 接口读取且没有对话输入", async ({ page, baseURL }) => {
   const origin = new URL(baseURL!).origin;
   await page.addInitScript(() => {
     const attempts: Array<{ transport: string; url: string }> = [];

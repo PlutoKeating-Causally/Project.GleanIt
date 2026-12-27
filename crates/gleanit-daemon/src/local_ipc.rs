@@ -191,7 +191,7 @@ pub enum IpcRequest {
         path: Option<PathBuf>,
         stop: bool,
     },
-    /// 管理页（docs/GOVERNANCE_SURFACE.md 第 3 节）。
+    /// 控制台（docs/CONSOLE.md 第 3 节）。
     SeaOverview,
     SeaSelf,
     SeaUser,

@@ -514,7 +514,7 @@ fn hooks_registered(target: &ClaudeCodeTarget, event: &str) -> bool {
         .unwrap_or(false)
 }
 
-/// 只看本地文件得到的接入状态：管理页每次打开都会读，不能去调宿主的命令行。
+/// 只看本地文件得到的接入状态：控制台每次打开都会读，不能去调宿主的命令行。
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub(crate) struct ClaudeCodeLocalState {
     pub installed: bool,

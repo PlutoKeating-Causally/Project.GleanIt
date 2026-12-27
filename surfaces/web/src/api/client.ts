@@ -1,4 +1,4 @@
-// 管理页的传输：本机握手 `POST /auth/local` 取会话令牌，之后每次调用都是一次 `POST /rpc` 的请求/响应。
+// 控制台的传输：本机握手 `POST /auth/local` 取会话令牌，之后每次调用都是一次 `POST /rpc` 的请求/响应。
 // 请求体 {"method","params"}，响应体 {"kind","data"}；失败是 {"kind":"error","data":{"code","detail"}}。
 import { DecodeError, RESULT_DECODERS } from "./decode.js";
 import type {

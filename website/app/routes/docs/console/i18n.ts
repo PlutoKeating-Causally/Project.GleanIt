@@ -3,12 +3,12 @@ import type { Messages } from "~/lib/content";
 
 export const messages: Messages = {
   zh: {
-    metaTitle: "仪表盘",
+    metaTitle: "控制台",
     doc: {
-      title: "仪表盘",
+      title: "控制台",
       lead: "看他是谁、记得什么，改掉记错的事，拨每个工具看多少。",
       blocks: [
-        { kind: "figure", id: "governance" },
+        { kind: "figure", id: "console" },
         { kind: "h2", id: "open", text: "打开" },
         { kind: "cmd", head: "Terminal", text: "glit open" },
         { kind: "p", text: "它在本机打开。平时不用常来：想看看他是谁、最近变了什么时再打开。日常的事在编程工具里说一句话就够，见[在编程工具里怎么用](/docs/guide/in-host)。" },
@@ -34,12 +34,12 @@ export const messages: Messages = {
     },
   },
   en: {
-    metaTitle: "Dashboard",
+    metaTitle: "Console",
     doc: {
-      title: "Dashboard",
+      title: "Console",
       lead: "See who your agent is and what it remembers, fix what is wrong, and set how much each tool may see.",
       blocks: [
-        { kind: "figure", id: "governance" },
+        { kind: "figure", id: "console" },
         { kind: "h2", id: "open", text: "Open it" },
         { kind: "cmd", head: "Terminal", text: "glit open" },
         { kind: "p", text: "It opens on this machine. This is a place for rare, deliberate things: seeing who your agent is and what changed lately. Everyday actions stay in the host, one sentence each; see [Inside the host](/docs/guide/in-host)." },

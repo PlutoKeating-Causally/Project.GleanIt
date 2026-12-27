@@ -30,7 +30,7 @@ const zh: HomeMessages = {
     field: "麦田里，一个人弯腰拾起落下的麦穗",
     desk: "窗边的旧书桌：摊开的本子、玻璃罐里的麦穗、一台电脑",
     shelf: "一格一格的旧木柜，拉开的抽屉里收着纸条和麦穗",
-    memories: "GleanIt 管理页：每条往事都写着哪天记下、出处在哪，可以改、不再主动提或抹除",
+    memories: "GleanIt 控制台：每条往事都写着哪天记下、出处在哪，可以改、不再主动提或抹除",
   },
   hero: {
     title: "少重复交代背景",
@@ -70,7 +70,7 @@ const zh: HomeMessages = {
     text: "记忆保存在你的设备上。用于回答的相关内容会交给你接入的 AI 工具，后续如何处理也取决于该工具和模型服务。",
     cells: [
       { title: "可以改口", text: "偏好变了就说「纠正一下」；不想再聊可以说「别再提」，也可以要求忘掉。", link: { text: "在工具里怎么说", href: "/docs/guide/in-host" } },
-      { title: "可以追问", text: "问「你凭什么这么说」，查看记忆的来源。记错的内容不必一直沿用。", link: { text: "在仪表盘里查看", href: "/docs/guide/governance" } },
+      { title: "可以追问", text: "问「你凭什么这么说」，查看记忆的来源。记错的内容不必一直沿用。", link: { text: "在控制台里查看", href: "/docs/guide/console" } },
       { title: "可以带走", text: "导出可读的记忆副本，自己保存，也能从那一份恢复。", link: { text: "怎样带走与恢复", href: "/docs/guide/export" } },
     ],
   },
@@ -101,7 +101,7 @@ const en: HomeMessages = {
     field: "Someone bends down in a wheat field, picking up fallen ears",
     desk: "An old desk by the window: an open notebook, wheat in a glass jar, a laptop",
     shelf: "An old wooden cabinet, one drawer open with notes and wheat kept inside",
-    memories: "The GleanIt management page: each memory shows when it was saved and where it came from",
+    memories: "The GleanIt console: each memory shows when it was saved and where it came from",
   },
   hero: {
     title: "Less explaining. More continuity.",
@@ -141,7 +141,7 @@ const en: HomeMessages = {
     text: "Memories live on your devices. Relevant content used in an answer is shared with your connected AI tool; its handling also depends on that tool and model service.",
     cells: [
       { title: "Change your mind", text: "Say “correct that” when a preference changes. Ask it to stop bringing something up, or to forget it.", link: { text: "What to say in your tool", href: "/docs/guide/in-host" } },
-      { title: "Ask where it came from", text: "Ask “Why do you say that?” to see the memory's source. A mistaken memory need not keep shaping your answers.", link: { text: "See it on the dashboard", href: "/docs/guide/governance" } },
+      { title: "Ask where it came from", text: "Ask “Why do you say that?” to see the memory's source. A mistaken memory need not keep shaping your answers.", link: { text: "See it on the console", href: "/docs/guide/console" } },
       { title: "Take a copy with you", text: "You can export a readable copy of your memories, keep it yourself, and restore from it.", link: { text: "Export and restore", href: "/docs/guide/export" } },
     ],
   },
