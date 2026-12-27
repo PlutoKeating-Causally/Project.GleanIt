@@ -21,9 +21,9 @@ fn glit_version_banner_uses_gleanit() {
 #[test]
 fn gleanitd_help_names_gleanit_home_and_keeps_the_env_var() {
     let help = stdout_of(env!("CARGO_BIN_EXE_gleanitd"), &["--help"]);
-    assert!(help.contains("GleanIt home directory"), "{help}");
+    assert!(help.contains("GleanIt 的后台程序"), "{help}");
     assert!(help.contains("GLEANIT_HOME"), "{help}");
-    assert!(!help.contains("Quetzalcoatl home directory"), "{help}");
+    assert!(!help.contains("Quetzalcoatl"), "{help}");
     assert!(!help.contains("QUETZALCOATL_HOME"), "{help}");
 }
 
@@ -32,7 +32,7 @@ fn host_connect_copy_uses_gleanit_when_detaching_and_trusting_hooks() {
     let source = include_str!("../src/bin/glit.rs");
     for required in [
         "不再有 GleanIt 的任何东西",
-        "profile 里不再有 GleanIt",
+        "配置里不再有 GleanIt",
         "信任 GleanIt 的钩子",
     ] {
         assert!(source.contains(required), "缺少 `{required}`");

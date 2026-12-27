@@ -100,7 +100,12 @@ pub fn authorize(
             }) {
                 Ok(target) => target,
                 Err(_) => {
-                    respond(&mut stream, "400 Bad Request", "", "Invalid request");
+                    respond(
+                        &mut stream,
+                        "400 Bad Request",
+                        "",
+                        "这个地址不对。回到终端重新登录。",
+                    );
                     // A malformed/slow connection is disposable. Cancellation or
                     // the total login deadline instead closes the whole listener.
                     check_cancel = Instant::now();
@@ -114,7 +119,7 @@ pub fn authorize(
                     &mut stream,
                     "302 Found",
                     &format!("Location: {url}\r\n"),
-                    "Continue in your browser",
+                    "正在转到登录页。",
                 );
             } else if started
                 && target
@@ -129,7 +134,12 @@ pub fn authorize(
                     },
                 );
                 if matches!(reply, Ok(Reply::Stale)) {
-                    respond(&mut stream, "400 Bad Request", "", "Stale sign-in link");
+                    respond(
+                        &mut stream,
+                        "400 Bad Request",
+                        "",
+                        "这是上一次的登录链接，已经用不了了。回到终端看新的地址。",
+                    );
                     continue;
                 }
                 // An interrupted login returns with `login_required`; the daemon
@@ -146,7 +156,7 @@ pub fn authorize(
                         &mut stream,
                         "302 Found",
                         &format!("Location: {url}\r\n"),
-                        "Continue in your browser",
+                        "正在转到登录页。",
                     );
                     continue;
                 }
@@ -159,14 +169,14 @@ pub fn authorize(
                     },
                     "",
                     if reply.is_ok() {
-                        "You may close this window."
+                        "登录好了，可以关掉这个页面。"
                     } else {
-                        "Sign-in failed. Return to the terminal."
+                        "登录没成。回到终端看怎么办。"
                     },
                 );
                 return reply;
             } else {
-                respond(&mut stream, "404 Not Found", "", "Not found");
+                respond(&mut stream, "404 Not Found", "", "没有这个页面。");
             }
         }
         Err(error(TIMED_OUT))
@@ -354,7 +364,12 @@ mod tests {
                 .is_ok(),
                 accepted
             );
-            respond(&mut socket, "400 Bad Request", "", "Invalid request");
+            respond(
+                &mut socket,
+                "400 Bad Request",
+                "",
+                "这个地址不对。回到终端重新登录。",
+            );
             drop(socket);
             let mut reply = String::new();
             // Oversized rejected requests can leave unread data and reset TCP.

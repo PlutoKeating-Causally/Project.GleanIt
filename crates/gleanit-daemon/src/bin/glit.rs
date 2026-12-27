@@ -10,6 +10,7 @@ use std::process::{Command, ExitCode, Stdio};
 use std::thread;
 use std::time::{Duration, Instant};
 
+use gleanit_daemon::cli_words::{self, During};
 use gleanit_daemon::host_connect::{
     ClaudeCodeTarget, StatusLineOutcome, connect_claude_code, disconnect_claude_code,
     doctor_claude_code,
@@ -30,49 +31,61 @@ use gleanit_types::{DeviceId, GleanItError, Result};
 const VERSION_BANNER: &str = concat!("glit (GleanIt CLI) ", env!("CARGO_PKG_VERSION"));
 
 const USAGE_TEXT: &str = "\
-Usage:
-  glit <COMMAND> [OPTIONS]
+用法：
+  glit <命令> [选项]
 
-Commands:
-  up          Start local gleanitd daemon and wait until it is ready
-  install     Register an unpacked runtime (internal: used by the Windows installer);
-              writes install/receipt.json and, on Windows, the logon task
-  uninstall   Undo the sign-in start and every host connection, then stop the daemon; memories stay
-              (Windows and macOS; on Linux use install.sh --uninstall)
-  connect     Attach to the hosts on this machine (Claude Code, Codex, OpenCode, DeepSeek Harness);
-              --undo detaches cleanly; --profile <p> picks the dsh profile (default web)
-  doctor      Check, host by host, that his core, memories and signals get through
-  down        Gracefully shut down running gleanitd
-  open        Open the local console (prints the URL when no desktop is available)
-  feedback    Tell us how it feels: opens an anonymous form in your browser; nothing is sent from here
-  status      Show daemon, sovereign spine and fabric status
-  agents      Discover installed Coding Agents (<10ms parallel probe)
-  delegate    Hand one task to a local coding agent in an isolated worktree; verified in the clean room
-  export      Export readable Markdown + Spine ZIP; with a passphrase it also carries a recovery bundle
-  import      Restore an export into an empty home (asks for the export passphrase; --open reads the open format, no passphrase)
-  approve     List what waits for your decision; approve <id> applies it, --deny drops it
-  identity    Show his name and how he describes himself; he writes both
-  bring       Bring in notes, host rule files, chat exports and character cards as memories;
-              --about-me files them under what he knows about you;
-              --undo <batch> takes a batch back out; --watch <dir> keeps a notes folder flowing in
-              --before-pairing brings in what this machine remembered before it was paired
-  reflect     Have him look back on recent sessions now (normally runs by itself while you are away);
-              --quiet stops him from bringing things up first, --speak-first turns it back on;
-              --explore sends him out to read about something he got curious about (read-only);
-              --quiet-hours 23-8 keeps both out of those hours (off to clear);
-              --show-sent prints exactly what was last sent to the model
-  login       Sign in with your browser; register this Agent or report pairing_required
-  pair        Signed invitation pairing (start | join | approve | status | resume | cancel | revoke)
-  nodes       List this Agent's devices and how each is connected
-  sayit       Read your SayIt records: connect --projects id,id (or --all-projects) | reauthorize | status |
-              disconnect (--local clears only this machine) | cancel | pull [--home DIR]
-  jellit      Bring JellIt what he remembers, and read what got done: connect | link | giving | pull |
-              status | reauthorize | disconnect
+命令：
+  up          启动后台程序，等它就绪；--foreground 留在这个终端里跑
+  install     登记一份解好包的程序（安装包自己会调用，平时用不到）
+  uninstall   撤下登录自启和编程工具里的接入，停掉后台程序；记忆留着
+              （Windows 与 macOS 用；Linux 用 install.sh --uninstall）
+  connect     接上本机的编程工具（Claude Code、Codex、OpenCode、DeepSeek Harness）；
+              --undo 撤下；--profile <名字> 指定 DeepSeek Harness 的配置（默认 web）
+  doctor      逐个检查编程工具：他的核心、往事和新事传不传得到
+  down        停下后台程序
+  open        打开控制台（没有桌面时印出地址）
+  feedback    说说用得怎么样：在浏览器里打开匿名表单，这个命令自己什么都不发
+  status      看后台程序、记录、账号、别的设备和上次回想
+  agents      看本机装了哪些编程工具
+  delegate    把一件事交给本机的编程工具，在独立的工作目录里做，做完自动验收：
+              glit delegate --workspace <目录> \"要做的事\"；
+              --verifier-suite <目录> 与 --verifier-cmd <命令> 指定怎么验收
+  export      导出能直接读的 Markdown 和恢复包：glit export <文件.zip>；设了口令才能完整恢复；
+              --readable-only 只要能读的；--no-sealed-spine 不带加密的原始记录；
+              --passphrase-stdin 从标准输入读口令
+  import      把导出恢复进一个空的数据目录（会问导出时的口令）：glit import <文件.zip>；
+              --open 不用口令，凭公开格式重新开始；--passphrase-stdin 从标准输入读口令
+  approve     列出等你决定的事；approve <编号> 同意，加 --deny 不要
+  identity    看他的名字和自述，这两样都由他自己写
+  bring       带进笔记、编程工具的规则文件、对话导出和角色卡，成为往事：glit bring <文件或目录>；
+              --about-me 归到「关于我」；
+              --undo <批次> 撤回一整批；--watch <目录> 一直看着一个笔记目录，--unwatch <目录> 停止；
+              --before-pairing 带进这台设备配对之前自己记下的
+  reflect     让他现在就回想一次最近的相处（平时你不在时他自己会做）；
+              --quiet 不让他先开口，--speak-first 恢复；
+              --explore 让他去读一件自己好奇的事（只读）；
+              --quiet-hours 23-8 这段时间不打扰，off 取消；
+              --show-sent 看上次送给模型的原样
+  login       用浏览器登录；--status 看登录状态，--cancel 取消，全部选项见 glit login --help
+  pair        加设备、移除设备（start、join、approve、status、resume、cancel、revoke），
+              步骤见 glit pair --help
+  nodes       看有哪些设备、连得怎么样
+  sayit       读你在 SayIt 里的记录：connect --projects <编号,编号>（或 --all-projects）、
+              reauthorize 重新授权、status、pull 现在取一次、giving 看会交过去什么、link 核对六位数、
+              cancel 放弃没接完的、disconnect 断开（--local 只清掉这台设备上的）；
+              connect 加 --give-back，把他记得的也交给 SayIt
+  jellit      把他记得的交给 JellIt，再读回做成了什么：connect、link 核对六位数、giving 看会交过去什么、
+              pull 现在取一次、status、reauthorize 重新授权、cancel 放弃没接完的、
+              disconnect 断开（--local 只清掉这台设备上的）
 
-Host entry points (invoked by the attached host, not by people):
-  hook        Host hook entry: reads the host event on stdin, never blocks the host
-  mcp         Host tool channel (MCP over stdio)
-  statusline  One line for the host status bar
+由编程工具自己调用，平时用不到：
+  hook        编程工具的钩子入口：从标准输入读事件，出什么问题都不挡路
+  mcp         编程工具会话里的工具通道（标准输入输出上的 MCP）
+  statusline  编程工具状态栏里的那一行
+
+大多数命令能加 --home <目录>，指定数据目录（默认 ~/.gleanit，Windows 在 %LOCALAPPDATA%\\GleanIt）。
+status、doctor、agents、nodes、delegate、login、pair 能加 --json，输出给程序读。
+某个命令的说明：glit <命令> --help
 ";
 
 fn locate_gleanitd_binary() -> PathBuf {
@@ -106,6 +119,13 @@ fn locate_gleanitd_binary() -> PathBuf {
 /// `glit up` 等守护进程就绪的上限。
 const UP_READY_TIMEOUT: Duration = Duration::from_secs(30);
 
+fn say_ready(said: &str, pid: u32) {
+    println!("{said}（进程 {pid}）");
+    println!(
+        "打开你的编程工具就能用。还没接上就执行 `glit connect`；想看看他记了什么，用 `glit open`。"
+    );
+}
+
 fn run_up(args: &[String]) -> Result<()> {
     let mut home: Option<PathBuf> = None;
     let mut foreground = false;
@@ -115,23 +135,15 @@ fn run_up(args: &[String]) -> Result<()> {
         match args[i].as_str() {
             "--foreground" => foreground = true,
             "--home" => {
-                i += 1;
-                let v = args.get(i).ok_or_else(|| GleanItError::StorageError {
-                    detail: String::from("--home 缺少目录参数"),
-                })?;
+                let v = parse_flag_value(args, &mut i, "--home")?;
                 home = Some(PathBuf::from(v));
             }
             "--upstream-url" => {
-                i += 1;
-                let v = args.get(i).ok_or_else(|| GleanItError::StorageError {
-                    detail: String::from("--upstream-url 缺少参数"),
-                })?;
+                let v = parse_flag_value(args, &mut i, "--upstream-url")?;
                 upstream_url = Some(v.clone());
             }
             other => {
-                return Err(GleanItError::StorageError {
-                    detail: format!("glit up 未知参数: {other}"),
-                });
+                return Err(usage_error("up", &format!("不认识 {other}")));
             }
         }
         i += 1;
@@ -141,13 +153,7 @@ fn run_up(args: &[String]) -> Result<()> {
     if let Some(client) = IpcClient::connect_from_home(&glit_home)?
         && let Ok(IpcResponse::Status(st)) = client.call(&IpcRequest::Status)
     {
-        println!(
-            "gleanitd already online (pid={}, agent={}, ipc={})",
-            st.pid, st.agent_id, st.ipc_http_addr
-        );
-        println!(
-            "打开你的编程工具就能用。还没接上就执行 `glit connect`；想看看他记了什么，用 `glit open`。"
-        );
+        say_ready("后台程序已经在运行", st.pid);
         return Ok(());
     }
 
@@ -158,11 +164,11 @@ fn run_up(args: &[String]) -> Result<()> {
             daemon.arg("--upstream-url").arg(u);
         }
         let ended = daemon.status().map_err(|e| GleanItError::StorageError {
-            detail: format!("启动 gleanitd 失败: {e}"),
+            detail: format!("后台程序启动不了：{e}。重新安装一次 GleanIt 再试"),
         })?;
         if !ended.success() {
             return Err(GleanItError::StorageError {
-                detail: format!("gleanitd 没有正常结束: {ended}"),
+                detail: format!("后台程序没有正常结束（{ended}），原因在上面几行"),
             });
         }
         return Ok(());
@@ -178,20 +184,14 @@ fn run_up(args: &[String]) -> Result<()> {
             if let Some(client) = IpcClient::connect_from_home(&glit_home)?
                 && let Ok(IpcResponse::Status(st)) = client.call(&IpcRequest::Status)
             {
-                println!(
-                    "gleanitd ready via {how} (pid={}, agent={}, ipc={})",
-                    st.pid, st.agent_id, st.ipc_http_addr
-                );
-                println!(
-                    "打开你的编程工具就能用。还没接上就执行 `glit connect`；想看看他记了什么，用 `glit open`。"
-                );
+                say_ready(&format!("后台程序启动好了，由{how}管着"), st.pid);
                 return Ok(());
             }
             thread::sleep(Duration::from_millis(100));
         }
         return Err(GleanItError::StorageError {
             detail: format!(
-                "{how} 已启动，但 {} 秒内后台程序没有就绪；查看：{}",
+                "{how}已经去启动了，但 {} 秒内后台程序没有就绪。看原因：{}",
                 UP_READY_TIMEOUT.as_secs(),
                 if cfg!(target_os = "macos") {
                     "launchctl print gui/$(id -u)/org.gleanit.daemon"
@@ -204,7 +204,7 @@ fn run_up(args: &[String]) -> Result<()> {
 
     let run_dir = glit_home.join("run");
     fs::create_dir_all(&run_dir).map_err(|e| GleanItError::StorageError {
-        detail: format!("创建 run 目录失败: {e}"),
+        detail: format!("建不了目录 {}：{e}", run_dir.display()),
     })?;
     let log_file_path = run_dir.join("daemon.log");
     let stdout_log = OpenOptions::new()
@@ -212,12 +212,13 @@ fn run_up(args: &[String]) -> Result<()> {
         .append(true)
         .open(&log_file_path)
         .map_err(|e| GleanItError::StorageError {
-            detail: format!("打开 daemon.log 失败: {e}"),
+            detail: format!("写不了日志 {}：{e}", log_file_path.display()),
         })?;
+    let logged_before = fs::metadata(&log_file_path).map_or(0, |log| log.len());
     let stderr_log = stdout_log
         .try_clone()
         .map_err(|e| GleanItError::StorageError {
-            detail: format!("克隆 daemon.log 句柄失败: {e}"),
+            detail: format!("写不了日志 {}：{e}", log_file_path.display()),
         })?;
 
     let daemon_bin = locate_gleanitd_binary();
@@ -232,7 +233,10 @@ fn run_up(args: &[String]) -> Result<()> {
     }
 
     let mut child = cmd.spawn().map_err(|e| GleanItError::StorageError {
-        detail: format!("启动后台 gleanitd 失败 ({}): {e}", daemon_bin.display()),
+        detail: format!(
+            "后台程序启动不了（{}）：{e}。重新安装一次 GleanIt 再试",
+            daemon_bin.display()
+        ),
     })?;
 
     // 接了账号的后台程序要先起组网节点才开本地接口，真实网络上要好几秒。
@@ -241,19 +245,27 @@ fn run_up(args: &[String]) -> Result<()> {
         if let Some(client) = IpcClient::connect_from_home(&glit_home)?
             && let Ok(IpcResponse::Status(st)) = client.call(&IpcRequest::Status)
         {
-            println!(
-                "gleanitd ready (pid={}, agent={}, ipc={})",
-                st.pid, st.agent_id, st.ipc_http_addr
-            );
-            println!(
-                "打开你的编程工具就能用。还没接上就执行 `glit connect`；想看看他记了什么，用 `glit open`。"
-            );
+            say_ready("后台程序启动好了", st.pid);
             return Ok(());
         }
-        if let Ok(Some(exit_status)) = child.try_wait() {
-            let log_tail = fs::read_to_string(&log_file_path).unwrap_or_default();
+        if let Ok(Some(_)) = child.try_wait() {
+            // 日志是接着写的，只说这一次的最后一句。
+            let log = fs::read(&log_file_path).unwrap_or_default();
+            let this_time = usize::try_from(logged_before)
+                .ok()
+                .and_then(|start| log.get(start..))
+                .unwrap_or_default();
+            let this_time = String::from_utf8_lossy(this_time);
+            let why = this_time
+                .lines()
+                .rev()
+                .find(|line| !line.trim().is_empty())
+                .unwrap_or("它没有留下原因");
             return Err(GleanItError::StorageError {
-                detail: format!("gleanitd 启动后意外退出 (status={exit_status}): {log_tail}"),
+                detail: format!(
+                    "后台程序没能启动：{why}\n完整日志：{}",
+                    log_file_path.display()
+                ),
             });
         }
         thread::sleep(Duration::from_millis(25));
@@ -261,7 +273,7 @@ fn run_up(args: &[String]) -> Result<()> {
 
     Err(GleanItError::StorageError {
         detail: format!(
-            "等待 gleanitd 就绪超时 ({}s)；日志在 {}",
+            "等了 {} 秒，后台程序还没有就绪。看原因：{}",
             UP_READY_TIMEOUT.as_secs(),
             log_file_path.display()
         ),
@@ -306,7 +318,7 @@ fn start_user_service(glit_home: &Path) -> Option<&'static str> {
             .stderr(Stdio::null())
             .status()
             .is_ok_and(|s| s.success());
-        return started.then_some("systemd user service");
+        return started.then_some("系统的用户服务（systemd）");
     }
     if cfg!(target_os = "macos") {
         let plist_path = home.join(format!("Library/LaunchAgents/{LAUNCHD_LABEL}.plist"));
@@ -329,7 +341,7 @@ fn start_user_service(glit_home: &Path) -> Option<&'static str> {
         // 没加载过就先加载（RunAtLoad 会顺带起来），已加载就踢一下。
         let started =
             quiet(&["kickstart", &target]) || quiet(&["load", &plist_path.to_string_lossy()]);
-        return started.then_some("launchd agent");
+        return started.then_some("登录自启（launchd）");
     }
     None
 }
@@ -404,7 +416,7 @@ fn launch_browser(url: &str) -> bool {
             true
         }
         Err(e) => {
-            eprintln!("note: could not launch the browser ({e}); the URL is below");
+            eprintln!("浏览器打不开（{e}），自己打开下面的地址：");
             false
         }
     }
@@ -413,13 +425,11 @@ fn launch_browser(url: &str) -> bool {
 /// `glit feedback`：打开匿名反馈的网页。这个程序自己不发任何东西，写什么、发不发都在网页上由你点。
 fn run_feedback(args: &[String]) -> Result<()> {
     if let Some(other) = args.first() {
-        return Err(GleanItError::StorageError {
-            detail: format!("未知选项: {other}"),
-        });
+        return Err(usage_error("feedback", &format!("不认识 {other}")));
     }
     let url = gleanit_daemon::feedback_page_url();
     if launch_browser(&url) {
-        println!("opened {url}");
+        println!("已在浏览器里打开 {url}");
     } else {
         println!("{url}");
     }
@@ -427,7 +437,7 @@ fn run_feedback(args: &[String]) -> Result<()> {
 }
 
 fn run_open(args: &[String]) -> Result<()> {
-    let home = parse_optional_home(args)?;
+    let home = parse_optional_home("open", args)?;
     let glit_home = resolve_gleanit_home(home);
     let client =
         IpcClient::connect_from_home(&glit_home)?.ok_or_else(|| GleanItError::StorageError {
@@ -437,29 +447,27 @@ fn run_open(args: &[String]) -> Result<()> {
         IpcResponse::Status(st) => {
             let url = console_url(st.ipc_http_addr);
             if launch_browser(&url) {
-                println!("opened {url}");
+                println!("已在浏览器里打开 {url}");
                 return Ok(());
             }
             if !bundled_surface_available() {
                 eprintln!(
-                    "note: this build carries no bundled console assets (installed releases do); the page will not load"
+                    "这份程序里没有控制台的网页（自己从源码编译的就没有），下面的地址会打不开。安装包装的带着它。"
                 );
             }
             println!("{url}");
             Ok(())
         }
         IpcResponse::Error { code, detail } => Err(map_ipc_error_code(&code, detail)),
-        other => Err(GleanItError::StorageError {
-            detail: format!("未知的 IPC 响应: {other:?}"),
-        }),
+        _ => Err(unexpected_reply()),
     }
 }
 
 fn run_down(args: &[String]) -> Result<()> {
-    let home = parse_optional_home(args)?;
+    let home = parse_optional_home("down", args)?;
     let glit_home = resolve_gleanit_home(home);
     let Some(client) = IpcClient::connect_from_home(&glit_home)? else {
-        println!("gleanitd already stopped");
+        println!("后台程序本来就没在运行。");
         return Ok(());
     };
     let _ = client.call(&IpcRequest::Shutdown)?;
@@ -469,17 +477,17 @@ fn run_down(args: &[String]) -> Result<()> {
         if IpcClient::connect_from_home(&glit_home)?.is_none()
             && !glit_home.join("run/daemon.json").exists()
         {
-            println!("gleanitd stopped");
+            println!("后台程序已经停下。要再启动：glit up");
             return Ok(());
         }
         thread::sleep(Duration::from_millis(20));
     }
-    println!("gleanitd shutdown signaled");
+    println!("已经让后台程序停下，它还在收尾。过几秒看：glit status");
     Ok(())
 }
 
 fn run_status(args: &[String]) -> Result<()> {
-    let (home, json_mode) = parse_home_and_json_flags(args)?;
+    let (home, json_mode) = parse_home_and_json_flags("status", args)?;
     let glit_home = resolve_gleanit_home(home);
     if let Some(client) = IpcClient::connect_from_home(&glit_home)? {
         match client.call(&IpcRequest::Status)? {
@@ -491,9 +499,7 @@ fn run_status(args: &[String]) -> Result<()> {
                     gleanit_daemon::network_account::Command::Status,
                 )?;
                 let gleanit_daemon::network_account::Reply::Status(account) = account else {
-                    return Err(GleanItError::StorageError {
-                        detail: "invalid account status response".into(),
-                    });
+                    return Err(unexpected_reply());
                 };
                 if json_mode {
                     let mut value = serde_json::to_value(&*st).map_err(|e| {
@@ -543,24 +549,11 @@ fn run_status(args: &[String]) -> Result<()> {
     Ok(())
 }
 
-fn account_words<'a>(state: &'a str, home: &Path) -> &'a str {
-    match state {
-        "auth_required" if gleanit_daemon::network_account::signed_in_before(home) => {
-            "登录失效了。重新登录：glit login"
-        }
-        "auth_required" => "没登录，只在这台设备上",
-        "cancelled" => "上次登录没办完。再来一次：glit login",
-        "unavailable" => "连不上，稍后会自己再试",
-        "root_unlock_required" => "等你输口令：glit login",
-        "pairing_required" => "已登录，等着和你的另一台设备配对：glit pair",
-        "adoption_awaiting_pin" => "配对还差最后一步：glit pair status",
-        "login_pending" => "正在等你在浏览器里登录",
-        "registration_required" => "已登录，正在登记这台设备",
-        "registry_active" => "已登录",
-        "not_member" => "已登录，这台设备还没配对：glit pair",
-        "revoked" => "这台设备已经被移除",
-        other => other,
-    }
+fn account_words(state: &str, home: &Path) -> String {
+    cli_words::account(
+        state,
+        gleanit_daemon::network_account::signed_in_before(home),
+    )
 }
 
 fn devices_words(fabric: &gleanit_daemon::FabricStatus) -> String {
@@ -591,10 +584,30 @@ fn command_usage(name: &str) -> Option<String> {
     Some(out)
 }
 
+fn usage_error(command: &str, said: &str) -> GleanItError {
+    GleanItError::StorageError {
+        detail: format!("{said}。看用法：glit {command} --help"),
+    }
+}
+
+/// 后台程序答了别的：多半是升级后还开着旧的那个。
+fn unexpected_reply() -> GleanItError {
+    GleanItError::StorageError {
+        detail: String::from(
+            "后台程序的回答对不上，多半还是旧版本在运行。重启它：glit down，再 glit up",
+        ),
+    }
+}
+
+/// 有人在终端前看着时说人话；接到管道或文件里时照旧给程序读的格式。
+fn read_by_a_person() -> bool {
+    io::IsTerminal::is_terminal(&io::stdout())
+}
+
 fn parse_flag_value<'a>(args: &'a [String], idx: &mut usize, flag: &str) -> Result<&'a String> {
     *idx += 1;
     args.get(*idx).ok_or_else(|| GleanItError::StorageError {
-        detail: format!("{flag} 缺少参数"),
+        detail: format!("{flag} 后面要跟一个值"),
     })
 }
 
@@ -604,49 +617,7 @@ fn require_daemon(glit_home: &Path) -> Result<IpcClient> {
     })
 }
 
-/// 登录没成时给人看的那一句。已经是中文的原样用；内部的说法换成下一步怎么办，原话留在括号里供反馈时带上。
-fn login_failure_words(detail: &str) -> String {
-    if detail
-        .chars()
-        .any(|c| ('\u{4e00}'..='\u{9fff}').contains(&c))
-    {
-        return detail.trim_start_matches("account ").into();
-    }
-    let has = |words: &[&str]| words.iter().any(|word| detail.contains(word));
-    let said = if has(&[
-        "transport_failed",
-        "registry unavailable",
-        "invalid_discovery",
-    ]) {
-        "连不上 GleanIt 的服务器。看看网络，再来一次：glit login"
-    } else if has(&["Integrity", "Mismatch", "mismatch", "integrity"]) {
-        "这台设备上存着的登录信息和服务器对不上，没法接着用"
-    } else if has(&["PermissionDenied", "Storage", "storage"]) {
-        "这台设备上存不了登录信息。看看磁盘空间和 ~/.gleanit 的权限"
-    } else if has(&["already pending", "Busy", "busy"]) {
-        "上一次登录还没结束。先取消它：glit login --cancel"
-    } else {
-        "登录没成。再来一次：glit login"
-    };
-    format!("{said}（{detail}）")
-}
-
 fn run_login(args: &[String]) -> Result<()> {
-    if args
-        .iter()
-        .any(|arg| matches!(arg.as_str(), "--json" | "--help" | "-h"))
-    {
-        return login_steps(args);
-    }
-    login_steps(args).map_err(|err| match err.detail() {
-        Some(detail) if detail.starts_with("account ") => GleanItError::StorageError {
-            detail: login_failure_words(detail),
-        },
-        _ => err,
-    })
-}
-
-fn login_steps(args: &[String]) -> Result<()> {
     use gleanit_daemon::network_account::{Command as AccountCommand, Deployment, Reply, login};
     let mut home = None;
     let mut origin = None;
@@ -657,15 +628,27 @@ fn login_steps(args: &[String]) -> Result<()> {
     let mut json_mode = false;
     let mut action = "login";
     let mut passphrase_stdin = false;
-    let invalid = || GleanItError::PermissionDenied {
-        detail: "invalid login option; see glit login --help".into(),
-    };
     let mut i = 0;
     while i < args.len() {
         match args[i].as_str() {
             "--help" | "-h" => {
                 println!(
-                    "glit login [--home DIR] [--json] [--status | --cancel | --retry | --refresh]\n  --origin HTTPS --issuer HTTPS --client-id ID [--stun HOST:PORT]...\n  --ca-file DER                   Explicit self-hosted deployment (saved on this device)\n  --passphrase-stdin              Unlock the local root through private stdin when required"
+                    "\
+用法：glit login [选项]
+  打开浏览器登录，再登记这台设备。
+
+  --status            只看登录状态
+  --cancel            取消还没结束的登录
+  --retry             登录过了，登记没成时再登记一次
+  --refresh           现在就问一次服务器
+  --passphrase-stdin  要口令时从标准输入读
+  --home <目录>       指定数据目录
+  --json              输出给程序读
+
+自己架的服务器（会记在这台设备上）：
+  --origin <https 地址> --issuer <https 地址> --client-id <编号>
+  --stun <主机:端口>  可以写多次
+  --ca-file <文件>    DER 格式的根证书"
                 );
                 return Ok(());
             }
@@ -684,14 +667,16 @@ fn login_steps(args: &[String]) -> Result<()> {
             "--stun" => stun_servers.push(parse_flag_value(args, &mut i, "--stun")?.clone()),
             "--ca-file" => {
                 ca = Some(
-                    fs::read(parse_flag_value(args, &mut i, "--ca-file")?)
-                        .map_err(|_| invalid())?,
+                    fs::read(parse_flag_value(args, &mut i, "--ca-file")?).map_err(|e| {
+                        usage_error("login", &format!("读不了 --ca-file 给的文件：{e}"))
+                    })?,
                 )
             }
-            _ => return Err(invalid()),
+            _ => return Err(usage_error("login", "有不认识的选项")),
         }
         i += 1;
     }
+    let incomplete = || usage_error("login", "--origin、--issuer 和 --client-id 要一起给");
     let deployment = if origin.is_some()
         || issuer.is_some()
         || client_id.is_some()
@@ -699,9 +684,9 @@ fn login_steps(args: &[String]) -> Result<()> {
         || ca.is_some()
     {
         Some(Deployment {
-            origin: origin.ok_or_else(invalid)?,
-            issuer: issuer.ok_or_else(invalid)?,
-            client_id: client_id.ok_or_else(invalid)?,
+            origin: origin.ok_or_else(incomplete)?,
+            issuer: issuer.ok_or_else(incomplete)?,
+            client_id: client_id.ok_or_else(incomplete)?,
             stun_servers,
             ca_der: ca,
         })
@@ -735,38 +720,52 @@ fn login_steps(args: &[String]) -> Result<()> {
             reply = login::call(
                 &client,
                 AccountCommand::Register {
-                    passphrase: Some(read_passphrase(passphrase_stdin, "Unlock local root: ")?),
+                    passphrase: Some(read_passphrase(passphrase_stdin, "口令：")?),
                 },
             )?;
         }
     }
     match reply {
-        Reply::Status(status) if json_mode => {
-            println!("{}", serde_json::to_string(&status).map_err(|_| invalid())?)
-        }
+        Reply::Status(status) if json_mode => println!(
+            "{}",
+            serde_json::to_string(&status).map_err(|_| unexpected_reply())?
+        ),
         Reply::Status(status) => println!("{}", account_words(&status.state, &home)),
-        Reply::Cancelled => println!("已取消"),
+        Reply::Cancelled => println!("已取消。想登录时再运行：glit login"),
         Reply::Authorization { .. } | Reply::Stale | Reply::Pair(_) => {
-            return Err(invalid());
+            return Err(unexpected_reply());
         }
     }
     Ok(())
 }
 
 fn run_pair(args: &[String]) -> Result<()> {
-    run_peer_pair(args)
-}
-
-fn run_peer_pair(args: &[String]) -> Result<()> {
     use gleanit_daemon::network_account::{
         Command as AccountCommand, Invitation, PairCommand, Reply, login,
     };
-    let bad = || GleanItError::PermissionDenied {
-        detail: "invalid pair option; see glit pair --help".into(),
-    };
     if args.is_empty() || args.iter().any(|v| v == "--help" || v == "-h") {
         println!(
-            "glit pair start [--out FILE] [--json]\nglit pair join --invitation FILE|- [--json]\nglit pair approve --fingerprint FULL_HEX [--passphrase-stdin]\nglit pair status|resume|cancel [--json]\nglit pair revoke --device UUID [--passphrase-stdin]\nAll commands accept --home DIR. Read the full fingerprint independently on the other device."
+            "\
+用法：glit pair <步骤> [选项]
+
+加一台设备（两台都先用同一个账号 glit login）：
+  1. 旧设备：glit pair start --out invite.json             开一份邀请，10 分钟内有效
+  2. 新设备：glit pair join --invitation invite.json       读入邀请，屏幕上显示指纹
+  3. 旧设备：glit pair approve --fingerprint <完整指纹>    和新设备屏幕上的核对，每一位都一样再批准
+  4. 新设备：glit pair resume                              把他接过来
+
+其他：
+  glit pair status                      看走到哪一步
+  glit pair resume                      接着办没办完的那一步
+  glit pair cancel                      取消这次配对
+  glit pair revoke --device <设备编号>  移除一台设备，编号用 glit nodes 看
+
+选项：
+  --out <文件>          把邀请写进文件；不写就印在屏幕上
+  --invitation <文件>   邀请文件；写 - 从标准输入读
+  --passphrase-stdin    要口令时从标准输入读
+  --home <目录>         指定数据目录
+  --json                输出给程序读"
         );
         return Ok(());
     }
@@ -792,117 +791,127 @@ fn run_peer_pair(args: &[String]) -> Result<()> {
                 device = Some(
                     parse_flag_value(args, &mut i, "--device")?
                         .parse::<DeviceId>()
-                        .map_err(|_| bad())?,
+                        .map_err(|_| usage_error("pair", "设备编号不对。编号用 glit nodes 看"))?,
                 )
             }
             "--out" => out = Some(PathBuf::from(parse_flag_value(args, &mut i, "--out")?)),
             "--passphrase-stdin" => passphrase_stdin = true,
-            _ => return Err(bad()),
+            _ => return Err(usage_error("pair", "有不认识的选项")),
         }
         i += 1;
     }
+    if out.is_some() && args[0] != "start" {
+        return Err(usage_error("pair", "--out 只跟 glit pair start 一起用"));
+    }
     let home = resolve_gleanit_home(home);
-    let client = require_daemon(&home)?.with_timeout(Duration::from_secs(90));
     let command = match args[0].as_str() {
         "start" => PairCommand::Start,
         "join" => {
-            let path = invitation.ok_or_else(bad)?;
+            let path = invitation
+                .ok_or_else(|| usage_error("pair", "要说明邀请文件在哪：--invitation <文件>"))?;
             let mut bytes = Vec::new();
-            if path == "-" {
-                io::stdin()
-                    .take(65537)
-                    .read_to_end(&mut bytes)
-                    .map_err(|_| bad())?;
+            let read = if path == "-" {
+                io::stdin().take(65537).read_to_end(&mut bytes)
             } else {
-                fs::File::open(path)
-                    .map_err(|_| bad())?
-                    .take(65537)
-                    .read_to_end(&mut bytes)
-                    .map_err(|_| bad())?;
-            }
+                fs::File::open(&path).and_then(|file| file.take(65537).read_to_end(&mut bytes))
+            };
+            read.map_err(|e| GleanItError::StorageError {
+                detail: format!("读不了邀请文件 {path}：{e}"),
+            })?;
             PairCommand::Join {
                 invitation: Box::new(Invitation::from_bytes(&bytes)?),
             }
         }
         "approve" => PairCommand::Approve {
-            fingerprint: fingerprint.ok_or_else(bad)?,
+            fingerprint: fingerprint.ok_or_else(|| {
+                usage_error(
+                    "pair",
+                    "要写上新设备屏幕上的完整指纹：--fingerprint <完整指纹>",
+                )
+            })?,
             passphrase: passphrase_for_root(&home, passphrase_stdin)?,
         },
         "status" => PairCommand::Status,
         "resume" => PairCommand::Resume {
             passphrase: if passphrase_stdin {
-                Some(read_passphrase(true, "Unlock local root: ")?)
+                Some(read_passphrase(true, "口令：")?)
             } else {
                 None
             },
         },
         "cancel" => PairCommand::Cancel,
         "revoke" => PairCommand::Revoke {
-            device: device.ok_or_else(bad)?,
+            device: device.ok_or_else(|| {
+                usage_error(
+                    "pair",
+                    "要说明移除哪台：--device <设备编号>，编号用 glit nodes 看",
+                )
+            })?,
             passphrase: passphrase_for_root(&home, passphrase_stdin)?,
         },
-        _ => return Err(bad()),
+        _ => return Err(usage_error("pair", "没有这一步")),
     };
+    let client = require_daemon(&home)?.with_timeout(Duration::from_secs(90));
     let Reply::Pair(mut status) = login::call(&client, AccountCommand::Pair(command))? else {
-        return Err(bad());
+        return Err(unexpected_reply());
     };
     if status.state == "adoption_prepared" && args[0] == "resume" {
-        let me = std::env::current_exe().map_err(|_| bad())?;
-        if !Command::new(&me)
-            .arg("down")
-            .arg("--home")
-            .arg(&home)
-            .stdout(Stdio::null())
-            .status()
-            .map_err(|_| bad())?
-            .success()
-        {
-            return Err(bad());
-        }
+        let me = own_path()?;
+        let restart = |action: &str| -> Result<()> {
+            let done = Command::new(&me)
+                .arg(action)
+                .arg("--home")
+                .arg(&home)
+                .stdout(Stdio::null())
+                .status();
+            if done.is_ok_and(|status| status.success()) {
+                return Ok(());
+            }
+            Err(GleanItError::StorageError {
+                detail: format!(
+                    "他的东西已经传到，换上时要重启后台程序，没成。先运行 glit {action}，再运行 glit pair resume"
+                ),
+            })
+        };
+        restart("down")?;
         // Observe the actual same OS lifetime lock, not just deleted run files.
         let deadline = Instant::now() + Duration::from_secs(30);
         loop {
+            let lock = home.join("daemon.lock");
             let file = fs::OpenOptions::new()
                 .read(true)
                 .write(true)
-                .open(home.join("daemon.lock"))
-                .map_err(|_| bad())?;
+                .open(&lock)
+                .map_err(|e| GleanItError::StorageError {
+                    detail: format!("打不开 {}：{e}", lock.display()),
+                })?;
             if file.try_lock().is_ok() {
                 drop(file);
                 break;
             }
             if Instant::now() >= deadline {
                 return Err(GleanItError::StorageError {
-                    detail: "original writer/node have not stopped; adoption remains pending"
-                        .into(),
+                    detail:
+                        "原来的后台程序还没有停下，这次先不换。过一会儿再运行：glit pair resume"
+                            .into(),
                 });
             }
             thread::sleep(Duration::from_millis(20));
         }
-        if !Command::new(&me)
-            .arg("up")
-            .arg("--home")
-            .arg(&home)
-            .stdout(Stdio::null())
-            .status()
-            .map_err(|_| bad())?
-            .success()
-        {
-            return Err(bad());
-        }
+        restart("up")?;
         let client = require_daemon(&home)?.with_timeout(Duration::from_secs(90));
         let Reply::Pair(resumed) = login::call(
             &client,
             AccountCommand::Pair(PairCommand::Resume { passphrase: None }),
         )?
         else {
-            return Err(bad());
+            return Err(unexpected_reply());
         };
         status = resumed;
     }
-    if let Some(path) = out {
-        let invite = status.invitation.as_ref().ok_or_else(bad)?;
-        let bytes = serde_json::to_vec_pretty(invite).map_err(|_| bad())?;
+    if let Some(path) = &out {
+        let invite = status.invitation.as_ref().ok_or_else(unexpected_reply)?;
+        let bytes = serde_json::to_vec_pretty(invite).map_err(|_| unexpected_reply())?;
         let mut options = fs::OpenOptions::new();
         options.write(true).create(true).truncate(true);
         #[cfg(unix)]
@@ -910,27 +919,41 @@ fn run_peer_pair(args: &[String]) -> Result<()> {
             use std::os::unix::fs::OpenOptionsExt;
             options.mode(0o600);
         }
-        let mut file = options.open(path).map_err(|_| bad())?;
-        file.write_all(&bytes).map_err(|_| bad())?;
-        file.sync_all().map_err(|_| bad())?;
+        options
+            .open(path)
+            .and_then(|mut file| file.write_all(&bytes).and_then(|()| file.sync_all()))
+            .map_err(|e| GleanItError::StorageError {
+                detail: format!("邀请写不进 {}：{e}", path.display()),
+            })?;
     }
     if json {
         print_json(&status)?;
     } else {
-        println!("{}", status.state);
+        let now = time::OffsetDateTime::now_utc().unix_timestamp_nanos() / 1_000_000;
+        let left = i128::from(status.expires_at.unwrap_or_default()) - now;
+        println!(
+            "{}",
+            cli_words::pairing(
+                &status.state,
+                u64::try_from(left / 60_000).unwrap_or_default()
+            )
+        );
         if let Some(fingerprint) = &status.fingerprint {
-            println!("fingerprint: {fingerprint}");
+            println!("指纹：{fingerprint}");
         }
         if status.state == "paired"
             && !gleanit_daemon::notes_import::set_aside_seas(&home).is_empty()
         {
             println!(
-                "这台机器配对之前自己记下的都还留着。要一起带进来：glit bring --before-pairing"
+                "这台设备配对之前自己记下的都还留着。要一起带进来：glit bring --before-pairing"
             );
         }
-        if args[0] == "start"
+        if let Some(path) = &out {
+            println!("邀请文件：{}", path.display());
+        } else if args[0] == "start"
             && let Some(invitation) = &status.invitation
         {
+            println!("邀请文件的内容（从 {{ 到 }}，整段存成文件）：");
             print_json(invitation)?;
         }
     }
@@ -948,7 +971,7 @@ fn root_key_sealed(glit_home: &Path) -> bool {
 /// 要用根私钥的命令：根私钥封存着时问口令，否则不问。
 fn passphrase_for_root(glit_home: &Path, from_stdin: bool) -> Result<Option<String>> {
     if root_key_sealed(glit_home) {
-        read_passphrase(from_stdin, "口令（根密钥用它锁着）: ").map(Some)
+        read_passphrase(from_stdin, "口令：").map(Some)
     } else {
         Ok(None)
     }
@@ -963,7 +986,7 @@ fn print_json<T: serde::Serialize>(value: &T) -> Result<()> {
 }
 
 fn run_nodes(args: &[String]) -> Result<()> {
-    let (home, json_mode) = parse_home_and_json_flags(args)?;
+    let (home, json_mode) = parse_home_and_json_flags("nodes", args)?;
     let glit_home = resolve_gleanit_home(home);
     let client = require_daemon(&glit_home)?;
     match client.call(&IpcRequest::FabricNodes)? {
@@ -980,27 +1003,30 @@ fn run_nodes(args: &[String]) -> Result<()> {
             }
             println!("除了这台，还有 {} 台设备", report.peers.len());
             for p in &report.peers {
-                let path = if p.path_detail.is_empty() {
-                    p.path_kind.clone()
+                // path_detail 里的地址和延迟给排查用，放在括号里。
+                if p.path_kind == "direct" {
+                    println!("  {}  直接连着（{}）", p.device_id, p.path_detail);
                 } else {
-                    format!("{}({})", p.path_kind, p.path_detail)
-                };
-                println!(
-                    "  - [{}] {} endpoint={} path={}",
-                    p.role, p.device_id, p.endpoint_id_hex, path
-                );
+                    println!("  {}  没连上，会自己再试", p.device_id);
+                }
             }
             Ok(())
         }
         IpcResponse::Error { code, detail } => Err(map_ipc_error_code(&code, detail)),
-        other => Err(GleanItError::StorageError {
-            detail: format!("未知的 IPC 响应: {other:?}"),
-        }),
+        _ => Err(unexpected_reply()),
+    }
+}
+
+fn agent_name(kind: CodingAgentKind) -> String {
+    match kind {
+        CodingAgentKind::ClaudeCode => "Claude Code".into(),
+        CodingAgentKind::Dsh => "DeepSeek Harness".into(),
+        other => format!("{other:?}"),
     }
 }
 
 fn run_agents(args: &[String]) -> Result<()> {
-    let (home, json_mode) = parse_home_and_json_flags(args)?;
+    let (home, json_mode) = parse_home_and_json_flags("agents", args)?;
     let glit_home = resolve_gleanit_home(home);
     let report = if let Some(client) = IpcClient::connect_from_home(&glit_home)? {
         match client.call(&IpcRequest::Agents)? {
@@ -1022,23 +1048,22 @@ fn run_agents(args: &[String]) -> Result<()> {
         })?;
         println!("{s}");
     } else {
-        println!(
-            "Discovered {} Coding Agent(s) in {}us:",
-            report.agents.len(),
-            report.elapsed_micros
-        );
+        if report.agents.is_empty() {
+            println!("没有找到编程工具。装好并登录一个（比如 Claude Code），再执行 glit connect。");
+        } else {
+            println!("找到 {} 个编程工具：", report.agents.len());
+        }
         for a in &report.agents {
-            let rec = if a.is_default_recommended {
-                " [DEFAULT RECOMMENDED]"
-            } else {
-                ""
-            };
             println!(
-                "  - {:?}: {} ({}){}",
-                a.kind,
+                "  {}  {}（{}）{}",
+                agent_name(a.kind),
                 a.binary_path.display(),
                 a.version_banner,
-                rec
+                if a.is_default_recommended {
+                    "，后台任务默认用它"
+                } else {
+                    ""
+                }
             );
         }
     }
@@ -1060,31 +1085,19 @@ fn run_delegate(args: &[String]) -> Result<()> {
         match args[i].as_str() {
             "--json" => json_mode = true,
             "--home" => {
-                i += 1;
-                let v = args.get(i).ok_or_else(|| GleanItError::StorageError {
-                    detail: String::from("--home 缺少目录参数"),
-                })?;
+                let v = parse_flag_value(args, &mut i, "--home")?;
                 home = Some(PathBuf::from(v));
             }
             "--workspace" => {
-                i += 1;
-                let v = args.get(i).ok_or_else(|| GleanItError::StorageError {
-                    detail: String::from("--workspace 缺少目录参数"),
-                })?;
+                let v = parse_flag_value(args, &mut i, "--workspace")?;
                 workspace_dir = Some(PathBuf::from(v));
             }
             "--verifier-suite" => {
-                i += 1;
-                let v = args.get(i).ok_or_else(|| GleanItError::StorageError {
-                    detail: String::from("--verifier-suite 缺少目录参数"),
-                })?;
+                let v = parse_flag_value(args, &mut i, "--verifier-suite")?;
                 verifier_suite = Some(PathBuf::from(v));
             }
             "--verifier-cmd" => {
-                i += 1;
-                let v = args.get(i).ok_or_else(|| GleanItError::StorageError {
-                    detail: String::from("--verifier-cmd 缺少命令参数"),
-                })?;
+                let v = parse_flag_value(args, &mut i, "--verifier-cmd")?;
                 verifier_cmd = Some(v.clone());
             }
             other => task_parts.push(String::from(other)),
@@ -1093,12 +1106,12 @@ fn run_delegate(args: &[String]) -> Result<()> {
     }
 
     let workspace_dir = workspace_dir.ok_or_else(|| GleanItError::StorageError {
-        detail: String::from("glit delegate 需要 --workspace <目标仓库目录>"),
+        detail: String::from("要说明在哪个目录里做：glit delegate --workspace <目录> \"要做的事\""),
     })?;
     let task = task_parts.join(" ");
     if task.trim().is_empty() {
         return Err(GleanItError::StorageError {
-            detail: String::from("glit delegate 需要一句任务描述"),
+            detail: String::from("要说明做什么：glit delegate --workspace <目录> \"要做的事\""),
         });
     }
 
@@ -1147,9 +1160,7 @@ fn run_delegate(args: &[String]) -> Result<()> {
             Ok(())
         }
         IpcResponse::Error { code, detail } => Err(map_ipc_error_code(&code, detail)),
-        other => Err(GleanItError::StorageError {
-            detail: format!("未知的 IPC 响应: {other:?}"),
-        }),
+        _ => Err(unexpected_reply()),
     }
 }
 
@@ -1237,7 +1248,7 @@ fn own_path() -> Result<PathBuf> {
     let path = std::env::current_exe()
         .and_then(fs::canonicalize)
         .map_err(|e| GleanItError::StorageError {
-            detail: format!("无法确定 glit 自身的路径: {e}"),
+            detail: format!("找不到 glit 自己的位置：{e}。重新安装一次 GleanIt 再试"),
         })?;
     Ok(
         match path.to_str().and_then(|text| text.strip_prefix(r"\\?\")) {
@@ -1267,7 +1278,7 @@ fn locate_claude_code_target(glit_home: &Path) -> Result<Option<ClaudeCodeTarget
         .map(PathBuf::from)
         .or_else(|| gleanit_harness::user_home().map(|home| home.join(".claude")))
         .ok_or_else(|| GleanItError::StorageError {
-            detail: String::from("无法确定 Claude Code 的配置目录（缺少 HOME）"),
+            detail: String::from("找不到 Claude Code 的配置目录：没有设 HOME"),
         })?;
     Ok(Some(ClaudeCodeTarget {
         glit_home: glit_home.to_path_buf(),
@@ -1365,7 +1376,7 @@ fn run_uninstall() -> Result<()> {
     {
         for task in ["GleanIt Daemon", "GleanIt Tray"] {
             if let Err(err) = gleanit_install::remove_logon_task(task) {
-                eprintln!("删除自启任务失败：{err}");
+                eprintln!("登录自启没有撤下：{err}");
             }
         }
         let _ = std::process::Command::new("taskkill")
@@ -1379,7 +1390,7 @@ fn run_uninstall() -> Result<()> {
     if let Some(home) = std::env::var_os("HOME")
         && let Err(err) = gleanit_install::remove_macos_user_agent(Path::new(&home))
     {
-        eprintln!("删除登录自启失败：{err}");
+        eprintln!("登录自启没有撤下：{err}");
     }
     if cfg!(target_os = "linux") {
         return Err(GleanItError::StorageError {
@@ -1387,7 +1398,10 @@ fn run_uninstall() -> Result<()> {
         });
     }
     if let Err(err) = run_connect(&[String::from("--undo")]) {
-        eprintln!("撤下编程工具失败：{err}");
+        eprintln!(
+            "编程工具里的接入没有撤干净：{}",
+            cli_words::failure(During::Other, &err)
+        );
     }
     run_down(&[])
 }
@@ -1405,7 +1419,7 @@ fn installation_timestamp(instant: time::OffsetDateTime) -> Result<String> {
         _ => "[year]-[month]-[day]T[hour]:[minute]:[second].[subsecond digits:9]+00:00",
     };
     let invalid = || GleanItError::StorageError {
-        detail: String::from("无法格式化安装回执时间"),
+        detail: String::from("安装时间写不出来"),
     };
     let format = time::format_description::parse_borrowed::<2>(pattern).map_err(|_| invalid())?;
     instant.format(&format).map_err(|_| invalid())
@@ -1470,18 +1484,16 @@ fn run_install(args: &[String]) -> Result<()> {
             "--register" => register = true,
             "--home" => home = Some(PathBuf::from(parse_flag_value(args, &mut i, "--home")?)),
             other => {
-                return Err(GleanItError::StorageError {
-                    detail: format!("glit install 不认识参数 `{other}`"),
-                });
+                return Err(usage_error("install", &format!("不认识 {other}")));
             }
         }
         i += 1;
     }
     let runtime_root = runtime_root.ok_or_else(|| GleanItError::StorageError {
-        detail: String::from("glit install 需要 --runtime-root <目录>"),
+        detail: String::from("glit install 要写上 --runtime-root <目录>"),
     })?;
     let version = version.ok_or_else(|| GleanItError::StorageError {
-        detail: String::from("glit install 需要 --version <版本>"),
+        detail: String::from("glit install 要写上 --version <版本>"),
     })?;
     let glit_home = resolve_gleanit_home(home);
     let glit_bin = own_path()?;
@@ -1491,7 +1503,7 @@ fn run_install(args: &[String]) -> Result<()> {
         "both" => gleanit_install::Entry::Both,
         other => {
             return Err(GleanItError::StorageError {
-                detail: format!("未知安装入口 `{other}`"),
+                detail: format!("--entry 不认识 {other}"),
             });
         }
     };
@@ -1499,7 +1511,7 @@ fn run_install(args: &[String]) -> Result<()> {
     let mut daemon_task: Option<String> = None;
     if register {
         let daemon = daemon.ok_or_else(|| GleanItError::StorageError {
-            detail: String::from("--register 需要 --daemon <gleanitd>"),
+            detail: String::from("--register 要和 --daemon <gleanitd 的位置> 一起给"),
         })?;
         // 旧版还开着时，新版拿不到锁，就会一直是旧版在跑：先请它退出。
         run_down(&[
@@ -1569,7 +1581,7 @@ fn run_install(args: &[String]) -> Result<()> {
         .map_err(|e| GleanItError::StorageError {
             detail: e.to_string(),
         })?;
-    println!("已登记安装：{}", receipt.version);
+    println!("GleanIt {} 登记好了。", receipt.version);
     // 启动失败必须让调用方失败。
     // 保留调用方给的 home，不能在这里退回默认家目录。
     run_up(&[
@@ -1608,11 +1620,7 @@ fn run_connect(args: &[String]) -> Result<()> {
             "--home" => home = Some(PathBuf::from(parse_flag_value(args, &mut i, "--home")?)),
             "--profile" => profile = parse_flag_value(args, &mut i, "--profile")?.to_owned(),
             other => {
-                return Err(GleanItError::StorageError {
-                    detail: format!(
-                        "glit connect 不认识参数 `{other}`（可用：--undo、--home <目录>、--profile <dsh profile>）"
-                    ),
-                });
+                return Err(usage_error("connect", &format!("不认识 {other}")));
             }
         }
         i += 1;
@@ -1645,7 +1653,7 @@ fn run_connect(args: &[String]) -> Result<()> {
         }
         if let Some(target) = &dsh {
             gleanit_daemon::host_connect_dsh::disconnect_dsh(target)?;
-            println!("已从 DeepSeek Harness 撤下。它的 profile 里不再有 GleanIt。");
+            println!("已从 DeepSeek Harness 撤下。它的配置里不再有 GleanIt。");
         }
         return Ok(());
     }
@@ -1658,7 +1666,7 @@ fn run_connect(args: &[String]) -> Result<()> {
             }
             Err(err) => println!(
                 "DeepSeek Harness 没有接上：{}",
-                err.detail().unwrap_or("写 profile 失败")
+                err.detail().unwrap_or("它的配置写不进去")
             ),
         }
     }
@@ -1671,7 +1679,7 @@ fn run_connect(args: &[String]) -> Result<()> {
             }
             Err(err) => println!(
                 "OpenCode 没有接上：{}",
-                err.detail().unwrap_or("写插件目录失败")
+                err.detail().unwrap_or("插件目录写不进去")
             ),
         }
     }
@@ -1713,7 +1721,7 @@ fn run_connect(args: &[String]) -> Result<()> {
 
 /// `glit doctor`：按宿主体检。
 fn run_doctor(args: &[String]) -> Result<()> {
-    let (home, json_mode) = parse_home_and_json_flags(args)?;
+    let (home, json_mode) = parse_home_and_json_flags("doctor", args)?;
     let glit_home = resolve_gleanit_home(home);
     let target = locate_claude_code_target(&glit_home)?;
     let lines = doctor_claude_code(&glit_home, target.as_ref());
@@ -1795,9 +1803,9 @@ fn jellit_code(
     )?);
     open_product_consent(url)?;
     eprintln!(
-        "{purpose}。浏览器授权后，将完整 xyz.causally.gleanit://auth 回调粘贴到隐藏输入；拒绝授权则不会发布连接。"
+        "{purpose}：在打开的浏览器里点同意，再把 xyz.causally.gleanit://auth 开头的整条地址粘贴到这里（粘贴时不显示）。不同意就不会接上。"
     );
-    let callback = zeroize::Zeroizing::new(read_passphrase(false, "回调地址：")?);
+    let callback = zeroize::Zeroizing::new(read_passphrase(false, "粘贴地址：")?);
     gleanit_fabric::jellit::callback_proof(&callback, &state, std::mem::take(&mut *verifier))
 }
 
@@ -1805,8 +1813,10 @@ fn jellit_code(
 /// URL (including PKCE state) lives in memory and is delivered once by HTTP redirect,
 /// never in launcher argv, a file, or terminal output.
 fn open_product_consent(url: zeroize::Zeroizing<String>) -> Result<()> {
-    let blocked = || GleanItError::PermissionDenied {
-        detail: "授权需要本机可用的系统浏览器和终端；当前交互被阻塞，未输出授权 URL".into(),
+    let blocked = || {
+        GleanItError::PermissionDenied {
+        detail: "接产品要在有桌面和浏览器的终端里做，这里打不开浏览器。到桌面上的终端里再运行一次，或者用控制台的「工具」页接：glit open".into(),
+    }
     };
     let (program, leading) = browser_opener().ok_or_else(blocked)?;
     let listener = std::net::TcpListener::bind("127.0.0.1:0").map_err(|_| blocked())?;
@@ -1872,13 +1882,25 @@ fn run_sayit(args: &[String]) -> Result<()> {
 fn run_product(args: &[String], sayit: bool) -> Result<()> {
     use gleanit_daemon::product_connections::{Command as ProductCommand, Kind, Purpose};
     use gleanit_fabric::{jellit::Consent, product_connections::Purpose as WirePurpose};
+    let command = if sayit { "sayit" } else { "jellit" };
     let usage = || {
         GleanItError::invalid_id(
             "Product",
-            "connect | reauthorize | status | disconnect（加 --local 只清掉这台机器上的）| cancel（仅取消尚未请求目标的新连接）；SayIt pull 仅接受可选 --home DIR；SayIt connect 必须 --projects id,id 或 --all-projects",
+            match args.first().map(String::as_str) {
+                Some("connect") if sayit => String::from(
+                    "要说明读哪些项目：glit sayit connect --all-projects，或 --projects <编号,编号>",
+                ),
+                _ => format!("这样写不对。看用法：glit {command} --help"),
+            },
         )
     };
     let action = args.first().map(String::as_str).ok_or_else(usage)?;
+    if !matches!(
+        action,
+        "connect" | "reauthorize" | "status" | "disconnect" | "cancel" | "pull" | "giving" | "link"
+    ) {
+        return Err(usage());
+    }
     // 接 JellIt 只有一种接法：读做成了什么，也把他记得的交过去。
     let mut give_back = !sayit && action == "connect";
     let mut local = false;
@@ -1938,6 +1960,20 @@ fn run_product(args: &[String], sayit: bool) -> Result<()> {
     if action == "pull" && !sayit {
         return match client.call(&IpcRequest::JellItPull)? {
             IpcResponse::JellItPull(report) => {
+                if read_by_a_person() {
+                    println!(
+                        "{}",
+                        if report.connected {
+                            format!(
+                                "从 JellIt 取回来了：记下 {} 条，抹除 {} 条，读不懂的 {} 条。",
+                                report.written, report.erased, report.unreadable
+                            )
+                        } else {
+                            String::from("还没有接上 JellIt。接上：glit jellit connect")
+                        }
+                    );
+                    return Ok(());
+                }
                 println!(
                     "connected={} written={} erased={} unreadable={}",
                     report.connected, report.written, report.erased, report.unreadable,
@@ -1945,13 +1981,28 @@ fn run_product(args: &[String], sayit: bool) -> Result<()> {
                 Ok(())
             }
             IpcResponse::Error { code, detail } => Err(map_ipc_error_code(&code, detail)),
-            _ => Err(usage()),
+            _ => Err(unexpected_reply()),
         };
     }
     if action == "pull" {
         return match client.call(&IpcRequest::SayItPull)? {
             IpcResponse::SayItPull(report) => {
                 // Counts only: no source IDs, payload or credential metadata in the summary.
+                if read_by_a_person() {
+                    let unsure = report.deletion.needs_confirmation.len();
+                    if report.connected {
+                        println!(
+                            "从 SayIt 取回来了：新增 {} 条，更新 {} 条，抹除 {} 条。",
+                            report.added, report.updated, report.erased
+                        );
+                    } else {
+                        println!("还没有接上 SayIt。接上：glit sayit connect --all-projects");
+                    }
+                    if unsure > 0 {
+                        println!("有 {unsure} 条要不要抹除得你来定，在控制台里看：glit open");
+                    }
+                    return Ok(());
+                }
                 println!(
                     "connected={} added={} updated={} erased={} cursor={} rebuilt={} needs_confirmation={}",
                     report.connected,
@@ -1965,13 +2016,16 @@ fn run_product(args: &[String], sayit: bool) -> Result<()> {
                 Ok(())
             }
             IpcResponse::Error { code, detail } => Err(map_ipc_error_code(&code, detail)),
-            _ => Err(usage()),
+            _ => Err(unexpected_reply()),
         };
     }
-    let product = if sayit {
-        ("SayIt", "sayit")
-    } else {
-        ("JellIt", "jellit")
+    let product = (if sayit { "SayIt" } else { "JellIt" }, command);
+    let show = |view: &gleanit_daemon::product_connections::View| -> Result<()> {
+        if read_by_a_person() {
+            println!("{}", cli_words::product(view, product));
+            return Ok(());
+        }
+        print_json(view)
     };
     if action == "giving" {
         return show_giving(&client, purpose, product);
@@ -1983,20 +2037,27 @@ fn run_product(args: &[String], sayit: bool) -> Result<()> {
         match client.call(&IpcRequest::ProductConnection { purpose, command })? {
             IpcResponse::ProductConnection(view) => Ok(view),
             IpcResponse::Error { code, detail } => Err(map_ipc_error_code(&code, detail)),
-            _ => Err(usage()),
+            _ => Err(unexpected_reply()),
         }
     };
     if action == "status" {
-        return print_json(&call(ProductCommand::Status)?);
+        return show(&call(ProductCommand::Status)?);
     }
     if action == "cancel" {
         let current = call(ProductCommand::Status)?;
-        let operation = current.operation.ok_or_else(usage)?;
-        return print_json(&call(ProductCommand::Cancel { operation })?);
+        let operation = current
+            .operation
+            .ok_or_else(|| GleanItError::StorageError {
+                detail: format!("没有要取消的：{} 上没有没接完的连接", product.0),
+            })?;
+        return show(&call(ProductCommand::Cancel { operation })?);
     }
     if local {
-        eprintln!("只清掉这台机器上的。产品那边的连接还在，请到产品的设置里断开。");
-        return print_json(&call(ProductCommand::Forget)?);
+        eprintln!(
+            "只清掉这台设备上的。{} 那边的连接还在，到它的设置里断开。",
+            product.0
+        );
+        return show(&call(ProductCommand::Forget)?);
     }
     let kind = match action {
         "connect" => Kind::Connect,
@@ -2010,10 +2071,9 @@ fn run_product(args: &[String], sayit: bool) -> Result<()> {
         give_back,
     })?;
     if started.state == "revoked" {
-        return print_json(&started);
+        return show(&started);
     }
-    let operation = started.operation.ok_or_else(usage)?;
-    eprintln!("当前 Agent: {}", operation.agent_id);
+    let operation = started.operation.ok_or_else(unexpected_reply)?;
     let consent = match purpose {
         Purpose::GleanItStructure if started.give_back => WirePurpose::GleanItStructureContext,
         Purpose::GleanItStructure => WirePurpose::GleanItStructure,
@@ -2021,14 +2081,17 @@ fn run_product(args: &[String], sayit: bool) -> Result<()> {
         Purpose::Behavior => WirePurpose::Behavior,
         Purpose::Feedback => WirePurpose::Feedback,
     };
-    let owner = jellit_code(Consent::Owner, "确认本机所有者")?;
-    let grant = jellit_code(Consent::Product(consent), "向同一账号授权此产品用途")?;
+    let owner = jellit_code(Consent::Owner, "先确认这台设备是你的")?;
+    let grant = jellit_code(
+        Consent::Product(consent),
+        &format!("再用同一个账号同意接上 {}", product.0),
+    )?;
     let done = call(ProductCommand::Authorize {
         operation,
         owner,
         grant,
     })?;
-    print_json(&done)?;
+    show(&done)?;
     if kind == Kind::Connect && done.give_back {
         eprintln!("还差一步，核对过六位数才开始送：glit {} link", product.1);
     }
@@ -2042,9 +2105,7 @@ fn giving_of(
     match client.call(request)? {
         IpcResponse::ProductGiving(view) => Ok(view),
         IpcResponse::Error { code, detail } => Err(map_ipc_error_code(&code, detail)),
-        other => Err(GleanItError::StorageError {
-            detail: format!("未知的 IPC 响应: {other:?}"),
-        }),
+        _ => Err(unexpected_reply()),
     }
 }
 
@@ -2119,7 +2180,7 @@ fn link_product(
     std::io::stdin()
         .read_line(&mut answer)
         .map_err(|e| GleanItError::StorageError {
-            detail: format!("读回答失败: {e}"),
+            detail: format!("回答没有读到：{e}"),
         })?;
     if answer.trim().eq_ignore_ascii_case("y") {
         step(LinkStep::Same)?;
@@ -2164,7 +2225,7 @@ fn read_passphrase(from_stdin: bool, prompt: &str) -> Result<String> {
     let interactive = !from_stdin && stdin.is_terminal();
     let line = if interactive {
         rpassword::prompt_password(prompt).map_err(|e| GleanItError::StorageError {
-            detail: format!("读口令失败: {e}"),
+            detail: format!("口令没有读到：{e}"),
         })?
     } else {
         let mut line = String::new();
@@ -2172,7 +2233,7 @@ fn read_passphrase(from_stdin: bool, prompt: &str) -> Result<String> {
             .lock()
             .read_line(&mut line)
             .map_err(|e| GleanItError::StorageError {
-                detail: format!("读口令失败: {e}"),
+                detail: format!("口令没有读到：{e}"),
             })?;
         line
     };
@@ -2185,7 +2246,7 @@ fn read_passphrase(from_stdin: bool, prompt: &str) -> Result<String> {
     Ok(passphrase)
 }
 
-/// `glit approve`：列出等你拍板的事；`glit approve <编号>` 合进去，加 `--deny` 不要。
+/// `glit approve`：列出等你决定的事；`glit approve <编号>` 合进去，加 `--deny` 不要。
 fn run_approve(args: &[String]) -> Result<()> {
     let mut home: Option<PathBuf> = None;
     let mut deny = false;
@@ -2197,9 +2258,7 @@ fn run_approve(args: &[String]) -> Result<()> {
             "--deny" => deny = true,
             other if !other.starts_with('-') && id.is_none() => id = Some(String::from(other)),
             other => {
-                return Err(GleanItError::StorageError {
-                    detail: format!("glit approve 不认识参数 {other}"),
-                });
+                return Err(usage_error("approve", &format!("不认识 {other}")));
             }
         }
         i += 1;
@@ -2209,7 +2268,7 @@ fn run_approve(args: &[String]) -> Result<()> {
     let Some(id) = id else {
         return match client.call(&IpcRequest::Approvals)? {
             IpcResponse::Approvals(items) if items.is_empty() => {
-                println!("没有等你拍板的事。");
+                println!("没有等你决定的事。");
                 Ok(())
             }
             IpcResponse::Approvals(items) => {
@@ -2223,9 +2282,7 @@ fn run_approve(args: &[String]) -> Result<()> {
                 Ok(())
             }
             IpcResponse::Error { code, detail } => Err(map_ipc_error_code(&code, detail)),
-            other => Err(GleanItError::StorageError {
-                detail: format!("未知的 IPC 响应: {other:?}"),
-            }),
+            _ => Err(unexpected_reply()),
         };
     };
     match client.call(&IpcRequest::ApprovalDecide { id, approve: !deny })? {
@@ -2245,9 +2302,7 @@ fn run_approve(args: &[String]) -> Result<()> {
             Ok(())
         }
         IpcResponse::Error { code, detail } => Err(map_ipc_error_code(&code, detail)),
-        other => Err(GleanItError::StorageError {
-            detail: format!("未知的 IPC 响应: {other:?}"),
-        }),
+        _ => Err(unexpected_reply()),
     }
 }
 
@@ -2311,9 +2366,7 @@ fn run_bring(args: &[String]) -> Result<()> {
                 Ok(())
             }
             IpcResponse::Error { code, detail } => Err(map_ipc_error_code(&code, detail)),
-            other => Err(GleanItError::StorageError {
-                detail: format!("未知的 IPC 响应: {other:?}"),
-            }),
+            _ => Err(unexpected_reply()),
         };
     }
     if let Some(batch_id) = undo {
@@ -2326,15 +2379,13 @@ fn run_bring(args: &[String]) -> Result<()> {
                 Ok(())
             }
             IpcResponse::Error { code, detail } => Err(map_ipc_error_code(&code, detail)),
-            other => Err(GleanItError::StorageError {
-                detail: format!("未知的 IPC 响应: {other:?}"),
-            }),
+            _ => Err(unexpected_reply()),
         };
     }
     if paths.is_empty() && !before_pairing {
         return Err(GleanItError::StorageError {
             detail: String::from(
-                "用法: glit bring <文件或目录>...（Markdown、纯文本、对话导出的 conversations.json、角色卡 JSON 或 PNG）；--about-me 把这些记进「关于我」；glit bring --undo <批次>；glit bring --before-pairing 带进这台机器配对之前自己记下的；glit bring --watch <目录> 一直看着一个笔记目录（--unwatch 取消）",
+                "用法: glit bring <文件或目录>...（Markdown、纯文本、对话导出的 conversations.json、角色卡 JSON 或 PNG）；--about-me 把这些记进「关于我」；glit bring --undo <批次>；glit bring --before-pairing 带进这台设备配对之前自己记下的；glit bring --watch <目录> 一直看着一个笔记目录（--unwatch 取消）",
             ),
         });
     }
@@ -2362,9 +2413,7 @@ fn run_bring(args: &[String]) -> Result<()> {
             Ok(())
         }
         IpcResponse::Error { code, detail } => Err(map_ipc_error_code(&code, detail)),
-        other => Err(GleanItError::StorageError {
-            detail: format!("未知的 IPC 响应: {other:?}"),
-        }),
+        _ => Err(unexpected_reply()),
     }
 }
 
@@ -2392,7 +2441,7 @@ fn run_reflect(args: &[String]) -> Result<()> {
         })
         .map(|(_, a)| a.clone())
         .collect();
-    let home = parse_optional_home(&rest)?;
+    let home = parse_optional_home("reflect", &rest)?;
     let glit_home = resolve_gleanit_home(home);
     if let Some(window) = quiet_hours {
         let parsed = if window == "off" {
@@ -2403,7 +2452,7 @@ fn run_reflect(args: &[String]) -> Result<()> {
                 .and_then(|(a, b)| Some((a.parse::<u8>().ok()?, b.parse::<u8>().ok()?)))
                 .filter(|(a, b)| *a < 24 && *b <= 24)
                 .ok_or_else(|| GleanItError::StorageError {
-                    detail: String::from("用法: glit reflect --quiet-hours 23-8（或 off）"),
+                    detail: String::from("时段这样写：glit reflect --quiet-hours 23-8；取消写 off"),
                 })?;
             Some((start, end))
         };
@@ -2452,15 +2501,15 @@ fn run_reflect(args: &[String]) -> Result<()> {
             Ok(())
         }
         IpcResponse::Error { detail, .. } => Err(GleanItError::StorageError { detail }),
-        other => Err(GleanItError::StorageError {
-            detail: format!("意外的回答: {other:?}"),
-        }),
+        _ => Err(unexpected_reply()),
     }
 }
 
 /// `glit identity`：看他现在叫什么、怎么说自己。名字和自述由他自己改，这里只看。
 fn run_identity(args: &[String]) -> Result<()> {
-    let client = require_daemon(&resolve_gleanit_home(parse_optional_home(args)?))?;
+    let client = require_daemon(&resolve_gleanit_home(parse_optional_home(
+        "identity", args,
+    )?))?;
     match client.call(&IpcRequest::SeaSelf)? {
         IpcResponse::SeaSelf(view) => {
             if view.identity.is_empty() {
@@ -2481,9 +2530,7 @@ fn run_identity(args: &[String]) -> Result<()> {
             Ok(())
         }
         IpcResponse::Error { code, detail } => Err(map_ipc_error_code(&code, detail)),
-        other => Err(GleanItError::StorageError {
-            detail: format!("意外的回答: {other:?}"),
-        }),
+        _ => Err(unexpected_reply()),
     }
 }
 
@@ -2501,15 +2548,13 @@ fn run_import(args: &[String]) -> Result<()> {
             "--home" => home = Some(PathBuf::from(parse_flag_value(args, &mut i, "--home")?)),
             other if zip_path.is_none() => zip_path = Some(PathBuf::from(other)),
             other => {
-                return Err(GleanItError::StorageError {
-                    detail: format!("glit import 多余或未知参数: {other}"),
-                });
+                return Err(usage_error("import", &format!("不认识 {other}")));
             }
         }
         i += 1;
     }
     let zip_path = zip_path.ok_or_else(|| GleanItError::StorageError {
-        detail: String::from("用法: glit import <导出包> [--passphrase-stdin | --open]"),
+        detail: String::from("要说明从哪份导出恢复：glit import <文件.zip>；不用口令加 --open"),
     })?;
     let glit_home = resolve_gleanit_home(home);
     if open {
@@ -2520,7 +2565,7 @@ fn run_import(args: &[String]) -> Result<()> {
         );
         return Ok(());
     }
-    let passphrase = read_passphrase(from_stdin, "导出时的口令: ")?;
+    let passphrase = read_passphrase(from_stdin, "导出时的口令：")?;
     let report = restore_offline(&glit_home, &zip_path, Some(&passphrase))?;
     println!(
         "{} 回来了：{} 条往事，{} 条记录。运行 glit up 启动，然后打开你的编程工具。",
@@ -2543,24 +2588,19 @@ fn run_export(args: &[String]) -> Result<()> {
             "--readable-only" => recoverable = false,
             "--passphrase-stdin" => from_stdin = true,
             "--home" => {
-                i += 1;
-                let v = args.get(i).ok_or_else(|| GleanItError::StorageError {
-                    detail: String::from("--home 缺少目录参数"),
-                })?;
+                let v = parse_flag_value(args, &mut i, "--home")?;
                 home = Some(PathBuf::from(v));
             }
             other if zip_path.is_none() => zip_path = Some(PathBuf::from(other)),
             other => {
-                return Err(GleanItError::StorageError {
-                    detail: format!("glit export 多余或未知参数: {other}"),
-                });
+                return Err(usage_error("export", &format!("不认识 {other}")));
             }
         }
         i += 1;
     }
 
     let target_zip = zip_path.ok_or_else(|| GleanItError::StorageError {
-        detail: String::from("用法: glit export <zip_path>"),
+        detail: String::from("要说明导出到哪：glit export <文件.zip>"),
     })?;
     let glit_home = resolve_gleanit_home(home);
     // 没有终端、也没有用 --passphrase-stdin 时，问不了口令：只导出能读的那一份。
@@ -2570,13 +2610,13 @@ fn run_export(args: &[String]) -> Result<()> {
         let passphrase = read_passphrase(
             from_stdin,
             if first {
-                "给恢复包设一个口令: "
+                "给恢复包设一个口令："
             } else {
-                "口令: "
+                "口令："
             },
         )?;
         // 第一次是在设口令：打错一个字，以后就打不开了。
-        if first && !from_stdin && read_passphrase(false, "再输一遍: ")? != passphrase {
+        if first && !from_stdin && read_passphrase(false, "再输一遍：")? != passphrase {
             return Err(GleanItError::PermissionDenied {
                 detail: String::from("两遍口令不一样，没有导出。"),
             });
@@ -2595,39 +2635,34 @@ fn run_export(args: &[String]) -> Result<()> {
     )?;
     if can_restore {
         println!(
-            "已导出到 {}。在另一台机器上用 glit import 和这个口令恢复。",
+            "已导出到 {}。在另一台设备上用 glit import 和这个口令恢复。",
             target_zip.display()
         );
     } else {
         println!(
-            "已导出到 {}。没有封口令，用 glit import --open 可以凭它重新开始。",
+            "已导出到 {}。没有设口令，只能用 glit import --open 凭它重新开始。",
             target_zip.display()
         );
     }
     Ok(())
 }
 
-fn parse_optional_home(args: &[String]) -> Result<Option<PathBuf>> {
+fn parse_optional_home(command: &str, args: &[String]) -> Result<Option<PathBuf>> {
     let mut home = None;
     let mut i = 0usize;
     while i < args.len() {
         if args[i] == "--home" {
-            i += 1;
-            let v = args.get(i).ok_or_else(|| GleanItError::StorageError {
-                detail: String::from("--home 缺少目录参数"),
-            })?;
+            let v = parse_flag_value(args, &mut i, "--home")?;
             home = Some(PathBuf::from(v));
         } else {
-            return Err(GleanItError::StorageError {
-                detail: format!("未知选项: {}", args[i]),
-            });
+            return Err(usage_error(command, &format!("不认识 {}", args[i])));
         }
         i += 1;
     }
     Ok(home)
 }
 
-fn parse_home_and_json_flags(args: &[String]) -> Result<(Option<PathBuf>, bool)> {
+fn parse_home_and_json_flags(command: &str, args: &[String]) -> Result<(Option<PathBuf>, bool)> {
     let mut home = None;
     let mut json_mode = false;
     let mut i = 0usize;
@@ -2635,16 +2670,11 @@ fn parse_home_and_json_flags(args: &[String]) -> Result<(Option<PathBuf>, bool)>
         match args[i].as_str() {
             "--json" => json_mode = true,
             "--home" => {
-                i += 1;
-                let v = args.get(i).ok_or_else(|| GleanItError::StorageError {
-                    detail: String::from("--home 缺少目录参数"),
-                })?;
+                let v = parse_flag_value(args, &mut i, "--home")?;
                 home = Some(PathBuf::from(v));
             }
             other => {
-                return Err(GleanItError::StorageError {
-                    detail: format!("未知选项: {other}"),
-                });
+                return Err(usage_error(command, &format!("不认识 {other}")));
             }
         }
         i += 1;
@@ -2700,7 +2730,7 @@ fn dispatch_cli(raw_args: Vec<String>) -> Result<()> {
         "bring" => run_bring(rest),
         "approve" => run_approve(rest),
         other => Err(GleanItError::StorageError {
-            detail: format!("未知子命令 `{other}`\n{USAGE_TEXT}"),
+            detail: format!("没有 {other} 这个命令。看有哪些：glit help"),
         }),
     }
 }
@@ -2738,36 +2768,13 @@ fn main() -> ExitCode {
         "gleanit-tray" => return gleanit_tray::run(),
         _ => {}
     }
+    let during = During::of(args.first().map_or("", String::as_str));
     match dispatch_cli(args) {
         Ok(()) => ExitCode::SUCCESS,
         Err(err) => {
-            // 这两类错误的正文已经是给人看的一句话，不再套一层分类。
-            let said = match &err {
-                GleanItError::StorageError { detail }
-                | GleanItError::PermissionDenied { detail } => detail.clone(),
-                other => other.to_string(),
-            };
-            eprintln!("{said} [{}]", err.code());
+            eprintln!("{} [{}]", cli_words::failure(during, &err), err.code());
             ExitCode::from(1)
         }
-    }
-}
-
-#[cfg(test)]
-mod login_words_tests {
-    use super::login_failure_words;
-
-    #[test]
-    fn failures_say_what_to_do_and_keep_the_code() {
-        assert_eq!(
-            login_failure_words("account 登录超时，请重新运行 `glit login`"),
-            "登录超时，请重新运行 `glit login`"
-        );
-        assert!(login_failure_words("account account transport_failed").starts_with("连不上"));
-        let said = login_failure_words("account metadata Integrity");
-        assert!(said.starts_with("这台设备上存着的登录信息"));
-        assert!(said.ends_with("（account metadata Integrity）"));
-        assert!(login_failure_words("account stopped").starts_with("登录没成"));
     }
 }
 

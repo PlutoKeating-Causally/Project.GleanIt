@@ -246,12 +246,14 @@ impl Drop for HomeLock {
 impl HomeLock {
     fn acquire(glit_home: &Path) -> Result<Self> {
         fs::create_dir_all(glit_home).map_err(|_| GleanItError::StorageError {
-            detail: "cannot create GLEANIT_HOME for daemon.lock".into(),
+            detail: format!("建不了数据目录 {}", glit_home.display()),
         })?;
         let path = glit_home.join("daemon.lock");
         let denied = || GleanItError::StorageError {
-            detail: "cannot acquire GLEANIT_HOME/daemon.lock; another writer may own this home"
-                .into(),
+            detail: format!(
+                "数据目录 {} 正被另一个后台程序用着，这个进不去。先停下那个：glit down（daemon.lock）",
+                glit_home.display()
+            ),
         };
         if fs::symlink_metadata(&path).is_ok_and(|m| !m.is_file() || m.file_type().is_symlink()) {
             return Err(denied());
@@ -1997,7 +1999,7 @@ impl SharedDaemonCore {
                         Ok(reply) => IpcResponse::Account(reply),
                         Err(e) => IpcResponse::Error {
                             code: e.code().as_str().into(),
-                            detail: e.to_string(),
+                            detail: ipc_detail(&e),
                         },
                     },
                     false,
@@ -2062,7 +2064,7 @@ impl SharedDaemonCore {
                 Err(err) => (
                     IpcResponse::Error {
                         code: String::from(err.code().as_str()),
-                        detail: err.to_string(),
+                        detail: ipc_detail(&err),
                     },
                     false,
                 ),
@@ -2072,7 +2074,7 @@ impl SharedDaemonCore {
                 Err(err) => (
                     IpcResponse::Error {
                         code: String::from(err.code().as_str()),
-                        detail: err.detail().map_or_else(|| err.to_string(), str::to_owned),
+                        detail: ipc_detail(&err),
                     },
                     false,
                 ),
@@ -2142,7 +2144,7 @@ impl SharedDaemonCore {
                 Err(err) => (
                     IpcResponse::Error {
                         code: String::from(err.code().as_str()),
-                        detail: err.detail().map_or_else(|| err.to_string(), str::to_owned),
+                        detail: ipc_detail(&err),
                     },
                     false,
                 ),
@@ -2168,7 +2170,7 @@ impl SharedDaemonCore {
                 Err(err) => (
                     IpcResponse::Error {
                         code: String::from(err.code().as_str()),
-                        detail: err.detail().map_or_else(|| err.to_string(), str::to_owned),
+                        detail: ipc_detail(&err),
                     },
                     false,
                 ),
@@ -2300,7 +2302,7 @@ impl SharedDaemonCore {
                     Err(err) => (
                         IpcResponse::Error {
                             code: String::from(err.code().as_str()),
-                            detail: err.to_string(),
+                            detail: ipc_detail(&err),
                         },
                         false,
                     ),
@@ -2337,11 +2339,16 @@ impl SharedDaemonCore {
     }
 }
 
+/// 本机接口只送内层那句话；分类已经在 `code` 里，收的一方自己决定要不要说。
+pub(crate) fn ipc_detail(err: &GleanItError) -> String {
+    err.detail().map_or_else(|| err.to_string(), str::to_owned)
+}
+
 fn ipc_error_response(err: GleanItError) -> (IpcResponse, bool) {
     (
         IpcResponse::Error {
             code: String::from(err.code().as_str()),
-            detail: err.to_string(),
+            detail: ipc_detail(&err),
         },
         false,
     )
@@ -2845,9 +2852,11 @@ pub fn export_offline_or_via_ipc(
             IpcResponse::Error { detail, .. } => {
                 return Err(GleanItError::StorageError { detail });
             }
-            other => {
+            _ => {
                 return Err(GleanItError::StorageError {
-                    detail: format!("unexpected IPC export response: {other:?}"),
+                    detail: String::from(
+                        "后台程序的回答对不上，多半还是旧版本在运行。重启它：glit down，再 glit up",
+                    ),
                 });
             }
         }

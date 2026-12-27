@@ -162,7 +162,7 @@ impl Controller {
             .get()
             .and_then(|session| session.confirmed_owner(agent, root).ok())
             .ok_or_else(|| GleanItError::PermissionDenied {
-                detail: "这台机器还没有登录确认过的账号".into(),
+                detail: "接产品要先登录：glit login".into(),
             })
     }
     /// 用户正看着界面。隔了一阵才又来看，就立刻去问一次云端。

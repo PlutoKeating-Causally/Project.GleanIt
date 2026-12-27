@@ -178,7 +178,7 @@ max_hlc, min_hlc, padded_len, uncompressed_blake3, v
 2. 新设备运行 `glit pair join --invitation FILE|-`，先向邀请里的 STUN 清单探测自己的公网地址，再提交公钥与候选地址。
 3. 用户在两台设备上核对完整指纹，在已有设备运行 `glit pair approve --fingerprint FULL_HEX`。
 4. 已有设备通过直连交付根密钥、成员公钥、纪元钥匙和条目钥匙，每份秘密都为新设备单独封存。
-5. 新设备接管同一个 Agent。它原来的数据移到 `before-pairing-<配对编号>/`。
+5. 新设备运行 `glit pair resume`，接管同一个 Agent。它原来的数据移到 `before-pairing-<配对编号>/`。
 
 `glit pair status`、`glit pair resume` 与 `glit pair cancel` 用来查看、继续或取消配对。
 批准或接收正在进行时，取消要等它结束才生效；设备若已经加入，用 `glit pair revoke` 移除。

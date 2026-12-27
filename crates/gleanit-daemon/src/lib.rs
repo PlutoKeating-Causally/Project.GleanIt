@@ -6,6 +6,7 @@
 pub mod access;
 pub mod account_session;
 pub mod approvals;
+pub mod cli_words;
 pub mod daemon;
 pub mod daemon_cli;
 pub mod fabric;

@@ -392,7 +392,7 @@ mod lifecycle {
         };
         let blocked = cli(&["sayit", "connect", "--projects", "project-typo"]);
         assert!(!blocked.status.success());
-        assert!(String::from_utf8_lossy(&blocked.stderr).contains("交互被阻塞"));
+        assert!(String::from_utf8_lossy(&blocked.stderr).contains("打不开浏览器"));
         let first =
             call_for(&client, "glean_it_structure", json!({"action":"status"}))["data"].clone();
         assert_eq!(first["target_attempt"], "not_attempted");
@@ -1052,7 +1052,7 @@ for deny in [True,False]:
    if master in ready:
     try: output+=os.read(master,65536)
     except OSError:pass
-   count=output.count('回调地址：'.encode())
+   count=output.count('粘贴地址：'.encode())
    if callback and count>prompt_count:
     assert not termios.tcgetattr(slave)[3] & termios.ECHO, 'callback input must not echo'
     secrets.append(callback.encode()); os.write(master,callback.encode()+b'\n'); callback=None; prompt_count=count

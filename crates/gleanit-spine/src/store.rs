@@ -199,7 +199,7 @@ impl From<LocalAppendError> for GleanItError {
         match error {
             LocalAppendError::NotCommitted(error) => error,
             LocalAppendError::RecoveryRequired => Self::StorageError {
-                detail: String::from("这次写入的结果不明，请重启守护进程（glit down，再 glit up）"),
+                detail: String::from("这次写入的结果不明，请重启后台程序（glit down，再 glit up）"),
             },
         }
     }

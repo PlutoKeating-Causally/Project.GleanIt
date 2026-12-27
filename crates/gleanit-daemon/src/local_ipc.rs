@@ -804,7 +804,7 @@ fn serve_single_ipc_stream<S: Read + Write, H: IpcHandler + ?Sized>(
                 400,
                 &IpcResponse::Error {
                     code: String::from(err.code().as_str()),
-                    detail: err.to_string(),
+                    detail: crate::daemon::ipc_detail(&err),
                 },
             );
             return false;
@@ -1089,12 +1089,12 @@ impl IpcClient {
         if matches!(req, IpcRequest::ProductConnection { .. }) && !self.http_addr.ip().is_loopback()
         {
             return Err(GleanItError::PermissionDenied {
-                detail: "产品连接管理只允许本机 IPC".into(),
+                detail: "接产品只能在这台设备上办".into(),
             });
         }
         let body = zeroize::Zeroizing::new(serde_json::to_vec(req).map_err(|_| {
             GleanItError::SerializationError {
-                detail: String::from("序列化 IPC 请求失败"),
+                detail: String::from("要交给后台程序的内容写不出来"),
             }
         })?);
 
@@ -1110,7 +1110,7 @@ impl IpcClient {
         let mut tcp =
             TcpStream::connect_timeout(&self.http_addr, timeout.min(Duration::from_secs(3)))
                 .map_err(|e| GleanItError::StorageError {
-                    detail: format!("连接本机 gleanitd IPC ({}) 失败: {e}", self.http_addr),
+                    detail: format!("连不上后台程序（{}）：{e}。启动它：glit up", self.http_addr),
                 })?;
         let _ = tcp.set_read_timeout(Some(timeout));
         let _ = tcp.set_write_timeout(Some(timeout));
@@ -1134,24 +1134,24 @@ impl IpcClient {
             .and_then(|()| stream.write_all(body))
             .and_then(|()| stream.flush())
             .map_err(|e| GleanItError::StorageError {
-                detail: format!("发送本地 IPC 请求失败: {e}"),
+                detail: format!("后台程序没有接下这件事：{e}。看它还在不在：glit status"),
             })?;
 
         let mut resp_bytes = Vec::new();
         stream
             .read_to_end(&mut resp_bytes)
             .map_err(|e| GleanItError::StorageError {
-                detail: format!("读取本地 IPC 响应失败: {e}"),
+                detail: format!("后台程序没有按时回话：{e}。看它还在不在：glit status"),
             })?;
         let sep = resp_bytes
             .windows(4)
             .position(|w| w == b"\r\n\r\n")
             .ok_or_else(|| GleanItError::SerializationError {
-                detail: String::from("本地 IPC HTTP 响应格式非法"),
+                detail: String::from("后台程序的回答读不懂。重启它：glit down，再 glit up"),
             })?;
         serde_json::from_slice::<IpcResponse>(&resp_bytes[sep + 4..]).map_err(|e| {
             GleanItError::SerializationError {
-                detail: format!("解析本地 IPC 响应 JSON 失败: {e}"),
+                detail: format!("后台程序的回答读不懂，多半还是旧版本在运行（{e}）。重启它：glit down，再 glit up"),
             }
         })
     }
