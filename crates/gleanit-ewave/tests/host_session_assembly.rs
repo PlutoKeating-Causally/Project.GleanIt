@@ -48,6 +48,8 @@ fn memory(id: &str, content: &str, triggers: &[&str], constant: bool) -> MemoryE
         mutability: Mutability::memory_free(),
         valid_from_ms: BASE_MS,
         invalid_at_ms: None,
+        happens_from_ms: None,
+        happens_until_ms: None,
         triggers: triggers.iter().map(|t| String::from(*t)).collect(),
         provenance: prov(),
     }

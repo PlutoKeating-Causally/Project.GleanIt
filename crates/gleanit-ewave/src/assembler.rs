@@ -10,6 +10,7 @@ use crate::graph::{
     normalize_nfkc_lower_trim,
 };
 use crate::recall::{LexicalIndex, RecallQuery, lexical_terms, shares_enough_terms};
+use crate::when::standing;
 
 const ASSEMBLY_HASH_CONTEXT: &str = "quetzalcoatl/v2/ewave-assembly-v1";
 
@@ -133,7 +134,7 @@ const FADE_HALF_LIFE_DAYS: u64 = 90;
 /// 淡到这里为止：对得很准的旧事仍然带得进来。
 const FADE_FLOOR: f64 = 0.25;
 
-/// 闲置了这么多天的往事，自动带入时还剩几成分量。
+/// 闲置了这么多天的往事，自动带入时还剩几成分量。还没到日子的安排不算闲置。
 #[must_use]
 pub fn fade(idle_days: u64) -> f64 {
     #[allow(clippy::cast_precision_loss)]
@@ -151,6 +152,9 @@ pub struct RecallUse {
 
 impl RecallUse {
     fn weight_of(&self, memory: &MemoryEntry, now_ms: u64) -> f64 {
+        if memory.happens_from_ms.is_some_and(|from| from > now_ms) {
+            return 1.0;
+        }
         let last = self
             .last_used_ms
             .get(&memory.id)
@@ -172,6 +176,8 @@ pub struct AssemblyRequest {
     pub surface: InjectionSurface,
     /// 只带良知里有的往事；记忆图里另外的节点（例如从产品来的）不带。
     pub memories_only: bool,
+    /// 今天是哪一天（日序，按用户所在的时区）；用来说清哪些事将要发生、哪些已经过去。
+    pub today: u64,
     /// 有它时，长期没派上用场的往事往后排。
     pub recall_use: Option<RecallUse>,
 }
@@ -187,6 +193,7 @@ impl AssemblyRequest {
             incoming_messages: Vec::new(),
             surface: InjectionSurface::default(),
             memories_only: false,
+            today: now_ms / 86_400_000,
             recall_use: None,
         }
     }
@@ -552,6 +559,16 @@ impl ContextAssembler {
                 .map_or(1.0, |(used, memory)| used.weight_of(memory, request.now_ms))
         };
 
+        // 事情什么时候发生：站在今天说，过去的安排不会再当成将来。
+        let when_of = |memory: &MemoryEntry| {
+            standing(
+                memory.happens_from_ms,
+                memory.happens_until_ms,
+                request.today,
+            )
+            .map_or_else(String::new, |when| format!(" when={when}"))
+        };
+
         if let Some(query_str) = &request.query {
             let trimmed_q = query_str.trim();
             if !trimmed_q.is_empty() && graph.size() > 1 {
@@ -609,12 +626,18 @@ impl ContextAssembler {
                             constant: false,
                             priority: (1.0 + reg.score) * weight_of(&reg.anchor.id),
                             inline_line: format!(
-                                "[id={} slice={} score={:.3} supporting=[{}] conflicting=[{}]] {}",
+                                "[id={} slice={} score={:.3} supporting=[{}] conflicting=[{}]{}] {}",
                                 escape_xml_attr(&reg.anchor.id),
                                 escape_xml_attr(reg.anchor.slice_id()),
                                 reg.score,
                                 sup_ids.join(","),
                                 conf_ids.join(","),
+                                conscience
+                                    .memories
+                                    .iter()
+                                    .find(|m| m.id == reg.anchor.id)
+                                    .map(when_of)
+                                    .unwrap_or_default(),
                                 escape_xml_text(summary)
                             ),
                         });
@@ -672,9 +695,10 @@ impl ContextAssembler {
                     constant: mem.constant,
                     priority: (mem.salience * recency + boost) * weight_of(&mem.id),
                     inline_line: format!(
-                        "[id={} kind={:?}{prov_tag}] {}",
+                        "[id={} kind={:?}{prov_tag}{}] {}",
                         escape_xml_attr(&mem.id),
                         mem.kind,
+                        when_of(mem),
                         escape_xml_text(&inline_memory_text(&mem.content, host_session))
                     ),
                 });

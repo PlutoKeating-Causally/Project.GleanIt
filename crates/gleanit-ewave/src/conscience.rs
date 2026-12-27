@@ -455,6 +455,12 @@ pub struct MemoryEntry {
     pub mutability: Mutability,
     pub valid_from_ms: u64,
     pub invalid_at_ms: Option<u64>,
+    /// 事情本身从哪一天起（说得出来才有），与得知的时间分开。写法见 `when`。
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub happens_from_ms: Option<u64>,
+    /// 事情本身到哪一天为止，那天算在内。
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub happens_until_ms: Option<u64>,
     pub triggers: Vec<String>,
     pub provenance: ProvenanceRecord,
 }

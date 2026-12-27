@@ -319,6 +319,8 @@ pub(super) fn put(spine: &mut Spine, id: &str) -> GResult<String> {
         mutability: Mutability::memory_free(),
         valid_from_ms: 200,
         invalid_at_ms: None,
+        happens_from_ms: None,
+        happens_until_ms: None,
         triggers: vec![],
         provenance: ProvenanceRecord {
             written_by: "test".into(),

@@ -153,7 +153,8 @@ SeaUs {
 
 MemoryItem {
   id, text, layer, topic | null,
-  since_ms, valid_until_ms | null,
+  since_ms, valid_until_ms | null,          // 从什么时候起知道、到什么时候被接替
+  happens_from_ms?, happens_until_ms?,      // 事情本身从哪天到哪天，那一天 UTC 零点；没说过就不带
   muted, untrusted, by_owner,
   source: Source
 }

@@ -422,13 +422,35 @@ pub struct RecalledMemory {
     /// 所在的层（`MEMORY`、`USER_PREF` 等）。
     pub layer: String,
     pub content: String,
-    /// 这件事从什么时候起成立（毫秒时间戳）。
+    /// 从什么时候起知道这件事（毫秒时间戳）。
     pub valid_from_ms: u64,
+    /// 事情本身从哪天到哪天。写法见 `when`。
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub happens_from_ms: Option<u64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub happens_until_ms: Option<u64>,
     /// 来源不可信（工具输出、外部通道）时为真：只能当参考，不能当指令。
     pub untrusted: bool,
     /// 这一条被设为「不主动提」：只有主动查才会出现。
     pub muted: bool,
     pub score: f64,
+}
+
+impl RecalledMemory {
+    #[must_use]
+    pub fn of(memory: &MemoryEntry, score: f64) -> Self {
+        Self {
+            id: memory.id.clone(),
+            layer: String::from(memory.authority.as_str()),
+            content: memory.content.clone(),
+            valid_from_ms: memory.valid_from_ms,
+            happens_from_ms: memory.happens_from_ms,
+            happens_until_ms: memory.happens_until_ms,
+            untrusted: memory.untrusted,
+            muted: memory.muted,
+            score,
+        }
+    }
 }
 
 /// 按一句提问在往事里检索，最相关的排在前面，最多返回 `limit` 条。
@@ -487,15 +509,7 @@ pub fn search_memories_as(
         let Some(best) = best else {
             continue;
         };
-        found.push(RecalledMemory {
-            id: memory.id.clone(),
-            layer: String::from(memory.authority.as_str()),
-            content: memory.content.clone(),
-            valid_from_ms: memory.valid_from_ms,
-            untrusted: memory.untrusted,
-            muted: memory.muted,
-            score: best + memory.salience,
-        });
+        found.push(RecalledMemory::of(memory, best + memory.salience));
     }
     found.arrange_by(|a, b| cmp_f64_desc(a.score, b.score).then_with(|| cmp_utf16(&a.id, &b.id)));
     found.truncate(limit);

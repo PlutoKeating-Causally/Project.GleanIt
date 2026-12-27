@@ -219,6 +219,8 @@ fn make_conscience(base_ms: u64) -> Result<Conscience, Box<dyn Error>> {
         mutability: Mutability::memory_free(),
         valid_from_ms: base_ms,
         invalid_at_ms: None,
+        happens_from_ms: None,
+        happens_until_ms: None,
         triggers: vec![String::from("蛇形四维")],
         provenance: prov.clone(),
     }];
@@ -977,6 +979,8 @@ fn untrusted_memory(
         mutability: Mutability::memory_free(),
         valid_from_ms: at_ms,
         invalid_at_ms: None,
+        happens_from_ms: None,
+        happens_until_ms: None,
         triggers: vec![String::from("思维病毒")],
         provenance: ProvenanceRecord {
             written_by: String::from(written_by),

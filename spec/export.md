@@ -31,6 +31,8 @@
 - `kind`：`fact`、`episode`、`procedure`、`feedback`。`about` 含 `user` 是关于你的，含 `us` 是你们之间的。
 - `triggers`：别的说法，凭它们也想得起这一条。
 - `muted` 为真：不主动提，问起时仍然找得到。`untrusted` 为真：没核实过出处，只当参考。
+- `valid_from_ms`：什么时候得知的。`invalid_at_ms`：什么时候被接替或不再成立。
+- `happens_from_ms` `happens_until_ms`：事情本身从哪天到哪天，写成那一天 UTC 零点，止的那天算在内；没说过就没有这两个字段。
 - `provenance`：`written_by` 是谁写的（`owner` 你亲手写的，`owner_evidence` 有你原话作证，`self` 他自己写的，`arbiter` 从相处里长出来的），`source_event_ids` 是凭哪几次相处或哪份文件，`supersedes` 是替换了哪一条，`dependencies` 是来自哪个外部对象。
 
 `authority` 从高到低：`ROOT`、`OPERATOR`、`SELF_CORE`、`RELATION`、`SELF_SOFT`、`USER_PREF`、`MEMORY`、`CONTEXT`、`UNTRUSTED`。`mutability` 是这一条改起来要多少证据；给 `glit import --open` 用的文件要带上它，照样本写即可。

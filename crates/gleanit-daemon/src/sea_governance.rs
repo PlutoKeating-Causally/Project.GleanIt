@@ -19,7 +19,7 @@ use crate::daemon::{DaemonMutableState, SEA_ACTOR_SYSTEM, SharedDaemonCore, now_
 use crate::host_sessions::agent_name_of;
 use crate::local_ipc::IpcResponse;
 use crate::origin::origin_of;
-use crate::sea_ops::{About, Note, SEA_ACTOR_OWNER, is_about_us, is_about_user};
+use crate::sea_ops::{About, Happens, Note, SEA_ACTOR_OWNER, is_about_us, is_about_user};
 
 /// 本人口令的核对记录放在这里（只有派生值与盐）。
 const PASSPHRASE_FILE: &str = "identity/owner_passphrase.json";
@@ -235,6 +235,11 @@ pub struct MemoryItem {
     pub topic: Option<String>,
     pub since_ms: u64,
     pub valid_until_ms: Option<u64>,
+    /// 事情本身从哪天到哪天（那一天 UTC 零点的毫秒数）；没说过就不带。
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub happens_from_ms: Option<u64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub happens_until_ms: Option<u64>,
     pub muted: bool,
     pub untrusted: bool,
     pub by_owner: bool,
@@ -426,6 +431,8 @@ fn memory_item(entry: &MemoryEntry) -> MemoryItem {
         topic: entry.topic.clone(),
         since_ms: entry.valid_from_ms,
         valid_until_ms: entry.invalid_at_ms,
+        happens_from_ms: entry.happens_from_ms,
+        happens_until_ms: entry.happens_until_ms,
         muted: entry.muted,
         untrusted: entry.untrusted,
         by_owner: by_owner(&entry.provenance.written_by),
@@ -1084,7 +1091,8 @@ impl SharedDaemonCore {
         let home = self.config.gleanit_home.clone();
         let now_ms = now_unix_ms();
         match self.with_state(|state| {
-            let entry = state.owner_correct(&home, id, text, "governance", now_ms)?;
+            let entry =
+                state.owner_correct(&home, id, text, Happens::default(), "governance", now_ms)?;
             Ok::<_, GleanItError>(EntryWrite {
                 audit_seq: entry.audit_seq.unwrap_or_default(),
                 id: entry.id,

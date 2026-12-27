@@ -219,6 +219,8 @@ fn budgeted_tombstone(fail_cleanup: bool, breaks_off: bool) -> Result<(), Box<dy
             mutability: Mutability::memory_free(),
             valid_from_ms: now,
             invalid_at_ms: None,
+            happens_from_ms: None,
+            happens_until_ms: None,
             triggers: vec![],
             provenance: ProvenanceRecord {
                 written_by: "owner".into(),

@@ -11,6 +11,7 @@ pub mod graph;
 pub mod journal;
 pub mod recall;
 mod recall_index;
+pub mod when;
 
 pub use align::{
     AlignOptions, AlignmentPair, AlignmentResult, MergeOptions, MergeResult, SayItEraseResult,
@@ -45,3 +46,4 @@ pub use graph::{
 pub use recall::{
     LexicalIndex, RecallQuery, RecalledMemory, lexical_terms, search_memories, search_memories_as,
 };
+pub use when::{as_of, format_day, parse_day, standing};

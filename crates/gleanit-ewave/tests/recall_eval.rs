@@ -270,6 +270,8 @@ fn memory(id: &str, content: &str, index: u64) -> MemoryEntry {
         mutability: Mutability::memory_free(),
         valid_from_ms: BASE_MS + index * 60_000,
         invalid_at_ms: None,
+        happens_from_ms: None,
+        happens_until_ms: None,
         triggers: Vec::new(),
         provenance: ProvenanceRecord {
             written_by: String::from("owner"),

@@ -1399,6 +1399,134 @@ fn when_left_alone_he_looks_back_on_a_session_through_the_users_own_host() -> Te
 /// 由登录服务拉起的守护进程，`PATH` 里没有用户自己的程序目录；宿主失败时进度不能往前走。
 #[cfg(unix)]
 #[test]
+fn plans_become_past_and_an_outdated_fact_gives_way_but_stays_known_for_its_time() -> TestResult {
+    let rig = Rig::new("two-times")?;
+    let days_file = rig.root.join("days");
+    let at_day = |days: u64| fs::write(&days_file, days.to_string());
+    at_day(0)?;
+    let fake_host = rig.fake_claude_dir.join("claude-two-times");
+    fs::write(
+        &fake_host,
+        "#!/bin/sh\ncat > prompt.txt\ncat correction-output.json\n",
+    )?;
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        fs::set_permissions(&fake_host, fs::Permissions::from_mode(0o755))?;
+    }
+    let up = rig.glit(
+        &["up"],
+        None,
+        &[
+            ("GLEANIT_DAEMON_BIN", env!("CARGO_BIN_EXE_gleanitd")),
+            ("GLEANIT_REFLECT_HOST_BIN", &fake_host.to_string_lossy()),
+            ("GLEANIT_TEST_DAYS_FILE", &days_file.to_string_lossy()),
+            ("TZ", "UTC"),
+        ],
+    )?;
+    assert!(
+        up.status.success(),
+        "{}",
+        String::from_utf8_lossy(&up.stderr)
+    );
+    let _guard = DaemonProcessGuard(&rig);
+    assert!(rig.glit(&["connect"], None, &[])?.status.success());
+    let started = u64::try_from(
+        std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)?
+            .as_millis(),
+    )?;
+    let date = |days: u64| gleanit_ewave::format_day(started + days * 86_400_000);
+
+    let first = Session::start(&rig, "t-1")?;
+    first.say("记住：周宁后天去星桥公司面试；我在北京工作")?;
+    let (reply, is_error) = first.tool(
+        "remember",
+        json!({"text": "周宁去星桥公司面试", "happens_from": "后天"}),
+    )?;
+    assert!(is_error && reply.contains("YYYY-MM-DD"), "{reply}");
+    let (reply, is_error) = first.tool(
+        "remember",
+        json!({"text": "周宁去星桥公司面试", "happens_from": date(2), "happens_until": date(2)}),
+    )?;
+    assert!(!is_error, "{reply}");
+    let (reply, is_error) = first.tool(
+        "remember",
+        json!({"text": "用户在北京工作", "about": "user"}),
+    )?;
+    assert!(!is_error, "{reply}");
+    let beijing = entry_id_in(&reply)?;
+    let (found, _) = first.tool("recall", json!({"query": "周宁面试"}))?;
+    assert!(found.contains("将要发生（2 天后"), "{found}");
+    first.end_turn()?;
+
+    // 面试第二天：带入与查询都说已经发生。
+    at_day(3)?;
+    let second = Session::start(&rig, "t-2")?;
+    let brought = second.say("周宁去星桥公司面试的事")?;
+    assert!(brought.contains("已经发生（1 天前"), "{brought}");
+    let (found, _) = second.tool("recall", json!({"query": "周宁面试"}))?;
+    assert!(
+        found.contains("已经发生（1 天前") && !found.contains("将要发生"),
+        "{found}"
+    );
+    second.end_turn()?;
+
+    // 一个月后说搬去上海：回想时认出旧说法不成立。旧对话里的话推翻不了后来记下的事。
+    at_day(31)?;
+    let third = Session::start(&rig, "t-3")?;
+    third.append_transcript(&json!({"type": "user", "timestamp": "2020-01-01T00:00:00Z",
+        "message": {"role": "user", "content": "吉他不学了，没有时间"}}))?;
+    third.say("记住：我每周学吉他。另外我搬去上海了")?;
+    let (reply, is_error) = third.tool(
+        "remember",
+        json!({"text": "用户每周学吉他", "about": "user"}),
+    )?;
+    assert!(!is_error, "{reply}");
+    let guitar = entry_id_in(&reply)?;
+    third.end_turn()?;
+    let work = rig.glit_home.join("reflection/work");
+    fs::create_dir_all(&work)?;
+    fs::write(
+        work.join("correction-output.json"),
+        serde_json::to_vec(&json!({
+            "memories": [{"text": "用户搬去上海工作", "about": "user", "happens_from": "大概最近"}],
+            "ended": [
+                {"id": beijing, "evidence": "我搬去上海了", "until": null},
+                {"id": guitar, "evidence": "吉他不学了，没有时间"},
+                {"id": guitar, "evidence": "用户没有说过的话"}
+            ]
+        }))?,
+    )?;
+    let reflected = rig.glit(&["reflect"], None, &[])?;
+    assert!(
+        reflected.status.success(),
+        "{}",
+        String::from_utf8_lossy(&reflected.stderr)
+    );
+    let prompt = fs::read_to_string(work.join("prompt.txt"))?;
+    assert!(
+        prompt.contains("用户在北京工作"),
+        "没有共同的词也要把近况带上: {prompt}"
+    );
+
+    let fourth = Session::start(&rig, "t-4")?;
+    let ask = json!({"query": "用户在哪里工作"});
+    let (now, _) = fourth.tool("recall", ask.clone())?;
+    assert!(now.contains("上海") && !now.contains("北京"), "{now}");
+    let mut last_month = ask;
+    last_month["as_of"] = json!(date(10));
+    let (then, _) = fourth.tool("recall", last_month)?;
+    assert!(then.contains("北京") && !then.contains("上海"), "{then}");
+    let (found, _) = fourth.tool("recall", json!({"query": "学吉他"}))?;
+    assert!(
+        found.contains("每周学吉他"),
+        "旧对话不能推翻后来的事: {found}"
+    );
+    Ok(())
+}
+
+#[test]
 fn he_finds_the_host_outside_path_and_never_skips_a_talk_that_failed() -> TestResult {
     use std::os::unix::fs::PermissionsExt;
     let rig = Rig::new("reflect-path")?;
