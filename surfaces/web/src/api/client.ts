@@ -104,7 +104,8 @@ export interface SeaClientOptions {
   timeoutMs?: number;
 }
 
-const DEFAULT_TIMEOUT_MS = 15_000;
+/** 加一个外部来源时后台最多等对方 20 秒才答复；后台没在运行会立刻被拒绝，不用等到这个数。 */
+const DEFAULT_TIMEOUT_MS = 30_000;
 
 /** 改完就回整张表的几个写方法，答复用的是那张表的名字；其余与方法同名。 */
 export const ANSWERED_AS: Partial<Record<SeaMethod, SeaMethod>> = {
