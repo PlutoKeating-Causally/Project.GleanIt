@@ -22,8 +22,9 @@ pub use arbiter::{
     ProposalStatus, ReflectorAttestation, SelfCorePolicy, compute_evidence_hash,
 };
 pub use assembler::{
-    ANTI_MIND_VIRUS_IMMUNITY_CLAUSE, AssembledContext, AssemblyRequest, BudgetProfile,
-    ContextAssembler, GrantAccessRecord, IncomingPeerMessage, InjectionSurface,
+    ANTI_MIND_VIRUS_IMMUNITY_CLAUSE, AssembledContext, AssemblyRequest, BACKGROUND_RULE,
+    BudgetProfile, ContextAssembler, GrantAccessRecord, IncomingPeerMessage, InjectionSurface,
+    RecallUse, fade,
 };
 pub use conscience::{
     Authority, Conscience, DisclosureNotice, Episode, FocusConfig, FocusShiftOutcome, GrantScope,

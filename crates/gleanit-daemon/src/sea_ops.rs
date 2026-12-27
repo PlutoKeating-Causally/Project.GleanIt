@@ -140,6 +140,19 @@ pub(crate) fn is_about_us(entry: &MemoryEntry) -> bool {
     entry.about.iter().any(|about| about == "us")
 }
 
+/// 用户说过别再提、仍然留着的往事。
+pub(crate) fn hushed(conscience: &Conscience) -> impl Iterator<Item = &MemoryEntry> {
+    conscience
+        .memories
+        .iter()
+        .filter(|memory| memory.muted && memory.invalid_at_ms.is_none())
+}
+
+/// 这句话说的就是用户说过别再提的事：模型不能换个说法又记成会主动提的一条。
+pub(crate) fn is_hushed(conscience: &Conscience, text: &str) -> bool {
+    hushed(conscience).any(|memory| crate::leanings::same_meaning(&memory.content, text))
+}
+
 /// 一条往事是从哪一款产品来的（SayIt、JellIt）；别的来源为空。
 pub(crate) fn product_of(entry: &MemoryEntry) -> Option<&str> {
     const PRODUCTS: &[&str] = &["sayit", "jellit"];
@@ -681,6 +694,7 @@ impl DaemonMutableState {
             return Err(invalid(format!("没有找到编号为 {id} 的往事。")));
         };
         entry.muted = muted;
+        let content = entry.content.clone();
         let written = WrittenEntry {
             id: entry.id.clone(),
             layer: String::from(entry.authority.as_str()),
@@ -692,6 +706,12 @@ impl DaemonMutableState {
         } else {
             "恢复一条往事的主动提"
         };
+        if muted {
+            // 他想先提的话、好奇的事里说着同一件的，也一起收起来。
+            crate::reflection::ReflectionLedger::update(glit_home, |ledger| {
+                ledger.hush(&content);
+            })?;
+        }
         let mut written = written;
         written.audit_seq =
             self.finish_sea_write(glit_home, before, written_by, summary, now_ms)?;
@@ -877,6 +897,9 @@ impl DaemonMutableState {
         now_ms: u64,
     ) -> Result<Option<WrittenEntry>> {
         let text = clean_text(note.text)?;
+        if is_hushed(&self.conscience, &text) {
+            return Ok(None);
+        }
         let before = self.conscience.clone();
         let target_id = new_memory_id();
         let proposal = Proposal {

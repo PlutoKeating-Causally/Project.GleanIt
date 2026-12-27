@@ -290,6 +290,15 @@ impl ReflectionLedger {
             .collect();
     }
 
+    /// 用户说别再提的事，不拿来开口，也不再自己去查。
+    pub(crate) fn hush(&mut self, content: &str) {
+        self.bring_up = self
+            .bring_up
+            .take()
+            .filter(|text| !same_subject(text, content));
+        self.curious.retain(|text| !same_subject(text, content));
+    }
+
     /// 这段相处该从哪里接着读。
     ///
     /// 旧账本只记「回想过」：Claude Code 的当时读过，从现在的末尾接着读；
@@ -684,7 +693,10 @@ impl DaemonMutableState {
         let mut push = |authority: Authority, items: &[ReflectionItem]| {
             for item in items {
                 let text = item.text.trim();
-                if text.is_empty() || text.chars().count() > crate::sea_ops::MAX_ENTRY_CHARS {
+                if text.is_empty()
+                    || text.chars().count() > crate::sea_ops::MAX_ENTRY_CHARS
+                    || crate::sea_ops::is_hushed(&self.conscience, text)
+                {
                     continue;
                 }
                 let prefix = if authority == Authority::SelfSoft {
@@ -1350,18 +1362,22 @@ impl SharedDaemonCore {
             params_b: None,
             is_on_device_small: false,
         };
-        let (proposed, accepted, pending) = {
+        let ((proposed, accepted, pending), hushed) = {
             let mut guard = self.state.lock().map_err(|_| GleanItError::StorageError {
                 detail: String::from("后台程序状态锁中毒"),
             })?;
-            guard.submit_reflection(
+            let submitted = guard.submit_reflection(
                 glit_home,
                 &output,
                 Some(chunk.user_text.as_str()),
                 &episode_id,
                 &reflector,
                 now_unix_ms(),
-            )?
+            )?;
+            let hushed: Vec<String> = crate::sea_ops::hushed(&guard.conscience)
+                .map(|memory| memory.content.clone())
+                .collect();
+            (submitted, hushed)
         };
         let short = |text: &Option<String>| {
             text.as_deref()
@@ -1389,6 +1405,9 @@ impl SharedDaemonCore {
             {
                 ledger.origins.insert(topic.clone(), episode_id.clone());
                 ledger.curious.push(topic);
+            }
+            for content in &hushed {
+                ledger.hush(content);
             }
             let ReflectionLedger {
                 origins,

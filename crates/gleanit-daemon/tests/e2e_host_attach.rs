@@ -936,6 +936,60 @@ fn what_the_user_says_is_remembered_corrected_hushed_and_forgotten() -> TestResu
 }
 
 #[test]
+fn a_goal_stays_out_of_unrelated_work_and_stays_quiet_once_hushed() -> TestResult {
+    let (rig, _daemon) = connected_rig("quiet")?;
+    let first = Session::start(&rig, "q-1")?;
+    first.say("记住：我在学英语，每天背单词")?;
+    let (reply, is_error) = first.tool(
+        "remember",
+        json!({"text": "用户在学英语，每天背单词", "about": "user"}),
+    )?;
+    assert!(!is_error, "{reply}");
+    let goal = entry_id_in(&reply)?;
+    first.end_turn()?;
+
+    // 无关的编程任务：开场与随句都不带它。
+    let opening = hook_context(
+        &rig,
+        &json!({"hook_event_name": "SessionStart", "session_id": "q-2", "source": "startup"}),
+    )?;
+    assert!(!opening.contains("学英语"), "{opening}");
+    assert!(opening.contains("只有和眼下的事直接相关才提"), "{opening}");
+    let second = Session::start(&rig, "q-2")?;
+    let brought = second.say("把登录接口的超时改成三十秒，再补一个单元测试")?;
+    assert!(!brought.contains("学英语"), "{brought}");
+    second.end_turn()?;
+
+    // 直接相关时带得进来，并写明怎么用。
+    let brought = second.say("我学英语背单词用什么方法好")?;
+    assert!(brought.contains("学英语"), "{brought}");
+    assert!(brought.contains("不把长期目标扯进无关的任务"), "{brought}");
+    second.end_turn()?;
+
+    // 只说「别再提了」：提醒里给出上一句带入的那一条，照着办就行。
+    let asked = second.say("别再提了")?;
+    assert!(asked.contains("mute") && asked.contains(&goal), "{asked}");
+    let (reply, is_error) = second.tool("mute", json!({"id": goal}))?;
+    assert!(!is_error, "{reply}");
+    second.end_turn()?;
+
+    // 之后换个会话，开场与随句都不再出现；模型自己也不能换个说法又记回来。
+    let third = Session::start(&rig, "q-3")?;
+    let opening = hook_context(
+        &rig,
+        &json!({"hook_event_name": "SessionStart", "session_id": "q-3", "source": "resume"}),
+    )?;
+    assert!(!opening.contains("学英语"), "{opening}");
+    let brought = third.say("我学英语背单词用什么方法好")?;
+    assert!(!brought.contains("每天背单词"), "{brought}");
+    let (reply, _) = third.tool("remember", json!({"text": "用户在学英语，每天要背单词"}))?;
+    assert!(reply.contains("没有记下"), "{reply}");
+    let (found, _) = third.tool("recall", json!({"query": "学英语背单词"}))?;
+    assert!(found.contains(&goal), "主动查仍然找得到: {found}");
+    Ok(())
+}
+
+#[test]
 fn ordinary_words_become_preferences_and_corrections_without_magic_words() -> TestResult {
     let (rig, _daemon) = connected_rig("evidence")?;
     let first = Session::start(&rig, "e-1")?;

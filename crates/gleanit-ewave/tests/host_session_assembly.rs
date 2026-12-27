@@ -293,3 +293,80 @@ fn pending_disclosure_reaches_the_host_session_turn() -> TestResult {
     );
     Ok(())
 }
+
+#[test]
+fn what_has_not_been_useful_for_long_moves_back_but_can_still_be_found() -> TestResult {
+    const DAY: u64 = 86_400_000;
+    // 九条说同一件事，只带得进八条。
+    let memories: Vec<MemoryEntry> = (1..=9)
+        .map(|n| {
+            memory(
+                &format!("m-{n}"),
+                &format!("数据库迁移方案第{n}条：先双写再切读"),
+                &[],
+                false,
+            )
+        })
+        .collect();
+    let conscience = sample(memories)?;
+    let graph = SerpentineGraph::new(GraphOptions::default())?;
+    let mut request = host_request(Some("数据库迁移方案"));
+    request.now_ms = BASE_MS + 200 * DAY;
+    let brought = |request: &AssemblyRequest| {
+        ContextAssembler::assemble(&conscience, &graph, request).map(|a| a.inlined_recall_ids)
+    };
+    assert!(brought(&request)?.contains(&String::from("m-1")));
+
+    // 其余的都用过，只有 m-1 一直闲着：它让位。
+    request.recall_use = Some(gleanit_ewave::RecallUse {
+        since_ms: BASE_MS,
+        last_used_ms: (2..=9)
+            .map(|n| (format!("m-{n}"), request.now_ms - DAY))
+            .collect(),
+    });
+    let ids = brought(&request)?;
+    assert_eq!(ids.len(), 8);
+    assert!(!ids.contains(&String::from("m-1")), "{ids:?}");
+    let found = gleanit_ewave::search_memories(&conscience, "数据库迁移方案", 20);
+    assert!(
+        found.iter().any(|m| m.id == "m-1"),
+        "主动查不受影响: {found:?}"
+    );
+
+    // 记录是今天才开始的：以前的闲置不算。
+    request.recall_use = Some(gleanit_ewave::RecallUse {
+        since_ms: request.now_ms,
+        ..gleanit_ewave::RecallUse::default()
+    });
+    assert!(brought(&request)?.contains(&String::from("m-1")));
+    Ok(())
+}
+
+#[test]
+fn fading_follows_one_fixed_rule() {
+    let close = |left: f64, right: f64| (left - right).abs() < 1e-9;
+    assert!(close(gleanit_ewave::fade(30), 1.0), "一个月内不淡");
+    assert!(close(gleanit_ewave::fade(120), 0.5), "之后每九十天减半");
+    assert!(close(gleanit_ewave::fade(3_000), 0.25), "到底为止");
+}
+
+#[test]
+fn a_managed_run_is_told_how_to_use_what_it_is_given() -> TestResult {
+    let conscience = sample(vec![memory(
+        "m",
+        "数据库迁移方案：先双写再切读",
+        &[],
+        false,
+    )])?;
+    let graph = SerpentineGraph::new(GraphOptions::default())?;
+    let mut request = host_request(Some("数据库迁移方案"));
+    let host = ContextAssembler::assemble(&conscience, &graph, &request)?.volatile_user_tail;
+    assert!(!host.contains(gleanit_ewave::BACKGROUND_RULE), "{host}");
+    request.surface = InjectionSurface::default();
+    let managed = ContextAssembler::assemble(&conscience, &graph, &request)?.volatile_user_tail;
+    assert!(
+        managed.contains(gleanit_ewave::BACKGROUND_RULE),
+        "{managed}"
+    );
+    Ok(())
+}
