@@ -24,6 +24,11 @@ export function formatDate(ms: number): string {
   return `${date.getFullYear()}-${pad2(date.getMonth() + 1)}-${pad2(date.getDate())}`;
 }
 
+/** 只有日子、没有钟点的日期：后台按 UTC 零点给，照 UTC 读，在哪个时区都是同一天。 */
+export function formatDay(ms: number): string {
+  return new Date(ms).toISOString().slice(0, 10);
+}
+
 /** `09:14` */
 export function formatClock(ms: number): string {
   const date = new Date(ms);

@@ -11,7 +11,10 @@ use std::path::Path;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
+use gleanit_ewave::format_day;
+
 use crate::host_sessions::{detect_off_record_switch, owner_words, typed_user_text};
+use crate::reflection::DAY_MS;
 
 /// 单条消息最多取这么多字符：整段粘贴的日志、文件不会挤掉前后的对话。
 const MAX_MESSAGE_CHARS: usize = 8_000;
@@ -87,17 +90,43 @@ pub(crate) fn read_tail(path: &Path, max: u64) -> std::io::Result<(Vec<u8>, bool
     Ok((bytes, start == 0))
 }
 
+/// 用户说的一句话，和说它的时刻（宿主没有记时间的为空）。
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub(crate) struct Said {
+    pub text: String,
+    pub at_ms: Option<u64>,
+}
+
+/// 宿主记下的时间写成毫秒。
+pub(crate) fn read_time(text: &str) -> Option<u64> {
+    let at =
+        time::OffsetDateTime::parse(text, &time::format_description::well_known::Rfc3339).ok()?;
+    u64::try_from(at.unix_timestamp_nanos() / 1_000_000).ok()
+}
+
 /// 从对话记录里取出的一段。
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub(crate) struct TranscriptChunk {
     /// 双方说的话；这一段里没有可回想的内容时为空。
     pub text: String,
-    /// 其中用户亲手输入的部分，用来核对纠正的证据。
-    pub user_text: String,
+    /// 其中用户亲手输入的每一句，用来核对纠正的证据。
+    pub user_said: Vec<Said>,
     /// 这一段最早一条消息的时间（宿主记录的原文）。
     pub began_at: Option<String>,
     /// 沉淀之后应当保存的位置。
     pub next: ReadMark,
+}
+
+#[cfg(test)]
+impl TranscriptChunk {
+    fn user_text(&self) -> String {
+        let said: Vec<&str> = self
+            .user_said
+            .iter()
+            .map(|said| said.text.as_str())
+            .collect();
+        said.join("\n")
+    }
 }
 
 fn assistant_text(line: &Value) -> Option<String> {
@@ -188,7 +217,7 @@ pub(crate) fn read_chunk(
     };
     let mut chunk = TranscriptChunk::default();
     let mut lines: Vec<String> = Vec::new();
-    let mut user_lines: Vec<String> = Vec::new();
+    let mut day = None;
     let mut chars = 0usize;
     let mut raw = Vec::new();
     loop {
@@ -238,17 +267,28 @@ pub(crate) fn read_chunk(
             break;
         }
         chars += cost;
+        let stamp = said_at(&line);
+        let at_ms = stamp.as_deref().and_then(read_time);
+        // 换了一天就标出来：「明天」「上周」要按说话的那天换算。
+        if let Some(today) = at_ms.map(crate::reflection::today) {
+            if day.is_some_and(|day| day != today) {
+                lines.push(format!("（{}）", format_day(today * DAY_MS)));
+            }
+            day = Some(today);
+        }
         if chunk.began_at.is_none() {
-            chunk.began_at = said_at(&line);
+            chunk.began_at = stamp;
         }
         if speaker == "用户" {
-            user_lines.push(text.clone());
+            chunk.user_said.push(Said {
+                text: text.clone(),
+                at_ms,
+            });
         }
         lines.push(format!("{speaker}：{text}"));
         at.offset = after;
     }
     chunk.text = lines.join("\n");
-    chunk.user_text = user_lines.join("\n");
     chunk.next = at;
     Ok(chunk)
 }
@@ -290,7 +330,7 @@ mod tests {
                 break;
             }
             assert!(chunk.next.offset > mark.offset, "每次都要有进展");
-            seen.extend(chunk.user_text.lines().map(String::from));
+            seen.extend(chunk.user_text().lines().map(String::from));
             mark = chunk.next;
         }
         let expected: Vec<String> = (0..40).map(|i| format!("第{i:02}件事")).collect();
@@ -301,7 +341,7 @@ mod tests {
         writeln!(file, "{}", user("后来又聊了一句"))?;
         write!(file, "{{\"type\":\"user\"")?;
         let chunk = read_chunk(&path, mark, 1_000)?;
-        assert_eq!(chunk.user_text, "后来又聊了一句");
+        assert_eq!(chunk.user_text(), "后来又聊了一句");
         assert_eq!(read_chunk(&path, chunk.next, 1_000)?.next, chunk.next);
         std::fs::remove_file(&path)?;
         Ok(())
@@ -364,7 +404,7 @@ mod tests {
         std::fs::write(&path, &log)?;
         let first = read_chunk(&path, ReadMark::default(), 1_000)?;
         assert_eq!(first.text, "用户：我下周搬家\n模型：需要列清单吗");
-        assert_eq!(first.user_text, "我下周搬家");
+        assert_eq!(first.user_text(), "我下周搬家");
         assert_eq!(first.began_at.as_deref(), Some("2026-12-23T04:26:40Z"));
         assert!(!first.next.has_more(log.len() as u64), "读完了就不再重复读");
 
@@ -376,11 +416,11 @@ mod tests {
         std::fs::write(&path, &half)?;
         assert!(first.next.has_more(half.len() as u64));
         let second = read_chunk(&path, first.next, 1_000)?;
-        assert_eq!(second.user_text, "清单不用了");
+        assert_eq!(second.user_text(), "清单不用了");
         log.extend(&last);
         std::fs::write(&path, &log)?;
         assert_eq!(
-            read_chunk(&path, second.next, 1_000)?.user_text,
+            read_chunk(&path, second.next, 1_000)?.user_text(),
             "改成月底搬"
         );
         use crate::host_sessions::transcript_contains_prompt as holds;
@@ -389,6 +429,33 @@ mod tests {
             holds(&path, "带进来的往事"),
             Some(false),
             "我们附上的不算用户说的"
+        );
+        std::fs::remove_file(&path)?;
+        Ok(())
+    }
+
+    #[test]
+    fn a_new_day_is_marked_and_each_thing_said_keeps_its_time() -> TestResult {
+        let at = |stamp: &str, text: &str| {
+            let mut line = user(text);
+            line["timestamp"] = stamp.into();
+            line
+        };
+        let path = file_with(
+            "days",
+            &[
+                at("2026-10-20T12:00:00Z", "明天去面试"),
+                at("2026-10-20T12:01:00Z", "有点紧张"),
+                at("2026-10-22T12:00:00Z", "昨天面完了"),
+            ],
+        )?;
+        let chunk = read_chunk(&path, ReadMark::default(), 1_000)?;
+        let days: Vec<&str> = chunk.text.lines().collect();
+        assert_eq!(days.len(), 4, "只在换了一天的地方标日期: {days:?}");
+        assert!(days[2].starts_with("（2026-10-2"), "{days:?}");
+        assert_eq!(
+            chunk.user_said[2].at_ms,
+            super::read_time("2026-10-22T12:00:00Z")
         );
         std::fs::remove_file(&path)?;
         Ok(())
@@ -411,7 +478,7 @@ mod tests {
         )?;
         let chunk = read_chunk(&path, ReadMark::default(), 1_000)?;
         assert_eq!(chunk.text, "用户：我下周搬家\n模型：需要列清单吗");
-        assert_eq!(chunk.user_text, "我下周搬家");
+        assert_eq!(chunk.user_text(), "我下周搬家");
         std::fs::remove_file(&path)?;
         Ok(())
     }

@@ -32,6 +32,7 @@ pub mod product_connections;
 pub mod product_desk;
 pub mod product_giving;
 pub mod product_tokens;
+mod recall_use;
 pub mod reflection;
 mod sayit_memory;
 pub mod sayit_pull;
@@ -39,6 +40,8 @@ pub mod sea_archive;
 pub mod sea_governance;
 mod sea_ops;
 mod sea_sync;
+pub mod source_cli;
+pub mod sources;
 mod transcript;
 pub mod web_console;
 

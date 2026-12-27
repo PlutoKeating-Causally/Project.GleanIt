@@ -300,7 +300,7 @@ describe("往事：搜索、筛选、列表与便笺", () => {
 
   it("事情发生的时间与记下的时间分开写", async () => {
     const data = fullFixture();
-    Object.assign(data.memories[0] ?? {}, { happens_from_ms: new Date(2026, 9, 1).getTime(), happens_until_ms: new Date(2026, 9, 7).getTime() });
+    Object.assign(data.memories[0] ?? {}, { happens_from_ms: Date.UTC(2026, 9, 1), happens_until_ms: Date.UTC(2026, 9, 7) });
     const ui = await mount({ api: new FakeApi(data), hash: "#/memories" });
     expect(text(ui.q('[data-entry="mem-1"]'))).toContain("发生在 2026-10-01 到 2026-10-07");
     expect(text(ui.q('[data-role="provenance-facts"]'))).toContain("2026-10-01 到 2026-10-07");

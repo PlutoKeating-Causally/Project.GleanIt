@@ -176,6 +176,8 @@ fn make_sample_conscience(base_ms: u64) -> Result<Conscience, Box<dyn Error>> {
             mutability: Mutability::memory_free(),
             valid_from_ms: base_ms + (idx as u64) * 1_000,
             invalid_at_ms: None,
+            happens_from_ms: None,
+            happens_until_ms: None,
             triggers: vec![String::from("蛇形四维"), String::from("洁净室")],
             provenance: prov.clone(),
         });

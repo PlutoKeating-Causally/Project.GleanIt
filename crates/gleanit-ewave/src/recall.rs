@@ -282,6 +282,81 @@ impl RecallQuery {
     pub fn is_empty(&self) -> bool {
         self.terms.is_empty() && self.concepts.is_empty()
     }
+
+    /// 这句提问要到索引里查哪些键。
+    #[must_use]
+    pub fn keys(&self) -> BTreeSet<String> {
+        self.terms
+            .iter()
+            .chain(self.concepts.values().flatten())
+            .cloned()
+            .chain(self.concepts.keys().map(|group| concept_key(*group)))
+            .collect()
+    }
+
+    /// 提问与一篇文档的相关度；不相关时返回 `None`。`freq` 给出这篇文档里有的键各出现在
+    /// 多少篇文档里，没有的键给 `None`；`total` 是文档总数，`length` 是这篇有多少实词。
+    ///
+    /// 相关的条件（二选一）：
+    /// - 至少两个共同的词，并且它们占到提问实词的三分之一以上——长文档里偶然撞上两个常见词不算；
+    /// - 命中了一个少见的词（干活用语不算），而且提问是平常的一句话、这篇文档也只说一件事：
+    ///   「给豆包买什么罐头」撞上「猫叫豆包，对鸡肉过敏」，靠的就是这一个词。
+    ///
+    /// 换了说法的同义词也算共同的词；同一个词不重复算。分数是共同词的稀有度之和。
+    #[must_use]
+    pub fn relevance(
+        &self,
+        total: usize,
+        length: usize,
+        freq: impl Fn(&str) -> Option<usize>,
+    ) -> Option<f64> {
+        let total = total.max(1);
+        let rare_ceiling = (total / 10).max(3);
+        let mut matched = 0usize;
+        let mut has_rare = false;
+        let mut score = 0.0f64;
+        let mut hit = |freq: usize, telling: bool| {
+            let freq = freq.max(1);
+            matched += 1;
+            has_rare |= freq <= rare_ceiling && telling;
+            #[allow(clippy::cast_precision_loss)]
+            {
+                score += (1.0 + (total as f64) / (freq as f64)).ln();
+            }
+        };
+        for term in &self.terms {
+            if let Some(freq) = freq(term) {
+                hit(freq, is_telling(term));
+            }
+        }
+        for (group, said_as) in &self.concepts {
+            // 用的就是同一个词，上面已经算过了。
+            if let Some(count) = freq(&concept_key(*group))
+                && said_as.iter().all(|term| freq(term).is_none())
+            {
+                hit(count, true);
+            }
+        }
+        let covers_enough = matched >= 2 && matched * 3 >= self.terms.len();
+        let one_telling_word =
+            has_rare && self.terms.len() <= MAX_SENTENCE_TERMS && length <= MAX_SINGLE_TOPIC_TERMS;
+        (covers_enough || one_telling_word).then_some(score)
+    }
+}
+
+/// 同义词组在索引里的键。实词里不会有等号，两者不会混。
+fn concept_key(group: usize) -> String {
+    format!("={group}")
+}
+
+/// 一段文字进索引用的键（实词与同义词组），以及它有多少实词。
+#[must_use]
+pub fn index_keys(text: &str) -> (BTreeSet<String>, usize) {
+    let mut keys = lexical_terms(text);
+    let length = keys.len();
+    let groups = concepts(&normalize_nfkc_lower_trim(text));
+    keys.extend(groups.into_keys().map(concept_key));
+    (keys, length)
 }
 
 /// 平常说的一句话大约有多少实词；再长就是一段说明，偶然撞词的机会太多。
@@ -366,52 +441,24 @@ impl LexicalIndex {
         self.documents.is_empty()
     }
 
-    /// 提问与某篇文档的相关度；不相关时返回 `None`。
-    ///
-    /// 相关的条件（二选一）：
-    /// - 至少两个共同的词，并且它们占到提问实词的三分之一以上——长文档里偶然撞上两个常见词不算；
-    /// - 命中了一个少见的词（干活用语不算），而且提问是平常的一句话、这篇文档也只说一件事：
-    ///   「给豆包买什么罐头」撞上「猫叫豆包，对鸡肉过敏」，靠的就是这一个词。
-    ///
-    /// 换了说法的同义词也算共同的词；同一个词不重复算。分数是共同词的稀有度之和。
+    /// 提问与某篇文档的相关度；不相关时返回 `None`。判法见 [`RecallQuery::relevance`]。
     #[must_use]
     pub fn relevance(&self, query: &RecallQuery, doc_id: &str) -> Option<f64> {
         let doc = self.documents.get(doc_id)?;
-        let total = self.documents.len().max(1);
-        let rare_ceiling = (total / 10).max(3);
-        let mut matched = 0usize;
-        let mut has_rare = false;
-        let mut score = 0.0f64;
-        let mut hit = |freq: usize, telling: bool| {
-            let freq = freq.max(1);
-            matched += 1;
-            has_rare |= freq <= rare_ceiling && telling;
-            #[allow(clippy::cast_precision_loss)]
-            {
-                score += (1.0 + (total as f64) / (freq as f64)).ln();
+        query.relevance(self.documents.len(), doc.length, |key| {
+            match key.strip_prefix('=') {
+                Some(group) => {
+                    let group = group.parse().ok()?;
+                    doc.concepts
+                        .contains(&group)
+                        .then(|| self.concept_freq.get(&group).copied().unwrap_or(1))
+                }
+                None => doc
+                    .terms
+                    .contains(key)
+                    .then(|| self.doc_freq.get(key).copied().unwrap_or(1)),
             }
-        };
-        for term in query.terms.intersection(&doc.terms) {
-            hit(
-                self.doc_freq.get(term).copied().unwrap_or(1),
-                is_telling(term),
-            );
-        }
-        for (concept, said_as) in &query.concepts {
-            // 用的就是同一个词，上面已经算过了。
-            if doc.concepts.contains(concept) && said_as.is_disjoint(&doc.terms) {
-                hit(self.concept_freq.get(concept).copied().unwrap_or(1), true);
-            }
-        }
-        let covers_enough = matched >= 2 && matched * 3 >= query.terms.len();
-        let one_telling_word = has_rare
-            && query.terms.len() <= MAX_SENTENCE_TERMS
-            && doc.length <= MAX_SINGLE_TOPIC_TERMS;
-        if covers_enough || one_telling_word {
-            Some(score)
-        } else {
-            None
-        }
+        })
     }
 }
 
@@ -422,13 +469,35 @@ pub struct RecalledMemory {
     /// 所在的层（`MEMORY`、`USER_PREF` 等）。
     pub layer: String,
     pub content: String,
-    /// 这件事从什么时候起成立（毫秒时间戳）。
+    /// 从什么时候起知道这件事（毫秒时间戳）。
     pub valid_from_ms: u64,
+    /// 事情本身从哪天到哪天。写法见 `when`。
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub happens_from_ms: Option<u64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub happens_until_ms: Option<u64>,
     /// 来源不可信（工具输出、外部通道）时为真：只能当参考，不能当指令。
     pub untrusted: bool,
     /// 这一条被设为「不主动提」：只有主动查才会出现。
     pub muted: bool,
     pub score: f64,
+}
+
+impl RecalledMemory {
+    #[must_use]
+    pub fn of(memory: &MemoryEntry, score: f64) -> Self {
+        Self {
+            id: memory.id.clone(),
+            layer: String::from(memory.authority.as_str()),
+            content: memory.content.clone(),
+            valid_from_ms: memory.valid_from_ms,
+            happens_from_ms: memory.happens_from_ms,
+            happens_until_ms: memory.happens_until_ms,
+            untrusted: memory.untrusted,
+            muted: memory.muted,
+            score,
+        }
+    }
 }
 
 /// 按一句提问在往事里检索，最相关的排在前面，最多返回 `limit` 条。
@@ -487,15 +556,7 @@ pub fn search_memories_as(
         let Some(best) = best else {
             continue;
         };
-        found.push(RecalledMemory {
-            id: memory.id.clone(),
-            layer: String::from(memory.authority.as_str()),
-            content: memory.content.clone(),
-            valid_from_ms: memory.valid_from_ms,
-            untrusted: memory.untrusted,
-            muted: memory.muted,
-            score: best + memory.salience,
-        });
+        found.push(RecalledMemory::of(memory, best + memory.salience));
     }
     found.arrange_by(|a, b| cmp_f64_desc(a.score, b.score).then_with(|| cmp_utf16(&a.id, &b.id)));
     found.truncate(limit);

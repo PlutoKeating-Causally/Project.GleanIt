@@ -203,7 +203,7 @@ describe("外部来源：加、读、不再读", () => {
     expect(notes?.textContent).toContain("文件夹 · 12 篇");
     expect(notes?.textContent).toContain("2 小时前读过");
     expect(notes?.textContent).toContain("/home/you/notes");
-    expect(handbook?.textContent).toContain("还没有读过");
+    expect(handbook?.textContent).toContain("还没有读到");
     expect(handbook?.querySelector('[data-role="source-problem"]')?.textContent).toBe("这个密钥看不到这一页。");
   });
 
@@ -261,7 +261,7 @@ describe("外部来源：加、读、不再读", () => {
     expect(ui.api.callsTo("sea_source_read")[0]?.params).toEqual({ id: "src-2" });
     expect(ui.all('[data-role="source-problem"]')).toHaveLength(0);
     expect(document.activeElement).toBe(ui.q('[data-source="src-2"] [data-action="source-read"]'));
-    expect(ui.said()).toBe("读过「项目手册」了。");
+    expect(ui.said()).toBe("「项目手册」重读了。");
   });
 
   it("不再读：要再确认一次，取消就什么都不变", async () => {
@@ -273,7 +273,7 @@ describe("外部来源：加、读、不再读", () => {
       return found;
     };
     ask();
-    expect(document.querySelector("dialog")?.textContent).toContain("记下的内容会一起拿掉");
+    expect(document.querySelector("dialog")?.textContent).toContain("内容和密钥一起从这台机器删掉");
     press(inDialog("dialog-cancel"));
     await settle();
     expect(ui.api.callsTo("sea_source_remove")).toHaveLength(0);

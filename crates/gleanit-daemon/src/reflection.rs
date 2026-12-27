@@ -31,8 +31,8 @@ use serde::{Deserialize, Serialize};
 use crate::daemon::{DaemonMutableState, SharedDaemonCore, now_unix_ms};
 use crate::host_connect_dsh::{DshRunner, dsh_runner};
 use crate::leanings::{Leaning, READY_EPISODES, same_subject, seen_again};
-use crate::sea_ops::{About, Note, clean_phrasings};
-use crate::transcript::{ReadMark, TranscriptChunk, read_chunk};
+use crate::sea_ops::{About, Happens, Note, clean_phrasings};
+use crate::transcript::{ReadMark, Said, TranscriptChunk, read_chunk, read_time};
 
 const LEDGER_FILE: &str = "reflection/ledger.json";
 /// 用户多久没在宿主里动静，才算「不在场」。
@@ -51,11 +51,13 @@ const CHUNKS_PER_DAY: u32 = 24;
 const MAX_CHUNK_FAILURES: u32 = 3;
 /// 一段对话最多留下几条。
 const MAX_ITEMS: usize = 12;
+/// 提示词里最多带几条词对得上的往事、几条关于用户的近况。
+const KNOWN_MEMORIES: usize = 12;
 /// 提示词里每条已知往事最多带这么多字符。
 const KNOWN_MEMORY_CHARS: usize = 300;
 /// 多久以前的相处里想到的话，下次见面就不必再提。
 const BRING_UP_MAX_AGE_MS: u64 = 3 * DAY_MS;
-const DAY_MS: u64 = 24 * 60 * 60 * 1_000;
+pub(crate) const DAY_MS: u64 = 24 * 60 * 60 * 1_000;
 
 /// 账本的读改写要整体进行：钩子线程与回想线程会同时动它。
 static LEDGER_LOCK: Mutex<()> = Mutex::new(());
@@ -290,6 +292,15 @@ impl ReflectionLedger {
             .collect();
     }
 
+    /// 用户说别再提的事，不拿来开口，也不再自己去查。
+    pub(crate) fn hush(&mut self, content: &str) {
+        self.bring_up = self
+            .bring_up
+            .take()
+            .filter(|text| !same_subject(text, content));
+        self.curious.retain(|text| !same_subject(text, content));
+    }
+
     /// 这段相处该从哪里接着读。
     ///
     /// 旧账本只记「回想过」：Claude Code 的当时读过，从现在的末尾接着读；
@@ -342,6 +353,9 @@ pub(crate) struct ReflectionOutput {
     /// 对既有普通记忆的纠正：旧条失效，新条接替。
     #[serde(default)]
     pub corrections: Vec<ReflectionCorrection>,
+    /// 已经不成立的旧事：没有说法接替它，到此为止。
+    #[serde(default)]
+    pub ended: Vec<ReflectionEnded>,
     /// 下次见面时想先提的一件事（可以没有）。
     #[serde(default)]
     pub bring_up: Option<String>,
@@ -360,6 +374,11 @@ pub(crate) struct ReflectionItem {
     /// 同一件事别的说法。
     #[serde(default)]
     pub also: Vec<String>,
+    /// 事情本身从哪天到哪天，`YYYY-MM-DD`；认不出的当没写。
+    #[serde(default)]
+    pub happens_from: Option<String>,
+    #[serde(default)]
+    pub happens_until: Option<String>,
     /// 看法属于「正在成形」里的哪一条。
     #[serde(default)]
     pub id: Option<String>,
@@ -380,6 +399,7 @@ impl ReflectionOutput {
         }
         self.corrections
             .retain_mut(|fix| whole(&mut fix.evidence) && whole(&mut fix.text));
+        self.ended.retain_mut(|end| whole(&mut end.evidence));
         self.bring_up = self.bring_up.filter_map_text(whole);
         self.curious_about = self.curious_about.filter_map_text(whole);
         self
@@ -404,6 +424,29 @@ pub(crate) struct ReflectionCorrection {
     pub text: String,
     #[serde(default)]
     pub evidence: String,
+    #[serde(default)]
+    pub happens_from: Option<String>,
+    #[serde(default)]
+    pub happens_until: Option<String>,
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Eq, Deserialize)]
+pub(crate) struct ReflectionEnded {
+    #[serde(default)]
+    pub id: String,
+    #[serde(default)]
+    pub evidence: String,
+    /// 到哪一天为止；没说就不写。
+    #[serde(default)]
+    pub until: Option<String>,
+}
+
+/// 用户最晚在什么时候说过这段原话；没说过就是 `None`。宿主没记时间的，按现在算。
+fn last_said(said: &[Said], evidence: &str, now_ms: u64) -> Option<u64> {
+    said.iter()
+        .filter(|said| !evidence.is_empty() && said.text.contains(evidence))
+        .map(|said| said.at_ms.unwrap_or(now_ms))
+        .max()
 }
 
 /// 一次反思的结果。
@@ -421,6 +464,39 @@ pub struct ReflectionReport {
 const PLACEHOLDER_NOTE: &str = "形如 ⟦NAME_1⟧、⟦PHONE_1⟧ 的是抹掉的身份信息，同一个编号是同一个人或同一个号码；\
 要提到时原样照抄，不要猜它是什么，也不要自己编。";
 
+/// 仲裁器放行之后补到条目上的几样。
+struct Detail {
+    about: Vec<String>,
+    also: Vec<String>,
+    happens: Happens,
+    /// 用户说这件事的时刻：得知的时间按它算，不按回想的时间算。
+    told_ms: u64,
+}
+
+/// 回想时给出的旧往事：词对得上的，再加上关于用户的近况。
+///
+/// 「搬去上海」和「在北京工作」没有一个共同的词，光靠检索看不出矛盾，近况要另外带上。
+fn known_for(seen: &Conscience, excerpt: &str) -> Vec<RecalledMemory> {
+    let mut known = search_memories(seen, excerpt, KNOWN_MEMORIES);
+    let mut recent: Vec<&MemoryEntry> = seen
+        .memories
+        .iter()
+        .filter(|memory| {
+            memory.invalid_at_ms.is_none()
+                && crate::sea_ops::is_about_user(memory)
+                && !known.iter().any(|found| found.id == memory.id)
+        })
+        .collect();
+    recent.arrange_by_key(|memory| std::cmp::Reverse(memory.valid_from_ms));
+    known.extend(
+        recent
+            .into_iter()
+            .take(KNOWN_MEMORIES)
+            .map(|memory| RecalledMemory::of(memory, 0.0)),
+    );
+    known
+}
+
 /// 一次回想要带上的东西。正文都已经抹过身份信息。
 struct ReflectionBrief<'a> {
     agent_name: &'a str,
@@ -429,6 +505,7 @@ struct ReflectionBrief<'a> {
     known: &'a [RecalledMemory],
     excerpt: &'a str,
     began_at: Option<&'a str>,
+    today: u64,
 }
 
 fn build_prompt(brief: &ReflectionBrief<'_>) -> String {
@@ -439,6 +516,7 @@ fn build_prompt(brief: &ReflectionBrief<'_>) -> String {
         known,
         excerpt,
         began_at,
+        today,
     } = *brief;
     let leaning_lines = if leanings.is_empty() {
         String::from("（还没有）")
@@ -464,7 +542,14 @@ fn build_prompt(brief: &ReflectionBrief<'_>) -> String {
             .iter()
             .map(|memory| {
                 let head: String = memory.content.chars().take(KNOWN_MEMORY_CHARS).collect();
-                format!("- [{}] {head}", memory.id)
+                let when =
+                    gleanit_ewave::standing(memory.happens_from_ms, memory.happens_until_ms, today)
+                        .map_or_else(String::new, |when| format!("，{when}"));
+                format!(
+                    "- [{}]（{} 得知{when}）{head}",
+                    memory.id,
+                    gleanit_ewave::format_day(memory.valid_from_ms)
+                )
             })
             .collect::<Vec<_>>()
             .join("\n")
@@ -472,7 +557,9 @@ fn build_prompt(brief: &ReflectionBrief<'_>) -> String {
     let when = began_at
         .and_then(|at| at.get(..10))
         .map_or_else(String::new, |day| {
-            format!("这段相处从 {day} 开始；提到时间时写成具体日期。")
+            format!(
+                "这段相处从 {day} 开始，换了一天的地方标着日期；「明天」「上周」按说那句话的那天换算，写成具体日期。"
+            )
         });
     format!(
         "你是「{agent_name}」。下面是你和用户一段相处的摘录，以及你现在看重的东西。{when}\
@@ -485,13 +572,15 @@ fn build_prompt(brief: &ReflectionBrief<'_>) -> String {
 没有值得留下的就全部留空。\n\n\
 你现在看重的：\n{core_lines}\n\n\
 正在成形的看法（这段相处里又一次看到同一个，就在 values 里写上它的编号；没看到的不要写）：\n{leaning_lines}\n\n\
-可能相关的普通记忆（若要纠正，只能使用这里的编号；旧说法失效，新说法接替）：\n{known_lines}\n\n\
+可能相关的普通记忆（纠正或标记不再成立时只能使用这里的编号；同一件事换了说法用 corrections，另一件事使它不成立了用 ended，例如搬去上海之后「在北京工作」就不成立了）：\n{known_lines}\n\n\
 摘录：\n{excerpt}\n\n\
 只输出一个 JSON 对象，不要输出别的文字，形如：\
-{{\"memories\":[{{\"text\":\"一句脱离这段对话也读得懂的话\",\"about\":\"user 是关于用户本人；us 是你们之间的约定与共同经历；其余写 world\",\"also\":[\"以后可能会用别的什么词问起它，3 到 5 个短词\"]}}],\
+{{\"memories\":[{{\"text\":\"一句脱离这段对话也读得懂的话\",\"about\":\"user 是关于用户本人；us 是你们之间的约定与共同经历；其余写 world\",\"also\":[\"以后可能会用别的什么词问起它，3 到 5 个短词\"],\
+\"happens_from\":\"事情哪天发生或从哪天起成立，YYYY-MM-DD；推不出具体哪天就写 null，不要猜\",\"happens_until\":\"到哪天为止；只在一天里发生的事写同一天；没有就写 null\"}}],\
 \"temperament\":[{{\"text\":\"你的一种性情\"}}],\
 \"values\":[{{\"text\":\"你看重的一件事\",\"id\":\"已在「正在成形」里的写它的编号，新的写 null\"}}],\
-\"corrections\":[{{\"id\":\"上面列出的记忆编号\",\"text\":\"更新后的说法\",\"evidence\":\"摘录里支持这次纠正的用户原话\"}}],\
+\"corrections\":[{{\"id\":\"上面列出的记忆编号\",\"text\":\"更新后的说法\",\"evidence\":\"摘录里支持这次纠正的用户原话\",\"happens_from\":null,\"happens_until\":null}}],\
+\"ended\":[{{\"id\":\"上面列出的、已经不成立的记忆编号\",\"evidence\":\"摘录里说明它不成立了的用户原话\",\"until\":\"到哪天为止，YYYY-MM-DD；不知道就写 null\"}}],\
 \"bring_up\":\"下次见面时你想先提的一件事，一句话；真的有必要才写，否则写 null\",\
 \"curious_about\":\"这段相处里让你好奇、想自己去查一查的一件事，一句话；没有就写 null\"}}。记忆、性情、价值三类加起来最多 {MAX_ITEMS} 条；纠正最多 {MAX_ITEMS} 条。"
     )
@@ -672,19 +761,28 @@ impl DaemonMutableState {
         &mut self,
         glit_home: &Path,
         output: &ReflectionOutput,
-        user_text: Option<&str>,
+        said: &[Said],
         episode_id: &str,
         reflector: &ModelRef,
         now_ms: u64,
     ) -> Result<(usize, usize, usize)> {
         let mut proposals = Vec::new();
         let mut corrections = Vec::new();
-        // 往事是谁的事、别的说法：仲裁器放行之后补到条目上。
-        let mut details: BTreeMap<String, (About, Vec<String>)> = BTreeMap::new();
+        // 往事是谁的事、别的说法、什么时候发生：仲裁器放行之后补到条目上。
+        let mut details: BTreeMap<String, Detail> = BTreeMap::new();
+        let told_ms = said
+            .iter()
+            .map(|said| said.at_ms.unwrap_or(now_ms))
+            .max()
+            .unwrap_or(now_ms)
+            .min(now_ms);
         let mut push = |authority: Authority, items: &[ReflectionItem]| {
             for item in items {
                 let text = item.text.trim();
-                if text.is_empty() || text.chars().count() > crate::sea_ops::MAX_ENTRY_CHARS {
+                if text.is_empty()
+                    || text.chars().count() > crate::sea_ops::MAX_ENTRY_CHARS
+                    || crate::sea_ops::is_hushed(&self.conscience, text)
+                {
                     continue;
                 }
                 let prefix = if authority == Authority::SelfSoft {
@@ -695,10 +793,15 @@ impl DaemonMutableState {
                 let target_id = format!("{prefix}-{}", uuid::Uuid::new_v4().simple());
                 details.insert(
                     target_id.clone(),
-                    (
-                        About::parse(item.about.as_deref()),
-                        clean_phrasings(&item.also),
-                    ),
+                    Detail {
+                        about: About::parse(item.about.as_deref()).tags(),
+                        also: clean_phrasings(&item.also),
+                        happens: Happens::read(
+                            item.happens_from.as_deref(),
+                            item.happens_until.as_deref(),
+                        ),
+                        told_ms,
+                    },
                 );
                 proposals.push(Proposal {
                     id: format!("prop-{}", uuid::Uuid::new_v4().simple()),
@@ -739,10 +842,24 @@ impl DaemonMutableState {
             }) else {
                 continue;
             };
-            let evidence = correction.evidence.trim();
-            if evidence.is_empty() || !user_text.is_some_and(|text| text.contains(evidence)) {
+            // 用户说这句话时要晚于记下旧说法的时候：旧对话不能推翻后来知道的事。
+            let Some(told_ms) = last_said(said, correction.evidence.trim(), now_ms)
+                .filter(|told_ms| *told_ms > existing.valid_from_ms)
+            else {
                 continue;
-            }
+            };
+            details.insert(
+                existing.id.clone(),
+                Detail {
+                    about: existing.about.clone(),
+                    also: existing.triggers.clone(),
+                    happens: Happens::read(
+                        correction.happens_from.as_deref(),
+                        correction.happens_until.as_deref(),
+                    ),
+                    told_ms,
+                },
+            );
             corrections.push(Proposal {
                 id: format!("prop-{}", uuid::Uuid::new_v4().simple()),
                 target_id: existing.id.clone(),
@@ -796,15 +913,16 @@ impl DaemonMutableState {
             match status {
                 Some(ProposalStatus::Accepted) => {
                     accepted += 1;
-                    if let Some((about, also)) = details.remove(&target_id)
-                        && let Some(entry) = self
-                            .conscience
-                            .memories
-                            .iter_mut()
-                            .find(|memory| memory.id == target_id)
+                    if let Some(detail) = details.remove(&target_id)
+                        && let Some(entry) =
+                            self.conscience.memories.iter_mut().find(|memory| {
+                                memory.id == target_id && memory.invalid_at_ms.is_none()
+                            })
                     {
-                        entry.about = about.tags();
-                        entry.triggers = also;
+                        entry.about = detail.about;
+                        entry.triggers = detail.also;
+                        entry.valid_from_ms = detail.told_ms;
+                        detail.happens.write_to(entry);
                     }
                     self.finish_sea_write(
                         glit_home,
@@ -829,7 +947,54 @@ impl DaemonMutableState {
                 }
             }
         }
-        Ok((proposed, accepted, pending))
+        let ended = self.end_outdated(glit_home, &output.ended, said, now_ms)?;
+        Ok((proposed + ended, accepted + ended, pending))
+    }
+
+    /// 另一件事使它不成立了：旧的到此为止，留作历史。证据同样要是用户原话，而且比它新。
+    fn end_outdated(
+        &mut self,
+        glit_home: &Path,
+        ended: &[ReflectionEnded],
+        said: &[Said],
+        now_ms: u64,
+    ) -> Result<usize> {
+        let mut done = 0;
+        for end in ended.iter().take(MAX_ITEMS) {
+            let evidence = end.evidence.trim();
+            // 「好的」「嗯」推翻不了一件事。
+            if gleanit_ewave::lexical_terms(evidence).len() < 2 {
+                continue;
+            }
+            let Some(told_ms) = last_said(said, evidence, now_ms) else {
+                continue;
+            };
+            let before = self.conscience.clone();
+            let Some(entry) = self.conscience.memories.iter_mut().find(|memory| {
+                memory.id == end.id.trim()
+                    && memory.invalid_at_ms.is_none()
+                    && memory.authority <= Authority::UserPref
+                    && told_ms > memory.valid_from_ms
+            }) else {
+                continue;
+            };
+            entry.invalid_at_ms = Some(told_ms.min(now_ms));
+            entry.happens_until_ms = end
+                .until
+                .as_deref()
+                .and_then(gleanit_ewave::parse_day)
+                .filter(|until| entry.happens_from_ms.is_none_or(|from| from <= *until))
+                .or(entry.happens_until_ms);
+            self.finish_sea_write(
+                glit_home,
+                before,
+                crate::sea_ops::SEA_ACTOR_ARBITER,
+                "回想相处时发现一条已经不成立",
+                now_ms,
+            )?;
+            done += 1;
+        }
+        Ok(done)
     }
 
     /// 这段相处里看到的看法记进「正在成形」；攒够几段相处的拿出来交给仲裁器。
@@ -947,9 +1112,19 @@ fn redact_brief(
     redactor.redact(excerpt)
 }
 
+/// 今天是哪一天（日序），按本机时区。时区读不到时按 UTC 算，至多差一天。
+pub(crate) fn today(now_ms: u64) -> u64 {
+    local_time_at(now_ms).map_or(now_ms / DAY_MS, |(day, _)| day)
+}
+
 /// 用本轮已有 instant 判断本地小时；时区不可读时停止本轮，不能伪造 UTC/零点。
-#[cfg(not(windows))]
 fn local_hour_at(now_ms: u64) -> Result<u8> {
+    local_time_at(now_ms).map(|(_, hour)| hour)
+}
+
+/// 这一刻在本机是哪一天（日序）、几点。
+#[cfg(not(windows))]
+fn local_time_at(now_ms: u64) -> Result<(u64, u8)> {
     let invalid = || GleanItError::StorageError {
         detail: String::from("无法读取本机时区或本轮时间超出范围"),
     };
@@ -961,11 +1136,14 @@ fn local_hour_at(now_ms: u64) -> Result<u8> {
         tz_env.as_deref().map(std::ffi::OsStr::as_encoded_bytes),
     )
     .map_err(|_| invalid())?;
-    u8::try_from(instant.to_zoned_datetime(zone).hour()).map_err(|_| invalid())
+    let local = instant.to_zoned_datetime(zone);
+    let day = gleanit_ewave::parse_day(&local.date().to_string()).ok_or_else(invalid)? / DAY_MS;
+    let hour = u8::try_from(local.hour()).map_err(|_| invalid())?;
+    Ok((day, hour))
 }
 
 #[cfg(windows)]
-fn local_hour_at(now_ms: u64) -> Result<u8> {
+fn local_time_at(now_ms: u64) -> Result<(u64, u8)> {
     let invalid = || GleanItError::StorageError {
         detail: String::from("无法读取本机时区或本轮时间超出范围"),
     };
@@ -973,7 +1151,10 @@ fn local_hour_at(now_ms: u64) -> Result<u8> {
         .map_err(|_| invalid())?;
     // Windows 原生查询保留用户自定义与禁用 DST 的设置，不做 Windows→IANA 映射。
     let offset = time::UtcOffset::local_offset_at(instant).map_err(|_| invalid())?;
-    Ok(instant.to_offset(offset).hour())
+    let local = instant.to_offset(offset);
+    // 儒略日 2440588 就是 1970-01-01。
+    let day = u64::try_from(local.date().to_julian_day() - 2_440_588).map_err(|_| invalid())?;
+    Ok((day, local.hour()))
 }
 
 fn in_quiet_hours(window: Option<(u8, u8)>, hour: u8) -> bool {
@@ -1285,7 +1466,7 @@ impl SharedDaemonCore {
             (
                 crate::host_sessions::agent_name_of(conscience),
                 core,
-                search_memories(&seen, &chunk.text, 12),
+                known_for(&seen, &chunk.text),
                 crate::owner_identity::redactor_for(glit_home, conscience)?,
             )
         };
@@ -1298,13 +1479,19 @@ impl SharedDaemonCore {
             &mut known,
             &chunk.text,
         );
+        let began_on = chunk
+            .began_at
+            .as_deref()
+            .and_then(read_time)
+            .map(|ms| gleanit_ewave::format_day(today(ms) * DAY_MS));
         let prompt = build_prompt(&ReflectionBrief {
             agent_name: &agent_name,
             core: &core,
             leanings: &leanings,
             known: &known,
             excerpt: &excerpt,
-            began_at: chunk.began_at.as_deref(),
+            began_at: began_on.as_deref(),
+            today: today(now_unix_ms()),
         });
         keep_sent(
             glit_home,
@@ -1350,18 +1537,22 @@ impl SharedDaemonCore {
             params_b: None,
             is_on_device_small: false,
         };
-        let (proposed, accepted, pending) = {
+        let ((proposed, accepted, pending), hushed) = {
             let mut guard = self.state.lock().map_err(|_| GleanItError::StorageError {
                 detail: String::from("后台程序状态锁中毒"),
             })?;
-            guard.submit_reflection(
+            let submitted = guard.submit_reflection(
                 glit_home,
                 &output,
-                Some(chunk.user_text.as_str()),
+                &chunk.user_said,
                 &episode_id,
                 &reflector,
                 now_unix_ms(),
-            )?
+            )?;
+            let hushed: Vec<String> = crate::sea_ops::hushed(&guard.conscience)
+                .map(|memory| memory.content.clone())
+                .collect();
+            (submitted, hushed)
         };
         let short = |text: &Option<String>| {
             text.as_deref()
@@ -1389,6 +1580,9 @@ impl SharedDaemonCore {
             {
                 ledger.origins.insert(topic.clone(), episode_id.clone());
                 ledger.curious.push(topic);
+            }
+            for content in &hushed {
+                ledger.hush(content);
             }
             let ReflectionLedger {
                 origins,
@@ -1434,6 +1628,8 @@ mod tests {
             layer: String::from("MEMORY"),
             content: String::from("沈书宁的手机是 13705718866"),
             valid_from_ms: 1,
+            happens_from_ms: None,
+            happens_until_ms: None,
             untrusted: false,
             muted: false,
             score: 1.0,
@@ -1499,6 +1695,7 @@ mod tests {
                 id: String::from("mem-1"),
                 text: String::from("发布日是周五"),
                 evidence: String::from("改到周五了"),
+                ..ReflectionCorrection::default()
             }]
         );
 
@@ -1529,6 +1726,7 @@ mod tests {
             known: &known,
             excerpt: &excerpt,
             began_at: None,
+            today: 20_000,
         });
         for private in ["林小满", "13800138000", "sk-ant-REDACTED"] {
             assert!(!prompt.contains(private), "漏了：{private}");

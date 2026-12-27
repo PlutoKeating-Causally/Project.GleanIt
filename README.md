@@ -101,6 +101,7 @@ glit doctor     # 看每个编程工具接得通不通
 | `glit bring <文件或目录>` | 带进笔记、对话导出和角色卡；`--about-me` 归到「关于我」 |
 | `glit bring --undo <批次>` | 撤回一整批 |
 | `glit bring --watch <目录>` | 持续读取一个笔记目录；`--unwatch <目录>` 停止 |
+| `glit source add <folder\|feed\|notion> <位置>` | 接上只读的外部资料，查往事时一并查；内容不进他的记忆 |
 | `glit export <文件.zip>` | 导出可读内容和加密的恢复包；`--readable-only` 只导出可读内容 |
 | `glit import <文件.zip>` | 在还没有数据的机器上恢复；加 `--open` 不用口令，凭公开格式重新开始 |
 
@@ -227,6 +228,7 @@ bash scripts/tests/docs_links.test.sh
 | [spec/README.md](spec/README.md) | 规范：别的 agent 与产品照着接上来，附一致性检查 |
 | [docs/GOVERNANCE.md](docs/GOVERNANCE.md) | 治理：规范由谁定、怎么提修改 |
 | [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | 架构与数据流 |
+| [docs/MEMORY_RESEARCH.md](docs/MEMORY_RESEARCH.md) | 记忆的做法向 Hindsight 与 Graphiti 借了什么 |
 | [docs/PROTOCOL.md](docs/PROTOCOL.md) | 数据格式与网络协议 |
 | [docs/SECURITY.md](docs/SECURITY.md) | 威胁模型与安全边界 |
 | [docs/RELEASE.md](docs/RELEASE.md) | 发版、安装脚本与回滚 |

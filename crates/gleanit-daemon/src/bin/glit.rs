@@ -61,6 +61,7 @@ const USAGE_TEXT: &str = "\
               --about-me 归到「关于我」；
               --undo <批次> 撤回一整批；--watch <目录> 一直看着一个笔记目录，--unwatch <目录> 停止；
               --before-pairing 带进这台设备配对之前自己记下的
+  source      他查得到、但不算他的记忆的外部资料：笔记文件夹、订阅或站点地图、Notion 页面（只读）
   reflect     让他现在就回想一次最近的相处（平时你不在时他自己会做）；
               --quiet 不让他先开口，--speak-first 恢复；
               --explore 让他去读一件自己好奇的事（只读）；
@@ -2729,6 +2730,7 @@ fn dispatch_cli(raw_args: Vec<String>) -> Result<()> {
         "reflect" => run_reflect(rest),
         "bring" => run_bring(rest),
         "approve" => run_approve(rest),
+        "source" => gleanit_daemon::source_cli::run(rest),
         other => Err(GleanItError::StorageError {
             detail: format!("没有 {other} 这个命令。看有哪些：glit help"),
         }),

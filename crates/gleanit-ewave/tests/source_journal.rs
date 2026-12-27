@@ -98,6 +98,8 @@ fn memory(id: &str, content: &str) -> MemoryEntry {
         mutability: Mutability::memory_free(),
         valid_from_ms: 100,
         invalid_at_ms: None,
+        happens_from_ms: None,
+        happens_until_ms: None,
         triggers: vec![],
         provenance: ProvenanceRecord {
             written_by: "system".into(),

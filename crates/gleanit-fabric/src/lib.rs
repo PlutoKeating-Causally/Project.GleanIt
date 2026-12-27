@@ -15,6 +15,7 @@ pub mod pace;
 pub mod peer_keys;
 pub mod product_client;
 pub mod product_connections;
+pub mod public_web;
 pub mod registry_witness;
 pub mod sayit;
 pub mod transport;

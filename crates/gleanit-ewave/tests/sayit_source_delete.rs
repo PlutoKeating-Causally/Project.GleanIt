@@ -282,6 +282,8 @@ fn memory(id: &str, written_by: &str, dependencies: Vec<SourceDependency>) -> Me
         mutability: Mutability::memory_free(),
         valid_from_ms: NOW_MS,
         invalid_at_ms: None,
+        happens_from_ms: None,
+        happens_until_ms: None,
         triggers: Vec::new(),
         provenance: ProvenanceRecord {
             written_by: String::from(written_by),

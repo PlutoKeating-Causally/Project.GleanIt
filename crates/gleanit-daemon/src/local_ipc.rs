@@ -256,6 +256,21 @@ pub enum IpcRequest {
     SeaPrivateTerms,
     /// 他上一次回想时送出去的样子。
     SeaSent,
+    /// 接上的外部资料。
+    SeaSources,
+    /// 接上一处并马上读一遍。
+    SeaSourceAdd {
+        kind: crate::sources::SourceKind,
+        location: String,
+        #[serde(default)]
+        token: Option<crate::sources::SourceToken>,
+    },
+    SeaSourceRead {
+        id: String,
+    },
+    SeaSourceRemove {
+        id: String,
+    },
     SeaPrivateTermSet {
         text: String,
         keep: bool,
@@ -350,6 +365,7 @@ pub enum IpcResponse {
         terms: Vec<String>,
     },
     SeaSent(crate::reflection::SentView),
+    SeaSources(crate::sources::SourcesView),
     SeaFocusSet(crate::sea_governance::SeaUs),
     SeaRhythmSet(crate::sea_governance::SeaSelf),
     SeaDeviceRevoke(crate::sea_governance::DevicesView),

@@ -1376,6 +1376,7 @@ pub(crate) struct SharedDaemonCore {
     pub(crate) product_operations: [Mutex<()>; 3],
     /// 界面上正在接的那一次。
     pub(crate) product_desk: crate::product_desk::Desk,
+    pub(crate) sources_stop: crate::sources::Stop,
     /// 用户自己的宿主会话登记表（有自己的锁，读它不需要全局状态锁）。
     pub(crate) host_sessions: crate::host_sessions::HostSessionRegistry,
     pub(crate) approvals: crate::approvals::ApprovalQueue,
@@ -2220,6 +2221,14 @@ impl SharedDaemonCore {
             }
             IpcRequest::SeaPrivateTerms => (self.sea_private_terms(), false),
             IpcRequest::SeaSent => (self.sea_sent(), false),
+            IpcRequest::SeaSources => (self.sea_sources(), false),
+            IpcRequest::SeaSourceAdd {
+                kind,
+                location,
+                token,
+            } => (self.sea_source_add(kind, &location, token.as_ref()), false),
+            IpcRequest::SeaSourceRead { id } => (self.sea_source_read(&id), false),
+            IpcRequest::SeaSourceRemove { id } => (self.sea_source_remove(&id), false),
             IpcRequest::SeaPrivateTermSet { text, keep } => {
                 (self.sea_private_term_set(&text, keep), false)
             }
@@ -2531,6 +2540,9 @@ impl DaemonHandle {
         for task in &mut self.background {
             task.stop();
         }
+        if let Some(core) = &self.core {
+            core.sources_stop.now();
+        }
         if let Some(mut account) = self.account_runtime.take()
             && let Err(error) = account.stop()
         {
@@ -2756,6 +2768,7 @@ impl GleanItDaemon {
             sayit_pull: Mutex::new(()),
             product_operations: std::array::from_fn(|_| Mutex::new(())),
             product_desk: crate::product_desk::Desk::default(),
+            sources_stop: crate::sources::Stop::default(),
             account: Default::default(),
             direct: Default::default(),
             _lifetime: lifetime.clone(),
@@ -2821,6 +2834,17 @@ impl GleanItDaemon {
                 },
             )?);
         }
+        // 接上的外部资料：每分钟看一眼，到时候了的重读。
+        handle.background.push(PeriodicTask::start(
+            "gleanit-sources",
+            Duration::from_secs(60),
+            &shared_core,
+            |core| {
+                if let Err(error) = core.read_due_sources() {
+                    eprintln!("gleanitd sources: {error}");
+                }
+            },
+        )?);
         write_private_file(&run_dir.join("daemon.token"), handle.ipc_token.as_bytes())?;
         let info_bytes = serde_json::to_vec_pretty(&handle.runtime_info).map_err(|e| {
             GleanItError::SerializationError {

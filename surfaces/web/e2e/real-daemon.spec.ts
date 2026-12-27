@@ -92,6 +92,7 @@ test.describe("真实 gleanitd 同源托管", () => {
       ["ways", "相处方式"],
       ["hosts", "编程工具"],
       ["products", "你的产品"],
+      ["sources", "外部来源"],
       ["devices", "设备"],
       ["settings", "设置"],
     ] as const) {

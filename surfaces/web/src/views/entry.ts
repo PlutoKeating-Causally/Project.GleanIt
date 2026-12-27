@@ -7,7 +7,7 @@ import type {
 } from "../api/types.js";
 import type { Provenance, ProvenanceEvent, ProvenanceFact } from "../shell/provenance.js";
 import { cls, h, redraw, uniqueId, type Child } from "../ui/dom.js";
-import { excerpt, formatDate } from "../ui/format.js";
+import { excerpt, formatDate, formatDay } from "../ui/format.js";
 import { mutedMark, ownerMark, stateWord } from "../ui/marks.js";
 import { describeError } from "../ui/situation.js";
 import { BaseView, type ViewContext } from "./base.js";
@@ -53,9 +53,9 @@ export function isExpired(item: Pick<MemoryItem, "valid_until_ms">, now: number)
 /** 事情本身发生在什么时候；和它被记下的时间是两回事。 */
 export function happensText(item: Pick<MemoryItem, "happens_from_ms" | "happens_until_ms">): string | null {
   const { happens_from_ms: from, happens_until_ms: until } = item;
-  if (from === null) return until === null ? null : `${formatDate(until)} 之前`;
-  if (until === null) return formatDate(from);
-  return formatDate(from) === formatDate(until) ? formatDate(from) : `${formatDate(from)} 到 ${formatDate(until)}`;
+  if (from === null) return until === null ? null : `${formatDay(until)} 之前`;
+  if (until === null) return formatDay(from);
+  return formatDay(from) === formatDay(until) ? formatDay(from) : `${formatDay(from)} 到 ${formatDay(until)}`;
 }
 
 /** 一条来历读取的四种状态。 */

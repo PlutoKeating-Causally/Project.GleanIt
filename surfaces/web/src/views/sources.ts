@@ -30,7 +30,7 @@ const KINDS: readonly KindInfo[] = [
     label: "订阅",
     field: "订阅的地址",
     example: "https://example.org/feed.xml",
-    hint: "RSS 或 Atom 都行。",
+    hint: "RSS、Atom 或站点地图都行。",
   },
   {
     key: "notion",
@@ -41,12 +41,15 @@ const KINDS: readonly KindInfo[] = [
   },
 ];
 
+const POLL_MS = 2000;
+
 export class SourcesView extends BaseView<SourcesPayload> {
   #kind: SourceKind = "folder";
   #location = "";
   #token = "";
   #failure: string | null = null;
   #busy = false;
+  #poll: ReturnType<typeof setTimeout> | null = null;
 
   constructor(ctx: ViewContext) {
     super(ctx, viewInfo("sources"));
@@ -57,6 +60,7 @@ export class SourcesView extends BaseView<SourcesPayload> {
   }
 
   protected render({ sources }: SourcesPayload): void {
+    this.#watch(sources);
     redraw(this.body, [
       sources.length === 0
         ? null
@@ -64,7 +68,7 @@ export class SourcesView extends BaseView<SourcesPayload> {
             {
               key: "sources",
               title: "他在读的",
-              note: "读来的东西没有核实过，他只当参考。",
+              note: "查往事时一并查，标明来源，只当参考；内容不进他的记忆。",
               aside: count(`${sources.length} 处`),
             },
             h("ul", { class: "gleanit-list", "data-role": "sources" }, ...sources.map((source) => this.#row(source))),
@@ -104,7 +108,7 @@ export class SourcesView extends BaseView<SourcesPayload> {
           h(
             "span",
             { class: "gleanit-meta" },
-            source.last_read_ms === null ? "还没有读过" : `${formatAgo(source.last_read_ms, this.ctx.now())}读过`,
+            source.last_read_ms === null ? (source.problem === null ? "还在读" : "还没有读到") : `${formatAgo(source.last_read_ms, this.ctx.now())}读过`,
           ),
           h("span", { class: "gleanit-meta is-location", dir: "ltr" }, source.location),
         ),
@@ -116,7 +120,7 @@ export class SourcesView extends BaseView<SourcesPayload> {
         "div",
         { class: "gleanit-actions" },
         action("source-read", "现在读一遍", () =>
-          void this.#run("没有读成", () => this.ctx.api.sourceRead(source.id), `读过「${source.name}」了。`),
+          void this.#run("没有读成", () => this.ctx.api.sourceRead(source.id), `「${source.name}」重读了。`),
         ),
         action("source-remove", "不再读", () => this.#remove(source)),
       ),
@@ -128,7 +132,7 @@ export class SourcesView extends BaseView<SourcesPayload> {
       .confirm({
         title: `不再读「${source.name}」？`,
         word: "可以再加回来",
-        paragraphs: ["他从这里读到、记下的内容会一起拿掉。原来的文件和页面不动。"],
+        paragraphs: ["从这里读到的内容和密钥一起从这台机器删掉。原来的文件和页面不动。"],
         confirmLabel: "不再读",
         action: async () => {
           this.data = await this.ctx.api.sourceRemove(source.id);
@@ -142,9 +146,30 @@ export class SourcesView extends BaseView<SourcesPayload> {
       });
   }
 
+  /** 大的来源答复之后还在后台读：隔两秒看一次，读完或离开这一页就停。 */
+  #watch(sources: readonly Source[]): void {
+    if (this.#poll !== null) clearTimeout(this.#poll);
+    this.#poll = null;
+    if (!sources.some((source) => source.last_read_ms === null && source.problem === null)) return;
+    this.#poll = setTimeout(() => {
+      this.#poll = null;
+      if (!this.element.isConnected || this.#busy) return;
+      this.ctx.api.sources().then(
+        (view) => {
+          const changed = JSON.stringify(view) !== JSON.stringify(this.data);
+          this.data = view;
+          if (changed) this.draw();
+          else this.#watch(view.sources);
+        },
+        () => undefined,
+      );
+    }, POLL_MS);
+  }
+
   async #run(prefix: string, work: () => Promise<SourcesPayload>, said: string): Promise<boolean> {
     if (this.#busy) return false;
     this.#busy = true;
+    this.draw();
     try {
       this.data = await work();
       this.#failure = null;
@@ -234,8 +259,14 @@ export class SourcesView extends BaseView<SourcesPayload> {
         this.ctx.guard(
           h(
             "button",
-            { type: "submit", class: "gleanit-btn-solid", "data-action": "source-add", "data-focus-key": "source-add" },
-            "让他读",
+            {
+              type: "submit",
+              class: "gleanit-btn-solid",
+              "aria-disabled": this.#busy,
+              "data-action": "source-add",
+              "data-focus-key": "source-add",
+            },
+            this.#busy ? "正在读" : "让他读",
           ),
         ),
       ),

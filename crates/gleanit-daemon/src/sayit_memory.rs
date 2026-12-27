@@ -176,6 +176,8 @@ pub(crate) fn from_product(
         mutability: Mutability::memory_free(),
         valid_from_ms: at_ms,
         invalid_at_ms: None,
+        happens_from_ms: None,
+        happens_until_ms: None,
         triggers: Vec::new(),
         provenance: ProvenanceRecord {
             written_by: dependency.product.clone(),

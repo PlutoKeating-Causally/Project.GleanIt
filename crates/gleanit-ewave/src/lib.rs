@@ -11,6 +11,7 @@ pub mod graph;
 pub mod journal;
 pub mod recall;
 mod recall_index;
+pub mod when;
 
 pub use align::{
     AlignOptions, AlignmentPair, AlignmentResult, MergeOptions, MergeResult, SayItEraseResult,
@@ -22,8 +23,9 @@ pub use arbiter::{
     ProposalStatus, ReflectorAttestation, SelfCorePolicy, compute_evidence_hash,
 };
 pub use assembler::{
-    ANTI_MIND_VIRUS_IMMUNITY_CLAUSE, AssembledContext, AssemblyRequest, BudgetProfile,
-    ContextAssembler, GrantAccessRecord, IncomingPeerMessage, InjectionSurface,
+    ANTI_MIND_VIRUS_IMMUNITY_CLAUSE, AssembledContext, AssemblyRequest, BACKGROUND_RULE,
+    BudgetProfile, ContextAssembler, GrantAccessRecord, IncomingPeerMessage, InjectionSurface,
+    RecallUse, fade,
 };
 pub use conscience::{
     Authority, Conscience, DisclosureNotice, Episode, FocusConfig, FocusShiftOutcome, GrantScope,
@@ -42,5 +44,7 @@ pub use graph::{
     hash_embed_64, lexical_jaccard, normalize_nfkc_lower_trim, normalize_vector,
 };
 pub use recall::{
-    LexicalIndex, RecallQuery, RecalledMemory, lexical_terms, search_memories, search_memories_as,
+    LexicalIndex, RecallQuery, RecalledMemory, index_keys, lexical_terms, search_memories,
+    search_memories_as,
 };
+pub use when::{as_of, format_day, parse_day, standing};

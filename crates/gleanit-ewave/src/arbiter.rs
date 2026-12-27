@@ -690,6 +690,8 @@ impl ConscienceArbiter {
                     mutability: Mutability::memory_free(),
                     valid_from_ms: now_ms,
                     invalid_at_ms: None,
+                    happens_from_ms: None,
+                    happens_until_ms: None,
                     triggers: Vec::new(),
                     provenance: ProvenanceRecord {
                         written_by: String::from("agent_reflection"),

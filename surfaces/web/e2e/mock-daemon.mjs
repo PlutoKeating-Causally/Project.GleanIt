@@ -263,7 +263,7 @@ function buildFull(now) {
         topic,
         since_ms,
         valid_until_ms,
-        ...(index % 13 === 2 ? { happens_from_ms: since_ms - 9 * DAY } : {}),
+        ...(index % 13 === 2 ? { happens_from_ms: Math.floor((since_ms - 9 * DAY) / DAY) * DAY } : {}),
         muted,
         untrusted: source.kind === "sayit" || source.kind === "import",
         by_owner,

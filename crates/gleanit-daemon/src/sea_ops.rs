@@ -15,6 +15,7 @@ use gleanit_ewave::{
     Authority, Conscience, IdentityBlock, MemoryEntry, MemoryKind, ModelRef, ModelRole, Mutability,
     Proposal, ProposalStatus, ProtectedDirective, ProvenanceRecord, SayItSourceKey,
     SayItTombstoneKind, SerpentineGraph, SignalKind, SourceDeletionPlan, SourceDependency,
+    parse_day,
 };
 use gleanit_types::{GleanItError, Result};
 use uuid::Uuid;
@@ -140,6 +141,19 @@ pub(crate) fn is_about_us(entry: &MemoryEntry) -> bool {
     entry.about.iter().any(|about| about == "us")
 }
 
+/// 用户说过别再提、仍然留着的往事。
+pub(crate) fn hushed(conscience: &Conscience) -> impl Iterator<Item = &MemoryEntry> {
+    conscience
+        .memories
+        .iter()
+        .filter(|memory| memory.muted && memory.invalid_at_ms.is_none())
+}
+
+/// 这句话说的就是用户说过别再提的事：模型不能换个说法又记成会主动提的一条。
+pub(crate) fn is_hushed(conscience: &Conscience, text: &str) -> bool {
+    hushed(conscience).any(|memory| crate::leanings::same_meaning(&memory.content, text))
+}
+
 /// 一条往事是从哪一款产品来的（SayIt、JellIt）；别的来源为空。
 pub(crate) fn product_of(entry: &MemoryEntry) -> Option<&str> {
     const PRODUCTS: &[&str] = &["sayit", "jellit"];
@@ -158,6 +172,38 @@ pub(crate) fn product_of(entry: &MemoryEntry) -> Option<&str> {
         .find(|product| PRODUCTS.contains(product))
 }
 
+/// 事情本身从哪天到哪天，说得出来才有。
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub(crate) struct Happens {
+    pub from_ms: Option<u64>,
+    pub until_ms: Option<u64>,
+}
+
+impl Happens {
+    pub(crate) const fn of(entry: &MemoryEntry) -> Self {
+        Self {
+            from_ms: entry.happens_from_ms,
+            until_ms: entry.happens_until_ms,
+        }
+    }
+
+    /// 认得出的日期才要；止比起还早的不要止。
+    pub(crate) fn read(from: Option<&str>, until: Option<&str>) -> Self {
+        let from_ms = from.and_then(parse_day);
+        Self {
+            from_ms,
+            until_ms: until
+                .and_then(parse_day)
+                .filter(|until| from_ms.is_none_or(|from| from <= *until)),
+        }
+    }
+
+    pub(crate) const fn write_to(self, entry: &mut MemoryEntry) {
+        entry.happens_from_ms = self.from_ms;
+        entry.happens_until_ms = self.until_ms;
+    }
+}
+
 /// 要记下的一件事。
 #[derive(Clone, Debug, Default)]
 pub(crate) struct Note<'a> {
@@ -167,6 +213,7 @@ pub(crate) struct Note<'a> {
     pub source: &'a str,
     /// 同一件事别的说法，换个问法时也找得到。
     pub also: Vec<String>,
+    pub happens: Happens,
 }
 
 const MAX_OTHER_PHRASINGS: usize = 6;
@@ -217,6 +264,8 @@ pub(crate) fn new_entry(
         mutability,
         valid_from_ms: now_ms,
         invalid_at_ms: None,
+        happens_from_ms: note.happens.from_ms,
+        happens_until_ms: note.happens.until_ms,
         triggers: clean_phrasings(&note.also),
         provenance: ProvenanceRecord {
             written_by: String::from(written_by),
@@ -570,10 +619,19 @@ impl DaemonMutableState {
         glit_home: &Path,
         id: &str,
         text: &str,
+        happens: Happens,
         source: &str,
         now_ms: u64,
     ) -> Result<WrittenEntry> {
-        self.correct_written_by(glit_home, id, text, source, SEA_ACTOR_OWNER, now_ms)
+        self.correct_written_by(
+            glit_home,
+            id,
+            text,
+            happens,
+            source,
+            SEA_ACTOR_OWNER,
+            now_ms,
+        )
     }
 
     /// 用户原话提供了逐字证据，Agent 据此纠正并接替旧条目。
@@ -582,6 +640,7 @@ impl DaemonMutableState {
         glit_home: &Path,
         id: &str,
         text: &str,
+        happens: Happens,
         source: &str,
         now_ms: u64,
     ) -> Result<WrittenEntry> {
@@ -589,6 +648,7 @@ impl DaemonMutableState {
             glit_home,
             id,
             text,
+            happens,
             source,
             SEA_ACTOR_OWNER_EVIDENCE,
             now_ms,
@@ -601,6 +661,7 @@ impl DaemonMutableState {
         glit_home: &Path,
         id: &str,
         text: &str,
+        happens: Happens,
         source: &str,
         written_by: &str,
         now_ms: u64,
@@ -623,6 +684,7 @@ impl DaemonMutableState {
         replacement.content = text.clone();
         replacement.valid_from_ms = now_ms;
         replacement.invalid_at_ms = None;
+        happens.write_to(&mut replacement);
         replacement.untrusted = false;
         replacement.salience = replacement.salience.max(0.9);
         replacement.provenance = ProvenanceRecord {
@@ -681,6 +743,7 @@ impl DaemonMutableState {
             return Err(invalid(format!("没有找到编号为 {id} 的往事。")));
         };
         entry.muted = muted;
+        let content = entry.content.clone();
         let written = WrittenEntry {
             id: entry.id.clone(),
             layer: String::from(entry.authority.as_str()),
@@ -692,6 +755,12 @@ impl DaemonMutableState {
         } else {
             "恢复一条往事的主动提"
         };
+        if muted {
+            // 他想先提的话、好奇的事里说着同一件的，也一起收起来。
+            crate::reflection::ReflectionLedger::update(glit_home, |ledger| {
+                ledger.hush(&content);
+            })?;
+        }
         let mut written = written;
         written.audit_seq =
             self.finish_sea_write(glit_home, before, written_by, summary, now_ms)?;
@@ -877,6 +946,9 @@ impl DaemonMutableState {
         now_ms: u64,
     ) -> Result<Option<WrittenEntry>> {
         let text = clean_text(note.text)?;
+        if is_hushed(&self.conscience, &text) {
+            return Ok(None);
+        }
         let before = self.conscience.clone();
         let target_id = new_memory_id();
         let proposal = Proposal {
@@ -933,6 +1005,7 @@ impl DaemonMutableState {
         {
             entry.about = note.about.tags();
             entry.triggers = clean_phrasings(&note.also);
+            note.happens.write_to(entry);
             entry.provenance.source_event_ids = vec![String::from(note.source)];
         }
         self.finish_sea_write(
