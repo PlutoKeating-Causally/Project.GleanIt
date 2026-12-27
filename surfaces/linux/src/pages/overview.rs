@@ -75,7 +75,7 @@ impl OverviewPage {
             holder.append(&code_chip("glit connect"));
             holder.append(&text("接上。", &["gleanit-body"]));
             return Self::cell(
-                "工具",
+                "编程工具",
                 state_word(Tone::Amber, "还没有"),
                 &[
                     holder.upcast(),
@@ -111,7 +111,7 @@ impl OverviewPage {
             ));
         }
         Self::cell(
-            "工具",
+            "编程工具",
             state,
             &[
                 list.upcast(),

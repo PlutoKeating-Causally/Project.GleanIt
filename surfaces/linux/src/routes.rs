@@ -6,14 +6,14 @@
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum PageKey {
     Overview,
-    SelfPage,
+    Memories,
     User,
     Us,
-    Memories,
+    Audit,
+    SelfPage,
     Baseline,
     Hosts,
     Devices,
-    Audit,
 }
 
 /// 一页的名字与说明。
@@ -22,6 +22,8 @@ pub struct PageInfo {
     pub key: PageKey,
     /// 稳定的机器名（控件名、自检输出、测试）。
     pub slug: &'static str,
+    /// 归在哪一组；总览自成一组，不写组名。分组与网页版的标签一致。
+    pub group: &'static str,
     pub label: &'static str,
     /// 页首的一句话：这一页回答什么。
     pub lead: &'static str,
@@ -34,41 +36,55 @@ pub const PAGES: [PageInfo; 9] = [
     PageInfo {
         key: PageKey::Overview,
         slug: "overview",
+        group: "",
         label: "总览",
         lead: "有没有在运行，接了哪些编程工具，有没有事等你处理。",
         sentence: "先看三件事：有没有在运行，接了哪些编程工具，有没有事等你处理。想和他聊天，去编程工具里。",
     },
     PageInfo {
-        key: PageKey::SelfPage,
-        slug: "self",
-        label: "他",
-        lead: "他现在是谁，最近变了什么。",
-        sentence: "选一条核心价值或一次变化，这里会写明它是从哪些相处里长出来的。",
+        key: PageKey::Memories,
+        slug: "memories",
+        group: "记忆",
+        label: "往事",
+        lead: "他记得的事。搜一搜，看他记得对不对。",
+        sentence: "选一件往事，这里会写明谁、在什么时候写下和改过它。",
     },
     PageInfo {
         key: PageKey::User,
         slug: "user",
-        label: "我",
+        group: "记忆",
+        label: "关于你",
         lead: "他眼里的你：他据此调整做法的偏好，和他据此理解你的事实。",
         sentence: "选一条，这里会写明它来自哪次相处，有没有被纠正过。",
     },
     PageInfo {
         key: PageKey::Us,
         slug: "us",
-        label: "我们",
+        group: "记忆",
+        label: "你们之间",
         lead: "你们共同的承诺，和他此刻更迎合谁。",
         sentence: "选一条承诺，这里会写明它属于哪一段关系，以及他眼里的对方。",
     },
     PageInfo {
-        key: PageKey::Memories,
-        slug: "memories",
-        label: "往事",
-        lead: "他记得的事。搜一搜，看他记得对不对。",
-        sentence: "选一件往事，这里会写明谁、在什么时候写下和改过它。",
+        key: PageKey::Audit,
+        slug: "audit",
+        group: "记忆",
+        label: "改动记录",
+        lead: "每一次写入：谁，在什么时候，写了什么。",
+        sentence: "选一条记录，这里会显示它写入的完整内容。",
+    },
+    PageInfo {
+        key: PageKey::SelfPage,
+        slug: "self",
+        group: "他",
+        label: "他是谁",
+        lead: "他现在是谁，最近变了什么。",
+        sentence: "选一条核心价值或一次变化，这里会写明它是从哪些相处里长出来的。",
     },
     PageInfo {
         key: PageKey::Baseline,
         slug: "baseline",
+        group: "他",
         label: "底线",
         lead: "他无论如何不做的几件事，由他自己写。每次打开编程工具都先带上。",
         sentence: "选一条，这里会写明他什么时候立下的、为什么。",
@@ -76,23 +92,18 @@ pub const PAGES: [PageInfo; 9] = [
     PageInfo {
         key: PageKey::Hosts,
         slug: "hosts",
-        label: "工具",
+        group: "连接",
+        label: "编程工具",
         lead: "他住在哪些工具里，每个能看多少，每一步通不通。",
         sentence: "选一项检查，这里会写明它查的是什么，结果是什么。",
     },
     PageInfo {
         key: PageKey::Devices,
         slug: "devices",
+        group: "连接",
         label: "设备",
         lead: "哪些设备上有他。丢了的那一台，在这里吊销。",
         sentence: "选一台设备，这里会写明它什么时候加入、最近什么时候在线。",
-    },
-    PageInfo {
-        key: PageKey::Audit,
-        slug: "audit",
-        label: "记录",
-        lead: "每一次写入：谁，在什么时候，写了什么。",
-        sentence: "选一条记录，这里会显示它写入的完整内容。",
     },
 ];
 

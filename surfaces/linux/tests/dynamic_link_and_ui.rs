@@ -1340,8 +1340,8 @@ fn probe_read(out: &Path) -> serde_json::Value {
             .iter()
             .any(|installed| gtk::accelerator_parse(installed.as_str()) == expected)
     });
-    // 触发 Ctrl+5 对应的动作：真的切到第 5 页（往事）。
-    app.activate_action("page-5", None);
+    // 触发 Ctrl+2 对应的动作：真的切到第 2 页（往事）。
+    app.activate_action("page-2", None);
     app::pump_events(50);
     let accel_navigates = shell.current() == PageKey::Memories;
 
@@ -2213,9 +2213,8 @@ fn seeded_daemon(tag: &str) -> (TempDir, gleanit_daemon::DaemonHandle, IpcClient
     let client = IpcClient::from_runtime_info(daemon.runtime_info(), daemon.ipc_token().to_owned());
     let fixture = manifest_dir().join("../../crates/gleanit-daemon/tests/fixtures/sea");
     let myself = serde_json::json!({
-        "name": "青羽",
         "about": fs::read_to_string(fixture.join("about.md")).expect("读自述夹具"),
-        "why": "这是我想用的名字",
+        "why": "这是我现在的样子",
     });
     for request in [
         IpcRequest::HostToolTicket {
@@ -2238,9 +2237,10 @@ fn seeded_daemon(tag: &str) -> (TempDir, gleanit_daemon::DaemonHandle, IpcClient
             about_me: true,
         },
     ] {
-        if let IpcResponse::Error { code, detail } = client.call(&request).expect("播种一片海")
-        {
-            panic!("播种一片海失败: {code} {detail}")
+        match client.call(&request).expect("播种一片海") {
+            IpcResponse::Error { code, detail } => panic!("播种一片海失败: {code} {detail}"),
+            IpcResponse::HostToolResult { is_error: true, text } => panic!("播种一片海失败: {text}"),
+            _ => {}
         }
     }
     (home, daemon, client)
@@ -2374,10 +2374,10 @@ fn assert_governance_read(report: &serde_json::Value, narrow: bool) {
         );
     }
     let overview = page_text(report, "overview");
-    assert!(overview.contains("青羽"), "总览要写他的名字: {overview}");
+    assert!(overview.contains("GleanIt"), "总览要写他的名字: {overview}");
     assert!(overview.contains("相处第"), "{overview}");
     assert!(
-        overview.contains("等你的事") && overview.contains("同步") && overview.contains("工具"),
+        overview.contains("等你的事") && overview.contains("同步") && overview.contains("编程工具"),
         "{overview}"
     );
     let me = page_text(report, "self");
@@ -2725,10 +2725,10 @@ fn an_outage_keeps_the_last_content_and_switches_every_write_off() {
         "{}",
         brief(&report)
     );
-    assert_eq!(report["name_before"], "青羽", "{}", brief(&report));
+    assert_eq!(report["name_before"], "GleanIt", "{}", brief(&report));
     assert_eq!(
         report["name_after"],
-        "青羽",
+        "GleanIt",
         "断线之后整页保留上一次的内容: {}",
         brief(&report)
     );

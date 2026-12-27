@@ -108,7 +108,13 @@ impl Shell {
         let list = vbox(2);
         list.add_css_class("gleanit-app-nav-list");
         let side_nav: Vec<NavItem> = PAGES.iter().map(|info| nav_item(info.key)).collect();
+        let mut group = "";
         for item in &side_nav {
+            let info = item.key.info();
+            if info.group != group {
+                group = info.group;
+                list.append(&text(group, &["gleanit-nav-group-label"]));
+            }
             list.append(&item.button);
         }
         side_column.append(&list);
