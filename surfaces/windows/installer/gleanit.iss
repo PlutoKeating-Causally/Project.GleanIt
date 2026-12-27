@@ -1,8 +1,9 @@
 ; GleanIt for Windows: a per-user installer that needs no administrator (Inno Setup 7).
 ; Built by scripts/releases/windows.sh: iscc /DAppVersion=<X.Y.Z> /DSourceDir=<staged programs> /DOutputDir=<folder> gleanit.iss
 ; Programs go to bin and the window to window, both under %LOCALAPPDATA%\GleanIt.App; memories stay in the data folder glit
-; uses. After copying, glit registers the sign-in start and connects the coding tools on this machine. Uninstalling undoes
-; both and keeps the memories.
+; uses. The program folder belongs to this installer: every install empties it first, so an upgrade leaves exactly what a
+; fresh install would. After copying, glit registers the sign-in start and connects the coding tools on this machine.
+; Uninstalling undoes both and keeps the memories.
 
 #ifndef AppVersion
   #error AppVersion is required
@@ -37,7 +38,7 @@ DisableReadyPage=yes
 OutputDir={#OutputDir}
 OutputBaseFilename=gleanit-setup-{#AppVersion}
 SetupIconFile=..\..\..\crates\gleanit-tray\resources\gleanit.ico
-UninstallDisplayIcon={app}\bin\gleanit-tray.exe
+UninstallDisplayIcon={app}\window\GleanIt.App.exe
 UninstallDisplayName=GleanIt
 LicenseFile=..\..\..\LICENSE
 Compression=lzma2/max
@@ -51,10 +52,6 @@ Name: "en"; MessagesFile: "compiler:Default.isl"
 #if FileExists(AddBackslash(CompilerPath) + "Languages\ChineseSimplified.isl")
 Name: "zh"; MessagesFile: "compiler:Languages\ChineseSimplified.isl"
 #endif
-
-[InstallDelete]
-Type: filesandordirs; Name: "{app}\bin\web"
-Type: filesandordirs; Name: "{app}\window"
 
 [Files]
 Source: "{#SourceDir}\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
@@ -70,6 +67,7 @@ Filename: "{app}\window\GleanIt.App.exe"; Description: "{cm:LaunchProgram,GleanI
 [UninstallRun]
 Filename: "{sys}\taskkill.exe"; Parameters: "/F /IM GleanIt.App.exe"; Flags: runhidden waituntilterminated; RunOnceId: "GleanItWindow"
 Filename: "{app}\bin\glit.exe"; Parameters: "uninstall"; Flags: runhidden waituntilterminated; RunOnceId: "GleanItUninstall"
+Filename: "{sys}\taskkill.exe"; Parameters: "/F /IM glit.exe /IM gleanitd.exe"; Flags: runhidden waituntilterminated; RunOnceId: "GleanItPrograms"
 
 [Code]
 const
@@ -106,19 +104,40 @@ begin
   else RegWriteExpandStringValue(HKCU, EnvironmentKey, 'Path', Rest);
 end;
 
-// The background service, the tray and the window hold their files open, so they stop before files are replaced.
+// Running programs hold their files open, so they all stop before files are replaced. An open coding tool keeps
+// "glit mcp" running; its hooks start glit again by themselves, and the memory tools return when it is reopened.
 function PrepareToInstall(var NeedsRestart: Boolean): String;
 var
   Code: Integer;
 begin
   if FileExists(BinDir() + '\glit.exe') then
     Exec(BinDir() + '\glit.exe', 'down', '', SW_HIDE, ewWaitUntilTerminated, Code);
-  Exec(ExpandConstant('{sys}\taskkill.exe'), '/F /IM gleanit-tray.exe /IM GleanIt.App.exe', '', SW_HIDE, ewWaitUntilTerminated, Code);
+  Exec(ExpandConstant('{sys}\taskkill.exe'), '/F /IM gleanit-tray.exe /IM GleanIt.App.exe /IM glit.exe /IM gleanitd.exe', '', SW_HIDE, ewWaitUntilTerminated, Code);
   Result := '';
+end;
+
+// Everything in the program folder but the uninstaller and its log, which Setup carries over. /DIR can point Setup at a
+// folder that holds other things; only our own folder is emptied.
+procedure EmptyProgramFolder();
+var
+  App: String;
+  Found: TFindRec;
+begin
+  App := ExpandConstant('{app}');
+  if CompareText(ExtractFileName(App), 'GleanIt.App') <> 0 then exit;
+  if FindFirst(App + '\*', Found) then try
+    repeat
+      if (Found.Name <> '.') and (Found.Name <> '..') and (CompareText(Copy(Found.Name, 1, 5), 'unins') <> 0) then
+        DelTree(App + '\' + Found.Name, Found.Attributes and FILE_ATTRIBUTE_DIRECTORY <> 0, True, True);
+    until not FindNext(Found);
+  finally
+    FindClose(Found);
+  end;
 end;
 
 procedure CurStepChanged(CurStep: TSetupStep);
 begin
+  if CurStep = ssInstall then EmptyProgramFolder();
   if CurStep = ssPostInstall then SetPath(True);
 end;
 
