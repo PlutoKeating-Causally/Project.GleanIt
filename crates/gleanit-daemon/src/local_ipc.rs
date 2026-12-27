@@ -251,6 +251,9 @@ pub enum IpcRequest {
     SeaProductAct {
         product: String,
         act: crate::product_desk::ProductAct,
+        /// 回答「一样」「不一样」时看着的六位数：迟到的回答不能算到另一组数上。
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        code: Option<String>,
     },
     /// 送往云端模型前要抹掉的、本人自己加的词。
     SeaPrivateTerms,

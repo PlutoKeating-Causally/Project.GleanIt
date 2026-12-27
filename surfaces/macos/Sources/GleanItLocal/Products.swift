@@ -40,7 +40,10 @@ extension LocalDaemon {
         try await call("sea_products")
     }
 
-    public func productAct(_ product: String, _ act: String) async throws -> ProductsView {
-        try await call("sea_product_act", ["product": product, "act": act])
+    /// `code` 是回答「一样」「不一样」时看着的六位数。
+    public func productAct(_ product: String, _ act: String, code: String? = nil) async throws -> ProductsView {
+        var params = ["product": product, "act": act]
+        params["code"] = code
+        return try await call("sea_product_act", params)
     }
 }

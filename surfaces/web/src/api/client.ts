@@ -79,7 +79,8 @@ export interface SeaApi {
   audit(query?: AuditQuery): Promise<AuditPage>;
   privateTerms(): Promise<PrivateTerms>;
   products(): Promise<ProductsView>;
-  productAct(product: string, act: ProductAct): Promise<ProductsView>;
+  /** `code` 是回答「一样」「不一样」时看着的六位数。 */
+  productAct(product: string, act: ProductAct, code?: string | null): Promise<ProductsView>;
   sources(): Promise<SourcesView>;
   sourceAdd(kind: SourceKind, location: string, token?: string): Promise<SourcesView>;
   sourceRead(id: string): Promise<SourcesView>;
@@ -204,8 +205,8 @@ export class SeaClient implements SeaApi {
     return this.call("sea_products", null);
   }
 
-  productAct(product: string, act: ProductAct): Promise<ProductsView> {
-    return this.call("sea_product_act", { product, act });
+  productAct(product: string, act: ProductAct, code?: string | null): Promise<ProductsView> {
+    return this.call("sea_product_act", code ? { product, act, code } : { product, act });
   }
 
   sources(): Promise<SourcesView> {

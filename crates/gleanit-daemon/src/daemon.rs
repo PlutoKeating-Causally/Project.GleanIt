@@ -2216,9 +2216,10 @@ impl SharedDaemonCore {
                 false,
             ),
             IpcRequest::SeaProducts => (products_reply(self.products(None)), false),
-            IpcRequest::SeaProductAct { product, act } => {
-                (products_reply(self.product_act(&product, act)), false)
-            }
+            IpcRequest::SeaProductAct { product, act, code } => (
+                products_reply(self.product_act(&product, act, code.as_deref())),
+                false,
+            ),
             IpcRequest::SeaPrivateTerms => (self.sea_private_terms(), false),
             IpcRequest::SeaSent => (self.sea_sent(), false),
             IpcRequest::SeaSources => (self.sea_sources(), false),

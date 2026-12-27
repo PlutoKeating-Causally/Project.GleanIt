@@ -185,6 +185,27 @@ impl SharedDaemonCore {
         })
     }
 
+    /// 用户的回答只算在他看着的那组数上；那一次已经过去了就不收。
+    fn answer(&self, purpose: Purpose, code: Option<&str>, same: bool) -> Result<()> {
+        self.attempt(purpose, |attempt| {
+            let asked = attempt.linking && attempt.same.is_none() && attempt.code.is_some();
+            if !asked || attempt.code.as_deref() != code {
+                return Err(denied("这组数已经作废，重新核对一次。"));
+            }
+            attempt.same = Some(same);
+            Ok(())
+        })?
+    }
+
+    /// 读得到了：以前没打开成的原因不再挂着。
+    pub(crate) fn opened(&self, purpose: Purpose) -> Result<()> {
+        if self.to_open(purpose) {
+            self.attempt(purpose, |attempt| attempt.problem = None)?;
+            crate::sayit_vault::set_locked(&self.config.gleanit_home, false)?;
+        }
+        Ok(())
+    }
+
     /// 用户答了没有；这一次已经不在了是 `None`。
     pub(crate) fn answered(&self, purpose: Purpose, id: uuid::Uuid) -> Option<Option<bool>> {
         self.attempt(purpose, |attempt| {
@@ -416,6 +437,7 @@ impl SharedDaemonCore {
         self: &Arc<Self>,
         product: &str,
         act: ProductAct,
+        code: Option<&str>,
     ) -> Result<ProductsView> {
         let purpose = purpose_of(product)?;
         let home = &self.config.gleanit_home;
@@ -430,10 +452,10 @@ impl SharedDaemonCore {
             ProductAct::Disconnect => open = self.ask_consent(purpose, Kind::Disconnect)?,
             ProductAct::Link => self.start_linking(purpose)?,
             ProductAct::Same if self.to_open(purpose) => {
-                self.attempt(purpose, |attempt| attempt.same = Some(true))?;
+                self.answer(purpose, code, true)?;
             }
             ProductAct::Different if self.to_open(purpose) => {
-                self.attempt(purpose, |attempt| attempt.same = Some(false))?;
+                self.answer(purpose, code, false)?;
             }
             ProductAct::Same => {
                 self.patiently(|| self.product_link(purpose, LinkStep::Same))?;

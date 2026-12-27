@@ -129,7 +129,7 @@ export class ProductsView extends BaseView<Data> {
     const tab = CONSENTS.includes(act) ? window.open("", "_blank") : null;
     if (tab) tab.opener = null;
     try {
-      const view = await this.ctx.api.productAct(row.product, act);
+      const view = await this.ctx.api.productAct(row.product, act, row.code);
       if (view.open !== null && tab) tab.location.href = view.open;
       else tab?.close();
       this.#problem = null;

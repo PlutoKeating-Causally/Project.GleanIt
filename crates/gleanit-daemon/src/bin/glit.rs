@@ -2163,10 +2163,11 @@ fn link_sayit(client: &IpcClient) -> Result<()> {
             _ => Err(unexpected_reply()),
         }
     };
-    let act = |act| {
+    let act = |act, code| {
         row_of(&IpcRequest::SeaProductAct {
             product: String::from("sayit"),
             act,
+            code,
         })
     };
     let can = |row: &ProductRow, act| row.buttons.iter().any(|button| button.act == act);
@@ -2174,7 +2175,7 @@ fn link_sayit(client: &IpcClient) -> Result<()> {
     client.call(&IpcRequest::SayItPull)?;
     let mut row = row_of(&IpcRequest::SeaProducts)?;
     if can(&row, ProductAct::Link) {
-        row = act(ProductAct::Link)?;
+        row = act(ProductAct::Link, None)?;
     }
     let mut said = String::new();
     loop {
@@ -2195,11 +2196,12 @@ fn link_sayit(client: &IpcClient) -> Result<()> {
                     detail: format!("回答没有读到：{e}"),
                 })?;
             let same = answer.trim().eq_ignore_ascii_case("y");
-            row = act(if same {
+            let answer = if same {
                 ProductAct::Same
             } else {
                 ProductAct::Different
-            })?;
+            };
+            row = act(answer, row.code)?;
             continue;
         }
         if !row.waiting {

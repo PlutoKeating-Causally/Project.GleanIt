@@ -165,12 +165,10 @@ impl Page {
             Id::Theme => Effect::SwitchTheme,
             Id::Console => Effect::OpenConsole,
             Id::Product(product, act) => {
-                let url = self
-                    .products
-                    .iter()
-                    .filter(|row| row.product == *product)
-                    .flat_map(|row| &row.buttons)
-                    .find(|button| button.act == *act)
+                let row = self.products.iter().find(|row| row.product == *product);
+                let code = row.and_then(|row| row.code.clone());
+                let url = row
+                    .and_then(|row| row.buttons.iter().find(|button| button.act == *act))
                     .and_then(|button| button.url.clone());
                 if let Some(url) = url {
                     return Effect::OpenUrl(url);
@@ -181,6 +179,7 @@ impl Page {
                 Effect::Ask(Ask::Act {
                     product: product.clone(),
                     act: *act,
+                    code,
                 })
             }
             Id::Sent => {

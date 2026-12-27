@@ -545,7 +545,7 @@ impl SharedDaemonCore {
             save(&home, &state)?;
         }
         // 全读到了：不是没加密，就是已经打得开。
-        crate::sayit_vault::set_locked(&home, false)?;
+        self.opened(crate::product_connections::Purpose::GleanItStructure)?;
         // 图和连接文件都已成功落盘，才上报远端游标；失败留给下一次拉取重试。
         self.product_request(
             &context,

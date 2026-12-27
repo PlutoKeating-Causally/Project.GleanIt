@@ -57,7 +57,12 @@ pub type Answer<T> = Result<T, Trouble>;
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Ask {
     Products,
-    Act { product: String, act: ProductAct },
+    Act {
+        product: String,
+        act: ProductAct,
+        /// 按下时这一行亮着的六位数。
+        code: Option<String>,
+    },
     Sent,
 }
 
@@ -87,10 +92,10 @@ impl Daemon {
     pub fn ask(&self, ask: Ask) -> Told {
         match ask {
             Ask::Products => Told::Products(self.call(&json!({"method": "sea_products"}))),
-            Ask::Act { product, act } => {
+            Ask::Act { product, act, code } => {
                 let view = self.call(&json!({
                     "method": "sea_product_act",
-                    "params": {"product": product, "act": act},
+                    "params": {"product": product, "act": act, "code": code},
                 }));
                 Told::Acted { product, view }
             }
@@ -206,7 +211,8 @@ mod tests {
         });
         let told = Daemon::new(home.clone()).ask(Ask::Act {
             product: String::from("jellit"),
-            act: ProductAct::Connect,
+            act: ProductAct::Same,
+            code: Some(String::from("052039")),
         });
         let heard = server.join().map_err(|_| "the server thread failed")??;
         fs::remove_dir_all(home)?;
@@ -222,7 +228,7 @@ mod tests {
         );
         assert!(heard.starts_with("POST /v1/rpc HTTP/1.1\r\n"));
         assert!(heard.contains("\r\nx-glit-ipc-token: secret\r\n"));
-        assert!(heard.contains(r#"{"act":"connect","product":"jellit"}"#));
+        assert!(heard.contains(r#"{"act":"same","code":"052039","product":"jellit"}"#));
         Ok(())
     }
 }

@@ -177,6 +177,10 @@ const FROM_DAEMON: &[(&str, &str)] = &[
     ),
     ("正在停下。", "Stopping."),
     (
+        "这组数已经作废，重新核对一次。",
+        "That number is no longer valid. Compare again.",
+    ),
+    (
         "在 {} 那边也点一下「一样」，就打开了。",
         "Choose “They match” in {} too, and it opens.",
     ),

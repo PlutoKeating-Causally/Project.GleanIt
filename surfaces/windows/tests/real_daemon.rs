@@ -21,6 +21,7 @@ fn talks_to_a_real_daemon() {
         daemon.ask(Ask::Act {
             product: String::from("tasteit"),
             act: ProductAct::Link,
+            code: None,
         }),
         Told::Acted {
             view: Err(Trouble::Refused { .. }),

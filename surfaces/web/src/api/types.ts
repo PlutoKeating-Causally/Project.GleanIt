@@ -371,7 +371,7 @@ export interface SeaMethods {
   sea_source_add: { params: { kind: SourceKind; location: string; token?: string }; result: SourcesView };
   sea_source_read: { params: { id: string }; result: SourcesView };
   sea_source_remove: { params: { id: string }; result: SourcesView };
-  sea_product_act: { params: { product: string; act: ProductAct }; result: ProductsView };
+  sea_product_act: { params: { product: string; act: ProductAct; code?: string }; result: ProductsView };
   sea_entry_add: { params: { about: EntryAbout; text: string }; result: EntryWrite };
   sea_self_write: { params: { about: string }; result: SeaSelf };
   sea_host_access_set: {

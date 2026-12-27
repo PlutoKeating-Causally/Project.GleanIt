@@ -112,7 +112,7 @@ describe("接你的产品", () => {
     await vi.waitFor(() => expect(ui.q('[data-product="jellit"]').dataset["connected"]).toBe("true"));
     expect(api.calls.filter((call) => call.method === "sea_product_act").map((call) => call.params)).toEqual([
       { product: "jellit", act: "connect" },
-      { product: "jellit", act: "same" },
+      { product: "jellit", act: "same", code: "052039" },
     ]);
     open.mockRestore();
   });

@@ -480,8 +480,8 @@ export class FakeApi implements SeaApi {
     return this.#run("sea_products", null, () => ({ ...this.productRows, open: null }));
   }
 
-  productAct(product: string, act: ProductAct): Promise<ProductsView> {
-    return this.#run("sea_product_act", { product, act }, () => {
+  productAct(product: string, act: ProductAct, code?: string | null): Promise<ProductsView> {
+    return this.#run("sea_product_act", code ? { product, act, code } : { product, act }, () => {
       this.onProduct(act);
       return this.productRows;
     });

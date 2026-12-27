@@ -387,10 +387,11 @@ impl Api {
         &self,
         product: String,
         act: ProductAct,
+        code: Option<String>,
         done: impl FnOnce(Result<ProductsView, ApiError>) + 'static,
     ) {
         self.call(
-            IpcRequest::SeaProductAct { product, act },
+            IpcRequest::SeaProductAct { product, act, code },
             products_view,
             done,
         );

@@ -99,7 +99,7 @@ struct YourProducts: View {
         working = true
         Task {
             do {
-                let view = try await daemon.productAct(row.product, button.act)
+                let view = try await daemon.productAct(row.product, button.act, code: row.code)
                 failed[row.product] = nil
                 rows = view.products
                 if let url = view.open.flatMap(URL.init(string:)) { NSWorkspace.shared.open(url) }

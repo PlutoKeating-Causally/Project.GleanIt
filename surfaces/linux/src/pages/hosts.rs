@@ -393,7 +393,7 @@ impl HostsPage {
         let row = actions();
         for item in &product.buttons {
             let weak = self.me.clone();
-            let (id, act) = (product.product.clone(), item.act);
+            let (id, act, code) = (product.product.clone(), item.act, product.code.clone());
             if let Some(url) = item.url.clone() {
                 let open = button_text(&item.label);
                 open.connect_clicked(move |_| browse(&url));
@@ -403,7 +403,7 @@ impl HostsPage {
             let button = button_outline(&item.label, true);
             button.set_widget_name(&format!("product-{id}-{act:?}"));
             button.connect_clicked(move |_| {
-                upgrade(&weak, |page| page.product_act(&id, act));
+                upgrade(&weak, |page| page.product_act(&id, act, code.clone()));
             });
             row.append(&self.ctx.guard(button));
         }
@@ -411,11 +411,11 @@ impl HostsPage {
         inner.upcast()
     }
 
-    fn product_act(&self, product: &str, act: ProductAct) {
+    fn product_act(&self, product: &str, act: ProductAct, code: Option<String>) {
         let (weak, ctx, id) = (self.me.clone(), self.ctx.clone(), product.to_owned());
         self.ctx
             .api
-            .product_act(product.to_owned(), act, move |result| {
+            .product_act(product.to_owned(), act, code, move |result| {
                 ctx.note(&result);
                 upgrade(&weak, |page| match result {
                     Ok(mut view) => {

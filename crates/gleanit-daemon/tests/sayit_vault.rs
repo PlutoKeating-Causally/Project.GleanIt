@@ -252,6 +252,14 @@ fn pull(client: &IpcClient) -> Result<Value, Box<dyn Error>> {
     ask(client, json!({"method": "say_it_pull"}))
 }
 
+/// 回答他看着的那一组数。
+fn say(client: &IpcClient, act: &str, code: &Value) -> Result<Value, Box<dyn Error>> {
+    ask(
+        client,
+        json!({"method": "sea_product_act", "params": {"product": "sayit", "act": act, "code": code}}),
+    )
+}
+
 fn act(client: &IpcClient, act: &str) -> Result<Value, Box<dyn Error>> {
     ask(
         client,
@@ -301,7 +309,7 @@ fn meet(
     cloud: &Shared<Cloud>,
     phone: &mut Phone,
     client: &IpcClient,
-) -> Result<JoinApproval, Box<dyn Error>> {
+) -> Result<(JoinApproval, Value), Box<dyn Error>> {
     let commit = lock(cloud)?.commit.clone();
     let mut approval = phone.answer_join(&commit).map_err(|e| format!("{e:?}"))?;
     let (b, t) = approval.reply();
@@ -318,7 +326,7 @@ fn meet(
         join["a"].as_str().unwrap_or_default(),
     )?;
     assert_eq!(row["code"], code);
-    Ok(approval)
+    Ok((approval, row["code"].clone()))
 }
 
 fn open_it(cloud: &Shared<Cloud>, phone: &mut Phone, client: &IpcClient) -> TestResult {
@@ -329,8 +337,8 @@ fn open_it(cloud: &Shared<Cloud>, phone: &mut Phone, client: &IpcClient) -> Test
         assert!(Instant::now() < deadline, "没有发起加入");
         std::thread::sleep(Duration::from_millis(20));
     }
-    let mut approval = meet(cloud, phone, client)?;
-    act(client, "same")?;
+    let (mut approval, code) = meet(cloud, phone, client)?;
+    say(client, "same", &code)?;
     approval.confirm()?;
     phone
         .approve(&approval, "linux", "GleanIt")
@@ -426,8 +434,8 @@ fn different_digits_or_walking_away_opens_nothing() -> TestResult {
         assert!(Instant::now() < deadline, "没有发起加入");
         std::thread::sleep(Duration::from_millis(20));
     }
-    meet(&cloud, &mut mine, &client)?;
-    act(&client, "different")?;
+    let (_, old) = meet(&cloud, &mut mine, &client)?;
+    say(&client, "different", &old)?;
     let row = until(&client, "说清原因", |row| row["problem"].is_string())?;
     assert_eq!(row["state"], "要核对");
     assert_eq!(lock(&cloud)?.join["state"], "denied");
@@ -438,7 +446,19 @@ fn different_digits_or_walking_away_opens_nothing() -> TestResult {
         assert!(Instant::now() < deadline, "没有再发起");
         std::thread::sleep(Duration::from_millis(20));
     }
+    // 停在旧数字上的那句「一样」，不能算到新的一次上。
+    for code in [&old, &Value::Null] {
+        assert_eq!(say(&client, "same", code)?["kind"], "error");
+    }
+    let (_, new) = meet(&cloud, &mut mine, &client)?;
+    assert_ne!(old, new);
+    assert_eq!(say(&client, "same", &old)?["kind"], "error");
+    let row = until(&client, "还在等回答", |row| row["waiting"] == true)?;
+    assert_eq!(row["code"], new);
     act(&client, "cancel")?;
+    assert_eq!(say(&client, "same", &new)?["kind"], "error");
+    let row = until(&client, "能重新核对", |row| row["waiting"] == false)?;
+    assert_eq!(row["buttons"][0]["act"], "link");
     let deadline = Instant::now() + Duration::from_secs(10);
     while lock(&cloud)?.join["state"] != "denied" {
         assert!(Instant::now() < deadline, "不等了却没有告诉那边");
