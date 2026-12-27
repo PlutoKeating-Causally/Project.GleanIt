@@ -34,7 +34,7 @@ export function cloudflareEnv(env: CloudflareEnv): Env {
   };
 }
 
-/** Keep the deployed class name and registry-v1 namespace identity. */
+/** Keep the deployed class name: the stored registry belongs to it. */
 export class DeviceRegistry {
   private readonly registry: Registry;
   constructor(state: DurableObjectState, env: CloudflareEnv) {

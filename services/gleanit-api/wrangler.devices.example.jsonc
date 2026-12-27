@@ -11,7 +11,7 @@
   "workers_dev": false,
   "preview_urls": false,
   "durable_objects": { "bindings": [{ "name": "DEVICE_REGISTRY", "class_name": "DeviceRegistry" }] },
-  "migrations": [{ "tag": "registry-v1", "new_sqlite_classes": ["DeviceRegistry"] }],
+  "exports": { "DeviceRegistry": { "type": "durable-object", "storage": "sqlite" } },
   "d1_databases": [
     {
       "binding": "DB",

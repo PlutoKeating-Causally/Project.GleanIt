@@ -3,7 +3,7 @@
 import { execFileSync } from "node:child_process";
 
 const ORIGIN = "https://gleanit.causally.xyz";
-const commit = process.env.WORKERS_CI_COMMIT_SHA ?? execFileSync("git", ["rev-parse", "HEAD"], { encoding: "utf8" }).trim();
+const commit = execFileSync("git", ["rev-parse", "HEAD"], { encoding: "utf8" }).trim();
 
 execFileSync(
   "npx",

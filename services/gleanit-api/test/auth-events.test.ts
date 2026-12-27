@@ -272,7 +272,7 @@ describe("POST /api/auth/events", () => {
   it("设备阶段配置包含 D1 与 DO，并关闭 workers.dev 与 preview_urls", () => {
     const config = readFileSync(fileURLToPath(new URL("../wrangler.devices.example.jsonc", import.meta.url)), "utf8");
     expect(config).toMatch(/"DEVICE_METADATA_ENABLED":\s*"1"/);
-    expect(config).toMatch(/"new_sqlite_classes":\s*\["DeviceRegistry"\]/);
+    expect(config).toMatch(/"DeviceRegistry":\s*\{ "type": "durable-object", "storage": "sqlite" \}/);
     expect(config).toMatch(/"name":\s*"gleanit-api"/);
     expect(config).toMatch(/"main":\s*"src\/index\.ts"/);
     expect(config).toMatch(/"nodejs_compat"/);

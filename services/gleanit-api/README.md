@@ -118,7 +118,7 @@ workers.dev 或预览入口。测试会读取实际配置断言这两个值。
 | 自定义域 | `gleanit.causally.xyz` |
 | CausallyID issuer | `https://id.causally.xyz` |
 | 客户端 ID | `gleanit-runtime`, `gleanit-web` |
-| 迁移 | `0000_meta.sql` 至 `0003_registry_anchors.sql`；DO migration `registry-v1` |
+| 迁移 | `0000_meta.sql` 至 `0003_registry_anchors.sql`；Durable Object 类 `DeviceRegistry` 用 `exports` 声明（线上已走这一套，不能换回 `migrations`） |
 
 `DEVICE_REGISTRY` 是每账号一个 SQLite-backed DO，只存公开签名日志、成员公钥索引和短效发现元数据；不存用户 payload。
 

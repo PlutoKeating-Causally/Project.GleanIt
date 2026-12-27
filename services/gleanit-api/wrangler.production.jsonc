@@ -14,7 +14,7 @@
   "r2_buckets": [{ "binding": "RELEASES", "bucket_name": "gleanit-releases" }],
   "d1_databases": [{ "binding": "DB", "database_name": "gleanit", "database_id": "1564eabb-c829-4dd1-9793-2b926fcae77f", "migrations_dir": "migrations" }],
   "durable_objects": { "bindings": [{ "name": "DEVICE_REGISTRY", "class_name": "DeviceRegistry" }] },
-  "migrations": [{ "tag": "registry-v1", "new_sqlite_classes": ["DeviceRegistry"] }],
+  "exports": { "DeviceRegistry": { "type": "durable-object", "storage": "sqlite" } },
   "vars": {
     "DEVICE_METADATA_ENABLED": "1",
     "APP_ENV": "production",
