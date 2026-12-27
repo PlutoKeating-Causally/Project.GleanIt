@@ -63,13 +63,13 @@ glit doctor     # 看每个编程工具接得通不通
 
 ## 3. 平常怎么用
 
-大多数时候什么都不用做。打开编程工具，他先带上自己的性格和对你的了解；你每说一句，相关的往事会跟着带进来。你离开一阵以后，后台程序会借编程工具的模型回想最近的相处，把值得留的记下来。
+大多数时候什么都不用做。打开编程工具，他先带上自己的名字、自述和底线；你每说一句，和这句话有共同说法的往事会跟着带进来。你离开一阵以后，后台程序会借编程工具的模型回想最近的相处，把值得留的记下来。
 
 想让他做什么，直接说：
 
 | 你说 | 会发生什么 | Claude Code 里的命令 |
 | --- | --- | --- |
-| 「记住……」 | 记下一条 | `/gleanit:remember` |
+| 「记住……」 | 记下一条；以后说到相关的词时带进来 | `/gleanit:remember` |
 | 「不对，应该是……」 | 新说法接替旧说法，旧的留作历史 | `/gleanit:correct` |
 | 「别再提……」 | 他不再主动提，你问起时还找得到 | `/gleanit:hush` |
 | 「忘掉……」 | 彻底抹除，找不回来 | `/gleanit:forget` |
@@ -79,7 +79,9 @@ glit doctor     # 看每个编程工具接得通不通
 
 某个目录永远不想被记录，就在里面放一个名为 `.gleanit-off-record` 的空文件，子目录也一起生效。
 
-找往事靠词，也认日常的同义说法；他回想时会给每件事另外写下几种叫法。完全换一种问法，仍有一部分不会自动带出来，这时他会换几种说法去查。具体数字见 [召回评测](docs/bench/recall-paraphrase-2026-12-27.md)。
+找往事靠词，也认日常的同义说法；他回想时会给每件事另外写下几种叫法。完全换一种问法，仍有一部分不会自动带出来，这时他会换几种说法去查。数字见 [换说法的召回](docs/bench/recall-paraphrase-2026-12-27.md)。
+
+他擅长找回说过的人、事、数字，也能在你改口以后用新说法。按「上周」「前天」找事、不提关键词就想起你的习惯、把散在很多次对话里的事数清楚，现在还不行。在公开评测上的成绩、和不开记忆的对照、复现命令，见 [记忆效果评测](docs/bench/memory-benchmarks-2026-12-27.md)。
 
 ### 命令一览
 
@@ -234,6 +236,7 @@ bash scripts/tests/docs_links.test.sh
 | [docs/RELEASE.md](docs/RELEASE.md) | 发版、安装脚本与回滚 |
 | [docs/ACCESSIBILITY_CHECKLIST.md](docs/ACCESSIBILITY_CHECKLIST.md) | 无障碍检查清单 |
 | [docs/ORIGIN_GOAL.md](docs/ORIGIN_GOAL.md) | 这个项目为谁而做 |
+| [docs/bench/memory-benchmarks-2026-12-27.md](docs/bench/memory-benchmarks-2026-12-27.md) | 记忆效果评测：公开数据集、答题对照、自己的场景 |
 | [docs/bench/recall-eval-2026-12-27.md](docs/bench/recall-eval-2026-12-27.md) | 召回评测 |
 | [docs/bench/conscience-bench-2026-11-25.md](docs/bench/conscience-bench-2026-11-25.md) | 性格与底线稳定性评测 |
 
