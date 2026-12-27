@@ -2603,6 +2603,8 @@ fn run_export(args: &[String]) -> Result<()> {
     let target_zip = zip_path.ok_or_else(|| GleanItError::StorageError {
         detail: String::from("要说明导出到哪：glit export <文件.zip>"),
     })?;
+    // 写文件的是后台程序，它的当前目录和这里不同。
+    let target_zip = std::path::absolute(&target_zip).unwrap_or(target_zip);
     let glit_home = resolve_gleanit_home(home);
     // 没有终端、也没有用 --passphrase-stdin 时，问不了口令：只导出能读的那一份。
     let can_ask = from_stdin || std::io::IsTerminal::is_terminal(&std::io::stdin());

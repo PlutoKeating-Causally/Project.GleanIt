@@ -553,7 +553,9 @@ echo 'GLIT_VERIFIER_REPORT: {"executed_tests": 4, "passed_tests": 4, "failed_tes
     let online_zip = tmp.path().join("online_export.zip");
     let export_online_out = Command::new(&glit_bin)
         .env("GLEANIT_HOME", &glit_home)
-        .args(["export", &online_zip.to_string_lossy()])
+        // 相对路径按用户所在的目录算；写文件的后台程序在别的目录里。
+        .current_dir(tmp.path())
+        .args(["export", "online_export.zip"])
         .output()?;
     assert!(
         export_online_out.status.success(),
