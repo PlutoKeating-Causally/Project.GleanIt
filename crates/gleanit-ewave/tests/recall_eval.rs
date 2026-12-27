@@ -31,7 +31,7 @@ use gleanit_ewave::{
 type TestResult = Result<(), Box<dyn Error>>;
 
 const BASE_MS: u64 = 1_795_400_000_000;
-const REPORT_DATE: &str = "2026-12-26";
+const REPORT_DATE: &str = "2026-12-27";
 
 /// 往事：编号与正文。每个话题四条，话题之间互不相干。
 const MEMORIES: &[(&str, &str)] = &[

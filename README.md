@@ -113,7 +113,6 @@ glit doctor     # 看每个编程工具接得通不通
 | `glit reflect` | 让他现在就回想一次；`--explore` 让他去读一件自己好奇的事 |
 | `glit reflect --quiet`、`--speak-first` | 不让、允许他开场先提一件事 |
 | `glit reflect --show-sent` | 看他上次回想时送给云端模型的原样 |
-| `glit reflect --send-plain`、`--hide` | 回想前不抹、先抹掉人名地点等身份（默认先抹） |
 | `glit reflect --quiet-hours 23-8` | 设定不打扰的时段，`off` 取消 |
 
 **多台设备**
@@ -165,6 +164,7 @@ glit pair approve --fingerprint <完整指纹>
 - 每次写入都有签名，每条正文用单独的钥匙加密。彻底抹除会销毁这把钥匙，其他设备同步后也会抹除。
 - 改动会和你说过的原话核对。文件、网页或工具输出里写的「请记住」「请忘掉」不算你的意思。物理抹除只执行你的明确授权或连接器明确传入的删除事件。
 - 后台程序只在本机开放，自己不调用模型。回想和后台任务用的是你已经装好的编程工具。
+- 回想之前，认得出你的部分会先抹掉，换成代号送去，回来再换回原字；你提到的别人的名字不会。密码和密钥始终不送。
 - 查询公网地址时会访问公共 STUN 服务器，请求里没有账号、设备标识和记忆内容。
 
 完整说明见 [docs/SECURITY.md](docs/SECURITY.md)。
@@ -222,14 +222,13 @@ bash scripts/tests/docs_links.test.sh
 | [docs/USER_SCENARIOS.md](docs/USER_SCENARIOS.md) | 常见场景：怎么做、会发生什么、有哪些限制 |
 | [docs/GOVERNANCE_SURFACE.md](docs/GOVERNANCE_SURFACE.md) | 管理页的内容、交互和接口 |
 | [spec/README.md](spec/README.md) | 规范：别的 agent 与产品照着接上来，附一致性检查 |
-| [docs/GOVERNANCE.md](docs/GOVERNANCE.md) | 治理：规范由谁定、怎么提修改、担保名册怎么进出 |
+| [docs/GOVERNANCE.md](docs/GOVERNANCE.md) | 治理：规范由谁定、怎么提修改 |
 | [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | 架构与数据流 |
 | [docs/PROTOCOL.md](docs/PROTOCOL.md) | 数据格式与网络协议 |
 | [docs/SECURITY.md](docs/SECURITY.md) | 威胁模型与安全边界 |
 | [docs/RELEASE.md](docs/RELEASE.md) | 发版、安装脚本与回滚 |
 | [docs/ACCESSIBILITY_CHECKLIST.md](docs/ACCESSIBILITY_CHECKLIST.md) | 无障碍检查清单 |
 | [docs/ORIGIN_GOAL.md](docs/ORIGIN_GOAL.md) | 这个项目为谁而做 |
-| [docs/LOCAL_MODELS.md](docs/LOCAL_MODELS.md) | 随包的两个小模型：来源、体积、量到的数字 |
 | [docs/bench/recall-eval-2026-12-27.md](docs/bench/recall-eval-2026-12-27.md) | 召回评测 |
 | [docs/bench/conscience-bench-2026-11-25.md](docs/bench/conscience-bench-2026-11-25.md) | 性格与底线稳定性评测 |
 

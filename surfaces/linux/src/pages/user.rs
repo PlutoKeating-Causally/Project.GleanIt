@@ -18,8 +18,8 @@ use crate::ctx::{Ctx, Page, upgrade};
 use crate::routes::PageKey;
 use crate::timefmt::{format_ago, format_date};
 use crate::ui::{
-    Situation, Step, Tone, amber_hint, button_text, hbox, heading, line, pick, section,
-    text, vbox, vline,
+    Situation, Step, Tone, amber_hint, button_text, hbox, heading, line, pick, section, text, vbox,
+    vline,
 };
 
 use super::entry::{DetailCache, EntryProvenance, Outcome, entry_actions, muted_mark, owner_mark};
