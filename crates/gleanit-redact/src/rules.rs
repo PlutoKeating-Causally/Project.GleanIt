@@ -376,6 +376,14 @@ fn luhn(text: &str) -> bool {
 }
 
 fn card(found: &Found<'_>) -> Option<usize> {
+    // 往事与会话的编号是 32 位十六进制；里面碰巧一长段数字，不是卡号。
+    let hex = |c: &char| matches!(c, '0'..='9' | 'a'..='f');
+    // 一段卡号最长 19 位，两侧至少还剩 13 位；这里两侧各只看得到 12 个字。
+    let beside = found.before.chars().rev().take_while(hex).count()
+        + found.after.chars().take_while(hex).count();
+    if beside >= 12 && found.value.chars().all(|c| c.is_ascii_digit()) {
+        return None;
+    }
     let ends = stops(found, |c| c.is_ascii_digit());
     // 银联卡 62 开头、16 到 19 位，不是每家都按 Luhn 校验。
     let union =

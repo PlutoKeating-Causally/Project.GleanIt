@@ -9,8 +9,8 @@ use crate::graph::{
     ActivateOptions, NodeKind, SerpentineGraph, TemporalFilter, cmp_f64_desc, cmp_utf16,
     normalize_nfkc_lower_trim,
 };
-use crate::recall::{LexicalIndex, RecallQuery, lexical_terms, shares_enough_terms};
-use crate::when::standing;
+use crate::recall::{LexicalIndex, RecallQuery, THAT_DAY, lexical_terms, shares_enough_terms};
+use crate::when::{SpokenDays, format_day, standing};
 
 const ASSEMBLY_HASH_CONTEXT: &str = "quetzalcoatl/v2/ewave-assembly-v1";
 
@@ -25,6 +25,8 @@ const SELF_CHECK_HOST_RULE: &str = "[self_check] 生成回答前请内部核对�
 
 /// 单轮直接带入的往事条数上限。
 const MAX_INLINE_RECALL: usize = 8;
+/// 相关度相对新旧（至多 0.9）的分量。
+const RELEVANCE_WEIGHT: f64 = 3.0;
 /// 溢出清单里列出的编号上限：超出的不列，需要时由召回工具按问题再查。
 const MAX_SPILL_IDS: usize = 16;
 /// 宿主会话里单条往事直接带入的最长字符数。更长的只带开头，全文由召回工具取。
@@ -178,6 +180,8 @@ pub struct AssemblyRequest {
     pub memories_only: bool,
     /// 今天是哪一天（日序，按用户所在的时区）；用来说清哪些事将要发生、哪些已经过去。
     pub today: u64,
+    /// 一个时刻落在用户那边的哪一天（日序）。
+    pub day_of: fn(u64) -> u64,
     /// 有它时，长期没派上用场的往事往后排。
     pub recall_use: Option<RecallUse>,
 }
@@ -194,6 +198,7 @@ impl AssemblyRequest {
             surface: InjectionSurface::default(),
             memories_only: false,
             today: now_ms / 86_400_000,
+            day_of: |ms| ms / 86_400_000,
             recall_use: None,
         }
     }
@@ -566,8 +571,26 @@ impl ContextAssembler {
                 memory.happens_until_ms,
                 request.today,
             )
-            .map_or_else(String::new, |when| format!(" when={when}"))
+            .map_or_else(
+                // 没说过哪天发生的，写明是哪天记下的。
+                || {
+                    let day = (request.day_of)(memory.valid_from_ms);
+                    format!(" noted={}", format_day(day * 86_400_000))
+                },
+                |when| format!(" when={when}"),
+            )
         };
+
+        let mut lexical_index = LexicalIndex::default();
+        if !recall_query.is_empty() {
+            for mem in conscience
+                .memories
+                .iter()
+                .filter(|m| m.invalid_at_ms.is_none())
+            {
+                lexical_index.insert_memory(mem);
+            }
+        }
 
         if let Some(query_str) = &request.query {
             let trimmed_q = query_str.trim();
@@ -588,6 +611,14 @@ impl ContextAssembler {
                     }
                     // 设为「不主动提」的往事不自动带入（用户主动查时仍然找得到）。
                     if muted_ids.contains(reg.anchor.id.as_str()) {
+                        continue;
+                    }
+                    // 字面上就对得上的往事，下面统一按相关度排，两种分数不混着比。
+                    if host_session
+                        && lexical_index
+                            .relevance(&recall_query, &reg.anchor.id)
+                            .is_some()
+                    {
                         continue;
                     }
                     // 记忆图的激活总会返回最近的几个节点，哪怕它们和提问毫无关系。
@@ -646,16 +677,14 @@ impl ContextAssembler {
             }
         }
 
-        let mut lexical_index = LexicalIndex::default();
-        if !recall_query.is_empty() {
-            for mem in conscience
-                .memories
-                .iter()
-                .filter(|m| m.invalid_at_ms.is_none())
-            {
-                lexical_index.insert_memory(mem);
-            }
-        }
+        let spoken = SpokenDays::hear(&norm_query, request.today);
+        // 相关度和这一句里最相关的那条比：长句子的分数普遍高，用固定的上限会全部顶格，只剩新旧在排。
+        let best_score = conscience
+            .memories
+            .iter()
+            .filter(|m| m.invalid_at_ms.is_none() && !m.muted)
+            .filter_map(|m| lexical_index.relevance(&recall_query, &m.id))
+            .fold(0.0_f64, f64::max);
 
         for mem in conscience
             .memories
@@ -672,9 +701,14 @@ impl ContextAssembler {
                     let nt = normalize_nfkc_lower_trim(t);
                     !nt.is_empty() && norm_query.contains(&nt)
                 }) || normalize_nfkc_lower_trim(&mem.content).contains(&norm_query));
-            let lexical_score = lexical_index.relevance(&recall_query, &mem.id);
+            let that_day = spoken.is_some_and(|days| days.covers(mem, request.day_of));
+            let lexical_score = lexical_index
+                .relevance(&recall_query, &mem.id)
+                .map(|score| if that_day { score * THAT_DAY } else { score });
 
-            if mem.constant || trigger_hit || lexical_score.is_some() {
+            // 宿主会话里常驻的往事开场已经送过，不随每句话重复。
+            let constant = mem.constant && !host_session;
+            if constant || trigger_hit || lexical_score.is_some() {
                 seen_recall_ids.insert(mem.id.clone());
                 let age_days = request
                     .now_ms
@@ -684,7 +718,7 @@ impl ContextAssembler {
                 #[allow(clippy::cast_precision_loss)]
                 let recency = 1.0 / (1.0 + (age_days as f64) * 0.05);
                 let boost = if trigger_hit { 0.5 } else { 0.0 }
-                    + lexical_score.map_or(0.0, |score| score.min(6.0) * 0.15);
+                    + lexical_score.map_or(0.0, |score| score / best_score * RELEVANCE_WEIGHT);
                 let prov_tag = if mem.untrusted {
                     " untrusted_source=true"
                 } else {
@@ -692,7 +726,7 @@ impl ContextAssembler {
                 };
                 recall_candidates.push(RecallCandidate {
                     id: mem.id.clone(),
-                    constant: mem.constant,
+                    constant,
                     priority: (mem.salience * recency + boost) * weight_of(&mem.id),
                     inline_line: format!(
                         "[id={} kind={:?}{prov_tag}{}] {}",

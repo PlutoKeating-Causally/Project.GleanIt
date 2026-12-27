@@ -297,3 +297,15 @@ fn a_long_recording_is_quick() -> Result<(), Box<dyn std::error::Error>> {
     }
     Ok(())
 }
+
+#[test]
+fn digits_inside_an_entry_id_are_not_a_card() {
+    let mut redactor = Redactor::default();
+    let id = "mem-a4111111111111111b2c3d4e5f6a7b8c";
+    assert_eq!(redactor.redact(id), id);
+    assert!(
+        !redactor
+            .redact("card4111111111111111")
+            .contains("4111111111111111")
+    );
+}

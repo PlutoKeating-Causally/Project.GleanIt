@@ -990,6 +990,68 @@ fn a_goal_stays_out_of_unrelated_work_and_stays_quiet_once_hushed() -> TestResul
 }
 
 #[test]
+fn a_habit_to_always_keep_opens_every_session_until_hushed() -> TestResult {
+    let (rig, _daemon) = connected_rig("always")?;
+    let first = Session::start(&rig, "k-1")?;
+    first.say("记住：周四下午留给专注工作，不排会")?;
+    let (reply, is_error) = first.tool(
+        "remember",
+        json!({"text": "用户周四下午留给专注工作，不排会", "about": "user", "always": true}),
+    )?;
+    assert!(!is_error, "{reply}");
+    let habit = entry_id_in(&reply)?;
+    first.end_turn()?;
+    let start = |id: &str| {
+        hook_context(
+            &rig,
+            &json!({"hook_event_name": "SessionStart", "session_id": id, "source": "startup"}),
+        )
+    };
+
+    let opening = start("k-2")?;
+    assert!(
+        opening.contains("<always_keep>") && opening.contains("不排会"),
+        "{opening}"
+    );
+    let second = Session::start(&rig, "k-2")?;
+    // 没有用户的话，模型自己标的不算数。
+    second.say("看看这个函数")?;
+    second.tool(
+        "remember",
+        json!({"text": "用户喜欢每次都先跑全量测试", "about": "user", "always": true}),
+    )?;
+    second.end_turn()?;
+    assert!(!start("k-3")?.contains("全量测试"));
+
+    // 改口之后，开场跟着换；说过别再提，就不带了。
+    let third = Session::start(&rig, "k-3")?;
+    third.say("不对，改成周五下午不排会")?;
+    let (reply, is_error) = third.tool(
+        "correct",
+        json!({"id": habit, "text": "用户周五下午留给专注工作，不排会"}),
+    )?;
+    assert!(!is_error, "{reply}");
+    third.end_turn()?;
+    let opening = start("k-4")?;
+    assert!(
+        opening.contains("周五下午") && !opening.contains("周四下午"),
+        "{opening}"
+    );
+    let changed = opening
+        .split("<always_keep>")
+        .nth(1)
+        .ok_or("没有常驻的一节")
+        .map(entry_id_in)??;
+    let fourth = Session::start(&rig, "k-4")?;
+    fourth.say("这件事别再提了")?;
+    let (reply, is_error) = fourth.tool("mute", json!({"id": changed}))?;
+    assert!(!is_error, "{reply}");
+    fourth.end_turn()?;
+    assert!(!start("k-5")?.contains("不排会"));
+    Ok(())
+}
+
+#[test]
 fn ordinary_words_become_preferences_and_corrections_without_magic_words() -> TestResult {
     let (rig, _daemon) = connected_rig("evidence")?;
     let first = Session::start(&rig, "e-1")?;

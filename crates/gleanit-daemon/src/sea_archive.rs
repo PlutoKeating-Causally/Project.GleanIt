@@ -122,7 +122,7 @@ pub(crate) fn collect_entry_keys<S: MaterializedStore + AtomicPrivateBlobStore>(
 }
 
 fn day(ms: u64) -> String {
-    crate::host_sessions::format_day_utc(ms)
+    crate::host_sessions::day_label(ms)
 }
 
 /// 由良知整理出人读得懂的几份文档。

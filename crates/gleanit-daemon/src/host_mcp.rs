@@ -96,6 +96,10 @@ pub fn tool_descriptors() -> Value {
                         "maxItems": 6,
                         "description": "可选：以后可能会用别的什么词问起它，三到五个短词。"
                     },
+                    "always": {
+                        "type": "boolean",
+                        "description": "用户说的是以后一直要照做的习惯、规矩或禁忌时写 true，例如「先说结论」「提交说明用中文」「周四下午不排会」「对花生过敏」：以后每个会话一开场就带上。目标、经历、近况、某个项目里的决定不写，它们在用得上时才带入。没有用户原话时不起作用。"
+                    },
                     "happens_from": {"type": "string", "description": HAPPENS_FROM},
                     "happens_until": {"type": "string", "description": HAPPENS_UNTIL},
                     "topic": {

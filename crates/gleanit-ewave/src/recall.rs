@@ -14,6 +14,9 @@ use serde::{Deserialize, Serialize};
 use crate::conscience::{Conscience, MemoryEntry};
 use crate::graph::{cmp_f64_desc, cmp_utf16, is_ewave_cjk, normalize_nfkc_lower_trim};
 
+/// 说的正是那几天的事，相关度乘上这么多。
+pub(crate) const THAT_DAY: f64 = 1.5;
+
 /// 不携带内容的拉丁功能词。
 const LATIN_STOP_WORDS: &[&str] = &[
     "about", "agreed", "an", "and", "are", "as", "at", "be", "been", "by", "can", "could", "did",
@@ -515,6 +518,17 @@ pub fn search_memories_as(
     phrasings: &[&str],
     limit: usize,
 ) -> Vec<RecalledMemory> {
+    search_memories_on(conscience, phrasings, limit, None)
+}
+
+/// 问的是哪几天的事时，那几天的排在前面；只说了日子、没说什么事，就给那几天的全部。
+#[must_use]
+pub fn search_memories_on(
+    conscience: &Conscience,
+    phrasings: &[&str],
+    limit: usize,
+    on_day: Option<&dyn Fn(&MemoryEntry) -> bool>,
+) -> Vec<RecalledMemory> {
     let phrasings: Vec<(String, RecallQuery)> = phrasings
         .iter()
         .map(|text| normalize_nfkc_lower_trim(text))
@@ -524,6 +538,7 @@ pub fn search_memories_as(
             (text, query)
         })
         .collect();
+    let only_days = phrasings.iter().all(|(_, query)| query.is_empty());
     let active = || {
         conscience
             .memories
@@ -553,8 +568,12 @@ pub fn search_memories_as(
                     .then(|| lexical.unwrap_or(0.0) + if whole { 2.0 } else { 0.0 })
             })
             .max_by(f64::total_cmp);
-        let Some(best) = best else {
-            continue;
+        let that_day = on_day.is_some_and(|on_day| on_day(memory));
+        let best = match best {
+            Some(best) if that_day => best * THAT_DAY,
+            Some(best) => best,
+            None if that_day && only_days => 0.0,
+            None => continue,
         };
         found.push(RecalledMemory::of(memory, best + memory.salience));
     }

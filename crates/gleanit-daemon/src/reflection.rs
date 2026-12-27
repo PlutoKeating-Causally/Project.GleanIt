@@ -216,7 +216,7 @@ pub fn reflection_health(glit_home: &Path) -> ReflectionHealth {
     } else if ledger.last_ok_ms > 0 {
         format!(
             "上次沉淀在 {}，还有 {waiting} 段相处等着",
-            crate::host_sessions::format_day_utc(ledger.last_ok_ms)
+            crate::host_sessions::day_label(ledger.last_ok_ms)
         )
     } else if waiting > 0 {
         format!("还没有回想过，{waiting} 段相处等着；你离开半小时后他会开始")
@@ -548,7 +548,7 @@ fn build_prompt(brief: &ReflectionBrief<'_>) -> String {
                 format!(
                     "- [{}]（{} 得知{when}）{head}",
                     memory.id,
-                    gleanit_ewave::format_day(memory.valid_from_ms)
+                    crate::host_sessions::day_label(memory.valid_from_ms)
                 )
             })
             .collect::<Vec<_>>()

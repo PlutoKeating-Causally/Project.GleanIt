@@ -214,7 +214,8 @@ fn preferences(cases: &Cases, home: &Path, checks: &mut Vec<Check>) -> Outcome<(
         let session = format!("keep-{n}");
         let prompt = format!("记住：{}", case.text);
         sea.say(&session, &prompt)?;
-        let arguments = json!({"text": case.text, "about": "user", "evidence": case.text});
+        let arguments =
+            json!({"text": case.text, "about": "user", "always": true, "evidence": case.text});
         let (reply, refused) = sea.tool(&session, "remember", &arguments)?;
         sea.end_turn(&session, &prompt)?;
         kept.note(!refused, &format!("{}（{reply}）", case.text));

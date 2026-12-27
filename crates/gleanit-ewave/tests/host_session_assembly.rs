@@ -186,7 +186,7 @@ fn host_session_sends_stable_layers_once_and_nothing_when_nothing_is_relevant() 
 }
 
 #[test]
-fn empty_query_brings_no_memories_except_constant_ones() -> TestResult {
+fn empty_query_brings_no_memories() -> TestResult {
     let conscience = sample(vec![
         memory("mem-a", "去年冬天在成都住过三个月。", &[], false),
         memory("mem-b", "对青霉素过敏。", &[], true),
@@ -195,10 +195,9 @@ fn empty_query_brings_no_memories_except_constant_ones() -> TestResult {
 
     for query in [None, Some("   ")] {
         let ctx = ContextAssembler::assemble(&conscience, &graph, &host_request(query))?;
-        assert_eq!(
-            ctx.inlined_recall_ids,
-            vec![String::from("mem-b")],
-            "问题为空时只带常驻记忆，不能把全部记忆都带上"
+        assert!(
+            ctx.inlined_recall_ids.is_empty(),
+            "常驻的由会话开场另送，其余的没有问题就不带"
         );
         assert!(ctx.spilled_recall_ids.is_empty());
     }
@@ -242,6 +241,45 @@ fn a_natural_question_recalls_memories_that_share_only_some_of_its_words() -> Te
         &host_request(Some("what was the latency budget we agreed for checkout?")),
     )?;
     assert_eq!(en.inlined_recall_ids, vec![String::from("mem-latency")]);
+    Ok(())
+}
+
+#[test]
+fn the_closest_memory_wins_over_newer_ones_and_carries_its_day() -> TestResult {
+    let mut old = memory(
+        "mem-old",
+        "和房东谈妥把租约续到明年六月，租金不涨，押金照旧。",
+        &[],
+        false,
+    );
+    old.valid_from_ms = BASE_MS - 90 * 86_400_000;
+    let mut memories = vec![old];
+    for idx in 0..12 {
+        memories.push(memory(
+            &format!("mem-new-{idx:02}"),
+            &format!("和房东聊了租约里第 {idx} 处小修补。"),
+            &[],
+            false,
+        ));
+    }
+    let conscience = sample(memories)?;
+    let graph = SerpentineGraph::new(GraphOptions::default())?;
+    let ctx = ContextAssembler::assemble(
+        &conscience,
+        &graph,
+        &host_request(Some("和房东谈的租约续到什么时候，租金涨不涨，押金怎么算")),
+    )?;
+    assert_eq!(
+        ctx.inlined_recall_ids.first().map(String::as_str),
+        Some("mem-old"),
+        "{}",
+        ctx.volatile_user_tail
+    );
+    assert!(
+        ctx.volatile_user_tail.contains("noted=2026-08-25"),
+        "{}",
+        ctx.volatile_user_tail
+    );
     Ok(())
 }
 

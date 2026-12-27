@@ -214,6 +214,8 @@ pub(crate) struct Note<'a> {
     /// 同一件事别的说法，换个问法时也找得到。
     pub also: Vec<String>,
     pub happens: Happens,
+    /// 以后每次开场都带上：不看眼下做什么，都要照做的习惯与禁忌。
+    pub always: bool,
 }
 
 const MAX_OTHER_PHRASINGS: usize = 6;
@@ -256,7 +258,7 @@ pub(crate) fn new_entry(
         about: note.about.tags(),
         salience: 0.9,
         evidence_count: 1,
-        constant: false,
+        constant: note.always,
         untrusted: false,
         muted: false,
         pressure_flags: Vec::new(),

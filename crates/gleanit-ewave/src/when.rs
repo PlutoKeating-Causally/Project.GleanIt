@@ -119,9 +119,193 @@ pub fn as_of(conscience: &Conscience, day: u64, local_day: impl Fn(u64) -> u64) 
     then
 }
 
+/// 一句话里说到的日子（日序，两头都算）：「昨天」「上周」「三天前」。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct SpokenDays {
+    from: u64,
+    until: u64,
+}
+
+impl SpokenDays {
+    /// 站在 `today` 这一天，听懂这句话说的是哪几天；没提日子就没有。
+    #[must_use]
+    pub fn hear(text: &str, today: u64) -> Option<Self> {
+        let text = text.to_lowercase();
+        let says = |words: &[&str]| words.iter().any(|word| text.contains(word));
+        let days = |from: u64, until: u64| Some(Self { from, until });
+        let back = |n: u64| today.saturating_sub(n);
+        if let Some((count, unit)) = ago(&text) {
+            // 说得越远越粗：「两周前」前后差几天都算，「两个月前」差半个月。
+            let (length, slack) = match unit {
+                Unit::Day => (1, 0),
+                Unit::Week => (7, 3),
+                Unit::Month => (30, 15),
+            };
+            let middle = back(count.saturating_mul(length));
+            return days(middle.saturating_sub(slack), middle + slack);
+        }
+        if says(&["大前天"]) {
+            return days(back(3), back(3));
+        }
+        if says(&["前天", "前晚", "day before yesterday"]) {
+            return days(back(2), back(2));
+        }
+        if says(&["昨天", "昨晚", "昨日", "yesterday", "last night"]) {
+            return days(back(1), back(1));
+        }
+        // 日序 0 是星期四；一周从星期一算起。
+        let monday = back((today + 3) % 7);
+        if says(&[
+            "上周",
+            "上星期",
+            "上个星期",
+            "上礼拜",
+            "上个礼拜",
+            "last week",
+        ]) {
+            return days(monday.saturating_sub(7), monday.saturating_sub(1));
+        }
+        if says(&["上个月", "上月", "last month"]) {
+            let first = |day: u64| {
+                let date = format_day(day * DAY_MS);
+                parse_day(&format!("{}-01", &date[..7])).map(|ms| ms / DAY_MS)
+            };
+            let end = first(today)?.checked_sub(1)?;
+            return days(first(end)?, end);
+        }
+        if says(&["大后天"]) {
+            return days(today + 3, today + 3);
+        }
+        if says(&["后天", "day after tomorrow"]) {
+            return days(today + 2, today + 2);
+        }
+        if says(&["明天", "明晚", "明日", "tomorrow"]) {
+            return days(today + 1, today + 1);
+        }
+        if says(&[
+            "下周",
+            "下星期",
+            "下个星期",
+            "下礼拜",
+            "下个礼拜",
+            "next week",
+        ]) {
+            return days(monday + 7, monday + 13);
+        }
+        None
+    }
+
+    /// 这件事是不是那几天的：写明了发生日期就看它，没写就看哪天记下的。
+    #[must_use]
+    pub fn covers(&self, memory: &MemoryEntry, day_of: fn(u64) -> u64) -> bool {
+        let day = |ms: u64| ms / DAY_MS;
+        let noted = || day_of(memory.valid_from_ms);
+        let from = memory.happens_from_ms.map_or_else(noted, day);
+        let until = memory.happens_until_ms.map_or(from, day);
+        from <= self.until && until >= self.from
+    }
+}
+
+#[derive(Clone, Copy)]
+enum Unit {
+    Day,
+    Week,
+    Month,
+}
+
+/// 「三天前」「2 周前」「two months ago」里的数和单位。
+fn ago(text: &str) -> Option<(u64, Unit)> {
+    const UNITS: &[(&str, Unit)] = &[
+        ("天前", Unit::Day),
+        ("个星期前", Unit::Week),
+        ("个礼拜前", Unit::Week),
+        ("星期前", Unit::Week),
+        ("周前", Unit::Week),
+        ("个月前", Unit::Month),
+        (" days ago", Unit::Day),
+        (" day ago", Unit::Day),
+        (" weeks ago", Unit::Week),
+        (" week ago", Unit::Week),
+        (" months ago", Unit::Month),
+        (" month ago", Unit::Month),
+    ];
+    const NUMBERS: &[(&str, u64)] = &[
+        ("十", 10),
+        ("一", 1),
+        ("两", 2),
+        ("二", 2),
+        ("三", 3),
+        ("四", 4),
+        ("五", 5),
+        ("六", 6),
+        ("七", 7),
+        ("八", 8),
+        ("九", 9),
+        ("a", 1),
+        ("one", 1),
+        ("two", 2),
+        ("three", 3),
+        ("four", 4),
+        ("five", 5),
+        ("six", 6),
+    ];
+    UNITS.iter().find_map(|(word, unit)| {
+        let before = text[..text.find(word)?].trim_end();
+        let digits = before
+            .rfind(|c: char| !c.is_ascii_digit())
+            .map_or(before, |at| {
+                before[at..].trim_start_matches(|c: char| !c.is_ascii_digit())
+            });
+        let count = digits.parse().ok().or_else(|| {
+            NUMBERS
+                .iter()
+                .find(|(name, _)| {
+                    before.strip_suffix(name).is_some_and(|rest| {
+                        // 「十二天前」不是两天前，"banana days ago" 不是一天前。
+                        !rest.ends_with(|c: char| "一二三四五六七八九十".contains(c))
+                            && !(name.is_ascii()
+                                && rest.ends_with(|c: char| c.is_ascii_alphabetic()))
+                    })
+                })
+                .map(|(_, n)| *n)
+        })?;
+        Some((count, *unit))
+    })
+}
+
 #[cfg(test)]
 mod tests {
-    use super::{DAY_MS, format_day, parse_day, standing};
+    use super::{DAY_MS, SpokenDays, format_day, parse_day, standing};
+
+    #[test]
+    fn spoken_days_are_counted_from_today() -> Result<(), &'static str> {
+        // 2026-12-27 是星期日。
+        let today = parse_day("2026-12-27").ok_or("日期")? / DAY_MS;
+        let heard = |text: &str| {
+            SpokenDays::hear(text, today)
+                .map(|d| (format_day(d.from * DAY_MS), format_day(d.until * DAY_MS)))
+        };
+        let range = |from: &str, until: &str| Some((String::from(from), String::from(until)));
+        for (text, from, until) in [
+            ("昨天评审会决定了什么", "2026-12-26", "2026-12-26"),
+            ("大前天跑步了吗", "2026-12-24", "2026-12-24"),
+            ("前天查到的原因", "2026-12-25", "2026-12-25"),
+            ("上周聊了什么", "2026-12-14", "2026-12-20"),
+            ("上个月花了多少", "2026-11-01", "2026-11-30"),
+            ("三天前的电话", "2026-12-24", "2026-12-24"),
+            ("10 天前的电话", "2026-12-17", "2026-12-17"),
+            ("两周前的电话", "2026-12-10", "2026-12-16"),
+            ("what did I eat two days ago", "2026-12-25", "2026-12-25"),
+            ("明天有什么安排", "2026-12-28", "2026-12-28"),
+            ("下周的会", "2026-12-28", "2027-01-03"),
+        ] {
+            assert_eq!(heard(text), range(from, until), "{text}");
+        }
+        for text in ["", "评审会决定了什么", "十二天前的事", "几天前的事"] {
+            assert_eq!(heard(text), None, "{text}");
+        }
+        Ok(())
+    }
 
     #[test]
     fn days_go_back_and_forth_and_impossible_ones_are_refused() {

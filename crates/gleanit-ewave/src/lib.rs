@@ -45,6 +45,6 @@ pub use graph::{
 };
 pub use recall::{
     LexicalIndex, RecallQuery, RecalledMemory, index_keys, lexical_terms, search_memories,
-    search_memories_as,
+    search_memories_as, search_memories_on,
 };
-pub use when::{as_of, format_day, parse_day, standing};
+pub use when::{SpokenDays, as_of, format_day, parse_day, standing};
