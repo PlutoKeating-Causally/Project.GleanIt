@@ -81,7 +81,7 @@ export class OverviewView extends BaseView<Data> {
           number("self", counts.core_values, "条核心"),
         ),
       ),
-      h("div", { class: "gleanit-frame" }, h("img", { src: "/assets/art/field.webp", alt: "", width: 896, height: 704 })),
+      h("div", { class: "gleanit-frame" }, h("img", { src: "/assets/art/field.webp", alt: "", width: 560, height: 440 })),
     );
   }
 

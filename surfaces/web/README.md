@@ -19,7 +19,7 @@ npm --prefix surfaces/web run build       # → dist/
 npm --prefix surfaces/web run preview     # 构建并起假后台程序：http://127.0.0.1:43117
 ```
 
-- `build`：esbuild 打出 `dist/assets/app.js`；设计系统的 `styles.css` 与 `components/console.css` 连同字体打成 `dist/assets/styles.css` 与 `dist/assets/fonts/*`。墙纸和总览上的画取自 `website/public/art/`，纸纹 `art/grain.webp` 是控制台自己的（半透明，明暗两套都能铺）。`design/brand/gleanit-rounded.svg` 复制为 `dist/assets/favicon.svg`，页头标志与标签页图标共用。产物是纯静态文件，无内联脚本、无内联样式。
+- `build`：esbuild 打出 `dist/assets/app.js`；设计系统的 `styles.css` 与 `components/console.css` 连同字体打成 `dist/assets/styles.css` 与 `dist/assets/fonts/*`。墙纸、总览上的画和纸纹在 `art/`：前两张与官网 `website/public/art/` 是同一张，按控制台显示的大小另存；纸纹半透明，明暗两套都能铺。`design/brand/gleanit-rounded.svg` 复制为 `dist/assets/favicon.svg`，页头标志与标签页图标共用。产物是纯静态文件，无内联脚本、无内联样式。
 - `test:e2e` 的 `e2e/global-setup.ts` 会构建 `dist`，并以临时 `GLEANIT_HOME` 启动**真实**的 `gleanitd`（`target/debug/gleanitd`，或 `GLEANIT_DAEMON_BIN` 指定的二进制；都没有时现场 `cargo build`）。启动不了时测试直接失败，不跳过。
 - `preview` 可加 `-- --scenario fresh` 看刚装好、什么都没有的样子。
 

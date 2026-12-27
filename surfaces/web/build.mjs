@@ -1,5 +1,5 @@
 // 构建：一份脚本、一份样式、字体与几张画。
-// 视觉语言只有一份：样式与字体取自 packages/design-system，墙纸与画取自官网，这里不另存副本。
+// 视觉语言只有一份：样式与字体取自 packages/design-system，这里不另存副本。
 // 产出纯静态资源，无内联脚本、无内联样式、无远程依赖，由 gleanitd 同源托管。
 import { build } from "esbuild";
 import { copyFile, mkdir, readFile, readdir, rm, writeFile } from "node:fs/promises";
@@ -10,7 +10,6 @@ const here = dirname(fileURLToPath(import.meta.url));
 const design = resolve(here, "../../packages/design-system");
 const dist = join(here, "dist");
 const assets = join(dist, "assets");
-const art = resolve(here, "../../website/public/art");
 const target = ["chrome120", "firefox121", "safari17"];
 
 await rm(dist, { recursive: true, force: true });
@@ -88,9 +87,8 @@ await writeFile(join(assets, "styles.css"), withoutMorning + lightPalette + own,
 
 await copyFile(join(here, "theme.js"), join(assets, "theme.js"));
 
-// 墙纸和总览上那幅画与官网是同一张；纸纹是控制台自己的，半透明，明暗两套都能铺。
-for (const name of ["wall-deep.webp", "field.webp"]) await copyFile(join(art, name), join(assets, "art", name));
-await copyFile(join(here, "art/grain.webp"), join(assets, "art/grain.webp"));
+// 墙纸和总览上那幅画与官网是同一张，按控制台显示的大小另存；纸纹半透明，明暗两套都能铺。
+for (const name of ["wall-deep.webp", "field.webp", "grain.webp"]) await copyFile(join(here, "art", name), join(assets, "art", name));
 
 // 字体以 SIL OFL 1.1 分发：许可文本跟着字体走。
 for (const name of await readdir(join(design, "fonts"))) {

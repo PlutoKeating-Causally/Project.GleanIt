@@ -106,17 +106,17 @@ describe("控制台自己不带样式，也不重述数值", () => {
     expect(styles).toEqual([]);
   });
 
-  it("构建从 packages/design-system 取样式与字体，墙纸与画取自官网", () => {
+  it("构建从 packages/design-system 取样式与字体；墙纸与画是官网那两张的小尺寸", () => {
     const build = read(join(WEB, "build.mjs"));
     expect(build).toContain("../../packages/design-system");
     expect(build).toContain('@import "./styles.css"; @import "./components/console.css";');
-    expect(build).toContain("../../website/public/art");
     expect(build).toContain('join(here, "theme.js")');
     expect(build).toContain('".woff2": "file"');
     // 设计系统的入口确实在那里。
     expect(read(join(DESIGN, "styles.css"))).toContain("components/components.css");
     for (const name of ["wall-deep.webp", "field.webp"]) {
-      expect(statSync(resolve(WEB, "../../website/public/art", name)).isFile()).toBe(true);
+      const site = statSync(resolve(WEB, "../../website/public/art", name)).size;
+      expect(statSync(join(WEB, "art", name)).size).toBeLessThan(site / 2);
     }
   });
 

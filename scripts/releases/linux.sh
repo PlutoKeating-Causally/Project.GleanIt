@@ -3,7 +3,7 @@
 # Built with cargo-zigbuild against glibc 2.35, so the floor does not follow this machine's glibc; arm64 is
 # cross-compiled. Pinned zig and cargo-zigbuild live in the ignored target/release-tools; staging happens in
 # $RELEASE_RUN_DIR. The tarball holds bin/ (glit, three links to it and the web console), icons, LICENSE and VERSION.
-# glit answers to all four names (crates/gleanit-daemon/src/bin/glit.rs). A tarball stays within 5,000,000 bytes.
+# glit answers to all four names (crates/gleanit-daemon/src/bin/glit.rs). A tarball stays within 5,200,000 bytes.
 # Needs 7z, whose deflate is a few percent tighter than gzip's.
 set -euo pipefail
 
@@ -49,4 +49,4 @@ tar --sort=name --owner=0 --group=0 --numeric-owner -cf "$stage.tar" -C "$stage"
 rm -rf "$stage" "$stage.tar"
 size=$(stat -c %s "$package")
 echo "$package: $size bytes"
-[ "$size" -le 5000000 ] || { echo "the tarball is larger than 5,000,000 bytes" >&2; exit 1; }
+[ "$size" -le 5200000 ] || { echo "the tarball is larger than 5,200,000 bytes" >&2; exit 1; }

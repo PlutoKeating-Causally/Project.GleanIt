@@ -11,7 +11,7 @@ GleanIt 的安装包用共用发行工具 `@plutokeating/release-kit`（规范 v
 | [`release-kit.json`](../release-kit.json) | 产品 `gleanit`、正式域、源码仓与存档仓、四个平台 `linuxx64` / `linuxarm64`（`tar`，主程序 `glit`，安装脚本 `/install`）、`macos`（`dmg`）、`windows`（`exe`），构建命令、SBOM 登记的锁文件、签名清单公钥 |
 | [`release.json`](../release.json) | 本次发行：版本、`versionCode`（主×10000+次×100+修订）、日期与说明。不写包的大小与摘要 |
 | [`scripts/releases/check.mjs`](../scripts/releases/check.mjs) | 发版前核对：版本等于 `Cargo.toml` 的 workspace 版本；`versionCode` 符合规则；`scripts/install.sh`、`crates/gleanit-install` 与 `release-kit.json` 的公钥相同 |
-| [`scripts/releases/linux.sh`](../scripts/releases/linux.sh) | 一个架构的构建：cargo-zigbuild 以 glibc 2.35 为下限构建 `glit`（arm64 交叉编译），`gleanitd`、`gleanit-sandbox-exec`、`gleanit-tray` 是指向它的链接，连同网页控制台、图标、`LICENSE` 与 `VERSION` 打成 `gleanit-<版本>-linux-<架构>.tar.gz`。用 `7z` 压缩，超过 5,000,000 字节就停下。固定版本的 zig 与 cargo-zigbuild 装在被忽略的 `target/release-tools` |
+| [`scripts/releases/linux.sh`](../scripts/releases/linux.sh) | 一个架构的构建：cargo-zigbuild 以 glibc 2.35 为下限构建 `glit`（arm64 交叉编译），`gleanitd`、`gleanit-sandbox-exec`、`gleanit-tray` 是指向它的链接，连同网页控制台、图标、`LICENSE` 与 `VERSION` 打成 `gleanit-<版本>-linux-<架构>.tar.gz`。用 `7z` 压缩，超过 5,200,000 字节就停下。固定版本的 zig 与 cargo-zigbuild 装在被忽略的 `target/release-tools` |
 | [`scripts/releases/windows.sh`](../scripts/releases/windows.sh) | Windows 安装包：`glit` 与窗口在本机用 mingw-w64 交叉编译，`gleanitd.exe` 只负责不带黑框地启动 `glit`；窗口超过 1.5 MB 就停下，固定版本的 Inno Setup（核对摘要）在 wine 里封包，超过 13,000,000 字节就停下 |
 | [`surfaces/macos/build.sh`](../surfaces/macos/build.sh) | macOS 磁盘映像：在 Mac 构建机上编译 arm64 与 x86_64，合成 `GleanIt.app`，映像超过 10,000,000 字节就停下 |
 
