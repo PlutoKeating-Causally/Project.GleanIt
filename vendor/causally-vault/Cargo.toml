@@ -1,0 +1,37 @@
+[package]
+name = "causally-vault"
+version = "1.0.0-rc.1"
+edition = "2024"
+rust-version = "1.90"
+description = "causally.vault.v1 的 Rust 实现"
+license = "LicenseRef-MITNC-1.0"
+publish = false
+
+[lib]
+name = "causally_vault"
+
+[dependencies]
+aes-gcm = { version = "=0.11.1", default-features = false, features = ["aes", "alloc", "zeroize"] }
+base64ct = { version = "=1.8.3", features = ["alloc"] }
+getrandom = { version = "=0.4.4", features = ["sys_rng"] }
+hkdf = "=0.13.0"
+hmac = { version = "=0.13.0", features = ["zeroize"] }
+hpke = { version = "=0.15.3", default-features = false, features = ["alloc", "aes", "nistp"] }
+p256 = { version = "=0.14.0", default-features = false, features = ["arithmetic", "ecdh"] }
+rand_core = "=0.10.1"
+# float_roundtrip：小数要按最近的双精度读，JCS 才与别的实现逐字节相同
+serde = { version = "=1.0.230", features = ["derive"] }
+serde_json = { version = "=1.0.157", features = ["float_roundtrip"] }
+serde_json_canonicalizer = "=0.3.2"
+sha2 = { version = "=0.11.3", default-features = false, features = ["zeroize"] }
+subtle = { version = "=2.6.1", default-features = false }
+zeroize = { version = "=1.9.2", features = ["derive"] }
+
+[dev-dependencies]
+serde_json = { version = "=1.0.157", features = ["float_roundtrip", "raw_value"] }
+hpke = { version = "=0.15.3", default-features = false, features = ["alloc", "aes", "nistp", "chacha"] }
+
+[lints.rust]
+unsafe_code = "deny"
+missing_debug_implementations = "allow"
+
