@@ -30,10 +30,12 @@ cp LICENSE "$app/Contents/Resources/LICENSE"
 
 icons=$stage/gleanit.iconset
 mkdir -p "$icons"
-for size in 16 32 128 256 512; do
-  source=$(find "surfaces/linux/resources/icons/hicolor/${size}x$size" -name '*.png' | head -1)
-  cp "$source" "$icons/icon_${size}x$size.png"
+png() { echo "surfaces/linux/resources/icons/hicolor/$1x$1/apps/org.gleanit.Desktop.png"; }
+for size in 16 32 128 256; do
+  cp "$(png "$size")" "$icons/icon_${size}x$size.png"
+  cp "$(png $((size * 2)))" "$icons/icon_${size}x$size@2x.png"
 done
+cp "$(png 512)" "$icons/icon_512x512.png"
 iconutil -c icns -o "$app/Contents/Resources/gleanit.icns" "$icons"
 rm -rf "$icons"
 

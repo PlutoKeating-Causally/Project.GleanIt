@@ -72,9 +72,7 @@ writeFileSync(site("icon-maskable-512.png"), (await render("gleanit-adaptive.svg
 copyFileSync(join(here, "gleanit-rounded.svg"), site("favicon.svg"));
 copyFileSync(join(here, "gleanit-rounded.svg"), join(root, "surfaces/linux/resources/org.gleanit.Desktop.svg"));
 
-writeFileSync(tray("gleanit-32.png"), app[32].png);
-writeFileSync(tray("gleanit-64.png"), app[64].png);
-writeFileSync(tray("gleanit-64.rgba"), app[64].rgba);
+for (const size of [24, 32, 48, 64]) writeFileSync(tray(`gleanit-${size}.rgba`), app[size].rgba);
 writeFileSync(
   tray("gleanit.ico"),
   ico([16, 20, 24, 32, 40, 48, 64, 256].map((size) => ({ size, png: app[size].png }))),

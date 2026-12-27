@@ -34,9 +34,9 @@ fn items(online: bool) -> [(String, Option<TrayAction>, bool); 7] {
     let item = |label: &str, action, enabled| (label.to_owned(), Some(action), enabled);
     let line = || (String::new(), None, true);
     [
-        item(&status_text(online), TrayAction::OpenGovernance, false),
+        item(&status_text(online), TrayAction::OpenConsole, false),
         line(),
-        item("打开管理页", TrayAction::OpenGovernance, true),
+        item("打开控制台", TrayAction::OpenConsole, true),
         item("启动后台程序", TrayAction::StartDaemon, !online),
         item("停止后台程序", TrayAction::StopDaemon, online),
         line(),
@@ -61,17 +61,32 @@ fn item_properties(online: bool, id: i32) -> Vec<(&'static str, Value)> {
     }
 }
 
+/// 面板按自己的大小挑一档；资源是 RGBA，`StatusNotifierItem` 需要 ARGB32。
+const ICONS: [(i32, &[u8]); 4] = [
+    (24, include_bytes!("../resources/gleanit-24.rgba")),
+    (32, include_bytes!("../resources/gleanit-32.rgba")),
+    (48, include_bytes!("../resources/gleanit-48.rgba")),
+    (64, include_bytes!("../resources/gleanit-64.rgba")),
+];
+
 fn icon() -> Value {
-    // 资源是 RGBA；StatusNotifierItem 需要 ARGB32。
-    let rgba: &[u8] = include_bytes!("../resources/gleanit-64.rgba");
-    let argb = rgba
-        .as_chunks::<4>()
-        .0
+    let pictures = ICONS
         .iter()
-        .flat_map(|pixel| [pixel[3], pixel[0], pixel[1], pixel[2]])
+        .map(|(size, rgba)| {
+            let argb = rgba
+                .as_chunks::<4>()
+                .0
+                .iter()
+                .flat_map(|pixel| [pixel[3], pixel[0], pixel[1], pixel[2]])
+                .collect();
+            Value::Struct(vec![
+                Value::I32(*size),
+                Value::I32(*size),
+                Value::Bytes(argb),
+            ])
+        })
         .collect();
-    let picture = Value::Struct(vec![Value::I32(64), Value::I32(64), Value::Bytes(argb)]);
-    Value::Array(String::from("(iiay)"), vec![picture])
+    Value::Array(String::from("(iiay)"), pictures)
 }
 
 fn no_icon() -> Value {
@@ -101,7 +116,8 @@ fn item_status(online: bool) -> Vec<(&'static str, Value)> {
         ("Title", Value::str(status)),
         ("Status", Value::str("Active")),
         ("WindowId", Value::I32(0)),
-        ("IconName", Value::str("gleanit")),
+        // 名字留空：GNOME 见到名字就只按名字找，图标主题里没有时画成三个点，不看像素图。
+        ("IconName", Value::str("")),
         ("IconPixmap", icon()),
         ("ToolTip", Value::Struct(tip)),
         ("ItemIsMenu", Value::Bool(false)),
@@ -356,6 +372,16 @@ mod tests {
             ..Message::default()
         };
         respond(&message, true, 1)
+    }
+
+    #[test]
+    fn the_icon_comes_from_pixels_in_every_size() {
+        for (size, rgba) in ICONS {
+            assert_eq!(usize::try_from(size * size * 4), Ok(rgba.len()));
+            assert!(rgba.iter().skip(3).step_by(4).any(|alpha| *alpha == 255));
+        }
+        assert!(item_status(true).contains(&("IconName", Value::str(""))));
+        assert!(item_status(true).contains(&("IconPixmap", icon())));
     }
 
     #[test]

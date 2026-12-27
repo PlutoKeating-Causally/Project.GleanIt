@@ -102,7 +102,6 @@ pub fn start(title: &str, callbacks: TrayCallbacks) -> TrayHandle {
         id: String::from("gleanit-desktop"),
         title: title.to_owned(),
         status: String::from("Active"),
-        icon_name: String::from("org.gleanit.Desktop"),
         menu,
         callbacks: std::sync::Arc::new(callbacks),
     };
@@ -140,12 +139,31 @@ fn unsupported(status: TrayStatus) -> TrayHandle {
     }
 }
 
+/// 与随包托盘同一套像素图，由 `design/brand/build-icons.mjs` 生成。
+const ICONS: [(i32, &[u8]); 4] = [
+    (
+        24,
+        include_bytes!("../../../crates/gleanit-tray/resources/gleanit-24.rgba"),
+    ),
+    (
+        32,
+        include_bytes!("../../../crates/gleanit-tray/resources/gleanit-32.rgba"),
+    ),
+    (
+        48,
+        include_bytes!("../../../crates/gleanit-tray/resources/gleanit-48.rgba"),
+    ),
+    (
+        64,
+        include_bytes!("../../../crates/gleanit-tray/resources/gleanit-64.rgba"),
+    ),
+];
+
 /// StatusNotifierItem 的最小可用实现（只暴露宿主真正会查询的属性）。
 struct StatusNotifierItem {
     id: String,
     title: String,
     status: String,
-    icon_name: String,
     menu: OwnedObjectPath,
     callbacks: std::sync::Arc<TrayCallbacks>,
 }
@@ -177,9 +195,26 @@ impl StatusNotifierItem {
         0
     }
 
+    /// 名字留空：GNOME 见到名字就只按名字找，图标主题里没有时画成三个点。
     #[zbus(property)]
     fn icon_name(&self) -> &str {
-        &self.icon_name
+        ""
+    }
+
+    #[zbus(property)]
+    fn icon_pixmap(&self) -> Vec<(i32, i32, Vec<u8>)> {
+        ICONS
+            .iter()
+            .map(|(size, rgba)| {
+                let argb = rgba
+                    .as_chunks::<4>()
+                    .0
+                    .iter()
+                    .flat_map(|pixel| [pixel[3], pixel[0], pixel[1], pixel[2]])
+                    .collect();
+                (*size, *size, argb)
+            })
+            .collect()
     }
 
     #[zbus(property)]
