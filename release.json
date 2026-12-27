@@ -1,50 +1,42 @@
 {
   "_note": "发行声明（release-kit 规范 §3，平台、文件名与包身份见 release-kit.json）：version 等于 Cargo.toml 的 workspace 版本，versionCode 为 主×10000+次×100+修订（scripts/releases/check.mjs 核对）；包的大小与摘要只在封存批次里。",
   "linuxx64": {
-    "version": "4.4.1",
-    "versionCode": 40401,
+    "version": "4.4.2",
+    "versionCode": 40402,
     "minSupportedCode": 20304,
     "date": "2026-12-27",
     "notes": [
-      "在「工具」里点一下就接上 JellIt 和 SayIt，看到什么、停用、断开都在那里。",
-      "上次送去整理的样子随时看得到：认得出你的部分已经抹掉。",
-      "安装包小了八成，macOS 和 Windows 也有了安装包。"
+      "修好「接你的产品」：登录以后就能接上 JellIt 和 SayIt。4.4.1 里登录完仍写着登录失效，接不上。"
     ],
     "minGlibc": "2.35"
   },
   "linuxarm64": {
-    "version": "4.4.1",
-    "versionCode": 40401,
+    "version": "4.4.2",
+    "versionCode": 40402,
     "minSupportedCode": 20304,
     "date": "2026-12-27",
     "notes": [
-      "在「工具」里点一下就接上 JellIt 和 SayIt，看到什么、停用、断开都在那里。",
-      "上次送去整理的样子随时看得到：认得出你的部分已经抹掉。",
-      "安装包小了八成，macOS 和 Windows 也有了安装包。"
+      "修好「接你的产品」：登录以后就能接上 JellIt 和 SayIt。4.4.1 里登录完仍写着登录失效，接不上。"
     ],
     "minGlibc": "2.35"
   },
   "macos": {
-    "version": "4.4.1",
-    "versionCode": 40401,
+    "version": "4.4.2",
+    "versionCode": 40402,
     "minSupportedCode": 40401,
     "date": "2026-12-27",
     "notes": [
-      "macOS 的第一个安装包。",
-      "在「工具」里点一下就接上 JellIt 和 SayIt，看到什么、停用、断开都在那里。",
-      "上次送去整理的样子随时看得到：认得出你的部分已经抹掉。"
+      "修好「接你的产品」：登录以后就能接上 JellIt 和 SayIt。4.4.1 里登录完仍写着登录失效，接不上。"
     ],
     "minMacos": "14"
   },
   "windows": {
-    "version": "4.4.1",
-    "versionCode": 40401,
+    "version": "4.4.2",
+    "versionCode": 40402,
     "minSupportedCode": 40401,
     "date": "2026-12-27",
     "notes": [
-      "Windows 的第一个安装包。",
-      "在「工具」里点一下就接上 JellIt 和 SayIt，看到什么、停用、断开都在那里。",
-      "上次送去整理的样子随时看得到：认得出你的部分已经抹掉。"
+      "修好「接你的产品」：登录以后就能接上 JellIt 和 SayIt。4.4.1 里登录完仍写着登录失效，接不上。"
     ],
     "minWindows": "10"
   }
