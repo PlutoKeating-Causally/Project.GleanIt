@@ -1699,6 +1699,18 @@ dependencies = [
 ]
 
 [[package]]
+name = "gleanit-window"
+version = "4.4.0"
+dependencies = [
+ "gleanit-types",
+ "serde",
+ "serde_json",
+ "windows",
+ "windows-core",
+ "windows-numerics",
+]
+
+[[package]]
 name = "glib"
 version = "0.22.11"
 source = "registry+https://github.com/rust-lang/crates.io-index"

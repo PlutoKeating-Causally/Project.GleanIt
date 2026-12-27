@@ -14,7 +14,7 @@ GleanIt 属于 eWave 产品系列：读取 SayIt 的授权结构记录与 JellIt
 |---|---|
 | `crates/` | Rust 工作区：内核、密码学、签名记录、eWave 记忆、设备间直连、沙箱、后台程序与 `glit` |
 | `packages/` | 设计系统与编程工具插件（Claude Code / Codex / OpenCode / dsh） |
-| `surfaces/` | 管理页：`web`（随包发布）、`linux`（GTK4）、`macos`（SwiftUI）、`windows`（WinUI 3） |
+| `surfaces/` | 管理页：`web`（随包发布）、`linux`（GTK4）、`macos`（SwiftUI）、`windows`（Win32 与 Direct2D） |
 | `services/` | `gleanit-api`：账号、设备名册、会合、STUN 清单与安装包下载 |
 | `website/` | 官网与安装脚本入口 |
 | `spec/` | 规范总文、各份规范、向量与一致性检查，治理见 `docs/GOVERNANCE.md` |
@@ -52,7 +52,7 @@ GleanIt 属于 eWave 产品系列：读取 SayIt 的授权结构记录与 JellIt
 - 命名：项目 `GleanIt`，仓库 `Project.GleanIt`，crate 与包前缀 `gleanit-*`，家目录变量 `GLEANIT_HOME`。只有命令行简写为 `glit`。
 - 密码学域标签、历史签名与规范向量保留原字节，改了旧记录就验不过。
 - 不保留旧命令、旧目录和旧接口。决定放弃的东西直接删，历史在 Git 里。
-- Rust：edition 2024，业务 crate 一律 `#![forbid(unsafe_code)]`（只有 C 接口 `gleanit-redact-c` 例外），禁 `unwrap` / `expect` / `panic` / `todo`。TypeScript：`strict`、`noUncheckedIndexedAccess`，不用裸 `any`。Swift 6 严格并发；C# 开 `Nullable` 与 `TreatWarningsAsErrors`。界面用各平台原生控件，不用网页套壳。
+- Rust：edition 2024，业务 crate 一律 `#![forbid(unsafe_code)]`（只有 C 接口 `gleanit-redact-c` 与直接调用系统接口的 `gleanit-window` 例外，每一处写明为什么安全），禁 `unwrap` / `expect` / `panic` / `todo`。TypeScript：`strict`、`noUncheckedIndexedAccess`，不用裸 `any`。Swift 6 严格并发。界面用各平台原生接口，不用网页套壳。
 - 同一个家目录只由一个 `gleanitd` 打开，其它程序经本地接口访问。
 - 自有代码采用 [MITNC-1.0](LICENSE)，不得引入 GPL / AGPL 依赖；`libadwaita` 必须动态链接。
 - 仓库里没有密钥、真实记忆、设备标识和私有地址，测试只用合成数据。

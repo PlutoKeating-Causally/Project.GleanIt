@@ -12,7 +12,7 @@ GleanIt 的安装包用共用发行工具 `@plutokeating/release-kit`（规范 v
 | [`release.json`](../release.json) | 本次发行：版本、`versionCode`（主×10000+次×100+修订）、日期与说明。不写包的大小与摘要 |
 | [`scripts/releases/check.mjs`](../scripts/releases/check.mjs) | 发版前核对：版本等于 `Cargo.toml` 的 workspace 版本；`versionCode` 符合规则；`scripts/install.sh`、`crates/gleanit-install` 与 `release-kit.json` 的公钥相同 |
 | [`scripts/releases/linux.sh`](../scripts/releases/linux.sh) | 一个架构的构建：cargo-zigbuild 以 glibc 2.35 为下限构建四个程序（arm64 交叉编译），连同 网页管理页、图标、`LICENSE` 与 `VERSION` 打成 `gleanit-<版本>-linux-<架构>.tar.gz`。固定版本的 zig 与 cargo-zigbuild 装在被忽略的 `target/release-tools` |
-| [`scripts/releases/windows.sh`](../scripts/releases/windows.sh) | Windows 安装包：窗口程序在 Windows 构建机上测试并构建（[`surfaces/windows/build.ps1`](../surfaces/windows/build.ps1)），四个程序在本机用 mingw-w64 交叉编译，固定版本的 Inno Setup（核对摘要）在 wine 里封包 |
+| [`scripts/releases/windows.sh`](../scripts/releases/windows.sh) | Windows 安装包：四个程序与窗口在本机用 mingw-w64 交叉编译，窗口超过 1.5 MB 就停下，固定版本的 Inno Setup（核对摘要）在 wine 里封包 |
 | [`surfaces/macos/build.sh`](../surfaces/macos/build.sh) | macOS 磁盘映像：在 Mac 构建机上编译 arm64 与 x86_64，合成 `GleanIt.app` |
 | [`scripts/releases/check-standing-keys.mjs`](../scripts/releases/check-standing-keys.mjs) | 发版前核对：[`spec/standing-keys.json`](../spec/standing-keys.json) 里从本季起四季都有每个工具的评分公钥。装好的程序只认自己带着的公钥 |
 
@@ -29,7 +29,7 @@ GleanIt 的安装包用共用发行工具 `@plutokeating/release-kit`（规范 v
 
 ## 3. 发版
 
-在与标签一致的干净 checkout 上、仓库根执行（`npm ci` 装好 release-kit）。需要 `bw`、`gh`、Rust 工具链（`rust-toolchain.toml`）、Node、Docker（验收），mingw-w64、wine、`7z`、`wrestool`（icoutils），以及发行机器上 `~/.config/release-kit/builders.json` 的 `linux` 镜像、`macos.ssh`（Xcode、rustup）与 `windows.ssh`（PowerShell 7、.NET 9 SDK）。
+在与标签一致的干净 checkout 上、仓库根执行（`npm ci` 装好 release-kit）。需要 `bw`、`gh`、Rust 工具链（`rust-toolchain.toml`）、Node、Docker（验收），mingw-w64、wine、`7z`、`wrestool`（icoutils），以及发行机器上 `~/.config/release-kit/builders.json` 的 `linux` 镜像与 `macos.ssh`（Xcode、rustup）。
 
 1. 改 `Cargo.toml` 的 workspace 版本（及 `Cargo.lock` 里的本仓库 crate）、`release.json`、`CHANGELOG.md`，提交，在该提交打标签 `gleanit-<版本>`；`gleanit-api` 有改动时先部署。
 2. `npx release-kit release --dry-run`：不取密钥、不构建，校验配置与声明、运行检查、用一次性密钥演练签名与封存。四个包已经构建好时加 `--from <放包的目录>`，连包的身份、版本与架构一起核对。

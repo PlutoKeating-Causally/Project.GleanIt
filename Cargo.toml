@@ -17,6 +17,7 @@ members = [
     "crates/gleanit-tray",
     "crates/gleanit-sandbox-mxc",
     "surfaces/linux",
+    "surfaces/windows",
 ]
 
 [workspace.package]

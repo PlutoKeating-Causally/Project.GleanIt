@@ -21,11 +21,25 @@ pub fn status_text(online: bool) -> String {
     }
 }
 
-/// 托盘和 `glit` 同目录：安装后的 `current/bin` 或 Velopack 的 `current`。
+/// 托盘和 `glit` 装在同一个 `bin` 里。
 pub fn sibling_glit() -> Result<PathBuf, String> {
     let exe = std::env::current_exe().map_err(|e| format!("无法确定托盘路径: {e}"))?;
     let dir = exe.parent().ok_or_else(|| String::from("托盘没有父目录"))?;
     Ok(dir.join(if cfg!(windows) { "glit.exe" } else { "glit" }))
+}
+
+/// 安装包把窗口放在 `bin` 旁边的 `window`。它只开一个，已经开着就回到前面。
+#[cfg(windows)]
+pub fn open_window(glit: &Path) -> Result<(), String> {
+    let root = glit
+        .parent()
+        .and_then(Path::parent)
+        .ok_or_else(|| String::from("glit 没有上级目录"))?;
+    let window = root.join("window").join("GleanIt.App.exe");
+    Command::new(&window)
+        .spawn()
+        .map(|_| ())
+        .map_err(|e| format!("无法运行 {}: {e}", window.display()))
 }
 
 pub fn run_glit(glit: &Path, args: &[&str]) -> Result<(), String> {

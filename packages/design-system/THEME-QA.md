@@ -13,7 +13,7 @@
 | 下载 `/download`、`/en/download`、不存在的地址 | 验证下载入口、资源加载失败时的文字、404 返回；不把静态页面渲染当成正式下载成功 | 未验 |
 | 本机 `glit open` 的 `/#/devices`、其余导航页 | 阻断所有非 loopback 请求（含字体）并刷新；打开设备出处，打开并取消撤销对话框；无守护进程时检查错误与禁用态，外观仍可切换。确认与官网偏好独立 | Task 4 自动：47/47 Chromium；静态/auth/`sea_*` allowlist 与四种网络 API 自检通过 |
 | Linux GTK 桌面与 GTK 托盘菜单 | 切主题、查看设备、窄窗导航、打开并取消对话框；隐藏窗口后打开托盘菜单并唤回，核对前景、背景及原选择 | Task 4 自动：Xvfb 双主题状态契约与托盘生命周期通过；可见会话仍未验 |
-| Windows WinUI 外壳 | Narrator 读出复选框名称与状态，键盘切换、关闭并重新打开；运行「打开本机治理面」，核对成功/无 `glit` 提示；另查系统高对比模式 | 未验实机 |
+| Windows 窗口 | Narrator 读出按钮名称，键盘切换深浅色、关闭并重新打开；运行「打开管理页」，核对成功/无 `glit` 提示；另查系统高对比模式 | 未验实机 |
 | macOS SwiftUI 外壳 | VoiceOver 读出 Toggle 名称与状态，切换、退出并重新打开；运行「打开本机治理面」，检查按钮和结果文字 | 未验实机 |
 
 普通正文（含提示、占位符）实测对比度 ≥4.5:1；检查键盘可见焦点、减少动态效果与 320 CSS px 横向溢出。用同源两个标签页检查显式选择传播。Web 色彩、文字、开关状态与截图均要核对，不能只看 `data-theme`。Linux/Windows 独立系统托盘菜单由桌面面板 / Win32 绘制，单列系统集成走查，不宣称可强制换肤。iOS/Android 无现有客户端，不计入覆盖。
@@ -28,4 +28,4 @@
 xvfb-run -a cargo test -p gleanit-desktop
 ```
 
-Web 治理面的 `e2e/theme.spec.ts` 记录两种外观的设备页截图并拦截公网请求；`real-daemon.spec.ts` 核对真实守护进程的资源与握手。官网须另起本地静态服务打开 `website/pages-build/client`，再按表实测复制。WinUI 需 Windows + Visual Studio Appx/PRI 构建任务；SwiftUI 需 macOS 14+。不以 Linux 的静态检查替代两平台运行。
+Web 治理面的 `e2e/theme.spec.ts` 记录两种外观的设备页截图并拦截公网请求；`real-daemon.spec.ts` 核对真实守护进程的资源与握手。官网须另起本地静态服务打开 `website/pages-build/client`，再按表实测复制。Windows 窗口在 Linux 上交叉编译，要在 Windows 上看；SwiftUI 需 macOS 14+。不以 Linux 的静态检查替代两平台运行。

@@ -5,7 +5,9 @@ use native_windows_derive::NwgUi;
 use native_windows_gui as nwg;
 use nwg::NativeUi as _;
 
-use gleanit_tray::model::{TrayAction, daemon_online, perform, sibling_glit, status_text};
+use gleanit_tray::model::{
+    TrayAction, daemon_online, open_window, perform, sibling_glit, status_text,
+};
 
 /// 原生 Win32 托盘：消息窗口接收鼠标事件，菜单由 Windows 自己绘制。
 #[derive(Default, NwgUi)]
@@ -28,6 +30,10 @@ pub struct WindowsTray {
     #[nwg_control(parent: menu, text: "后台程序状态见图标提示", disabled: true)]
     status_item: nwg::MenuItem,
 
+    #[nwg_control(parent: menu, text: "打开窗口")]
+    #[nwg_events(OnMenuItemSelected: [WindowsTray::show_window])]
+    window_item: nwg::MenuItem,
+
     #[nwg_control(parent: menu, text: "打开管理页")]
     #[nwg_events(OnMenuItemSelected: [WindowsTray::open])]
     open_item: nwg::MenuItem,
@@ -48,6 +54,10 @@ pub struct WindowsTray {
 impl WindowsTray {
     fn open(&self) {
         let _ = perform(TrayAction::OpenGovernance, self.glit.borrow().as_path());
+    }
+
+    fn show_window(&self) {
+        let _ = open_window(self.glit.borrow().as_path());
     }
 
     fn start(&self) {
