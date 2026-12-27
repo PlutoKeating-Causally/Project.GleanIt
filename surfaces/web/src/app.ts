@@ -1,12 +1,10 @@
-// 控制台的骨架：三栏，各有固定职责，从不互换。
-//   左：导航——八页的入口，每个入口旁可以有一个信号点；上方是守护进程联系不上时的那一行。
-//   中：正文——当前页。
-//   右：出处——当前选中条目的来历；没有选中时是这一页的一句话说明。
+// 控制台的骨架：墙纸上一条页头——标志、五个标签、明暗开关；下面是当前这一页。
+// 守护进程联系不上时，页头上方多一行说明。
 // 这里没有任何地方可以输入一句话发给他：想和他聊天，去编程工具里。
 import { DaemonUnreachable, type SeaApi } from "./api/client.js";
 import type { SeaOverview } from "./api/types.js";
 import { ProvenancePane, type Provenance } from "./shell/provenance.js";
-import { hrefFor, OVERVIEW, PAGES, parseRoute, type Route, type ViewKey } from "./shell/routes.js";
+import { hrefFor, OVERVIEW, parseRoute, TABS, tabOf, type Route, type TabKey, type ViewKey } from "./shell/routes.js";
 import { Announcer } from "./ui/announcer.js";
 import { confirmDialog, type ConfirmRequest } from "./ui/dialog.js";
 import { h, onRovingKey, type Child } from "./ui/dom.js";
@@ -14,15 +12,19 @@ import { command, stateWord } from "./ui/marks.js";
 import type { FeedbackOptions } from "./ui/feedback.js";
 import { describeError } from "./ui/situation.js";
 import { AuditView } from "./views/audit.js";
-import { BaselineView } from "./views/baseline.js";
 import type { View, ViewContext, WriteControl } from "./views/base.js";
+import { ChangesView } from "./views/changes.js";
 import { DevicesView } from "./views/devices.js";
 import { HostsView } from "./views/hosts.js";
 import { MemoriesView } from "./views/memories.js";
 import { OverviewView } from "./views/overview.js";
+import { ProductsView } from "./views/products.js";
 import { SelfView } from "./views/self.js";
+import { SettingsView } from "./views/settings.js";
+import { SourcesView } from "./views/sources.js";
 import { UsView } from "./views/us.js";
 import { UserView } from "./views/user.js";
+import { WaysView } from "./views/ways.js";
 
 export type Connection = "connecting" | "online" | "unreachable";
 
@@ -36,6 +38,22 @@ export interface AppOptions {
   /** 联系不上时隔多久自动再试一次。 */
   retryMs?: number;
 }
+
+const VIEWS: Record<ViewKey, new (ctx: ViewContext) => View> = {
+  overview: OverviewView,
+  memories: MemoriesView,
+  user: UserView,
+  us: UsView,
+  audit: AuditView,
+  self: SelfView,
+  changes: ChangesView,
+  ways: WaysView,
+  hosts: HostsView,
+  products: ProductsView,
+  sources: SourcesView,
+  devices: DevicesView,
+  settings: SettingsView,
+};
 
 const DEFAULT_RETRY_MS = 4000;
 const TITLE = "GleanIt";
@@ -69,12 +87,12 @@ interface NavSignal {
   text: string;
 }
 
-/** 导航上的信号词：只表示「这一页有事在等你」，所以只有琥珀色；不用圆点。 */
+/** 入口旁的信号词：只表示「这一页有事在等你」，所以只有一种颜色；不用圆点。 */
 export function navSignals(overview: SeaOverview | null): Partial<Record<ViewKey, NavSignal>> {
   if (!overview) return {};
   const signals: Partial<Record<ViewKey, NavSignal>> = {};
   if (overview.pending.disclosures > 0) {
-    signals.self = {
+    signals.changes = {
       word: `${overview.pending.disclosures} 处`,
       text: `${overview.pending.disclosures} 处变化等你看`,
     };
@@ -97,7 +115,7 @@ export class ConsoleApp {
   readonly #provenance: ProvenancePane;
   readonly #status: HTMLElement;
   readonly #brand: HTMLAnchorElement;
-  readonly #navList: HTMLElement;
+  readonly #tabs: HTMLElement;
   readonly #main: HTMLElement;
   readonly #ctx: ViewContext;
 
@@ -107,7 +125,6 @@ export class ConsoleApp {
   #route: Route = { info: OVERVIEW, param: null };
   #current: View | null = null;
   #retryTimer: ReturnType<typeof setTimeout> | null = null;
-  #unlight: (() => void) | null = null;
   #disposed = false;
   readonly #onHashChange = (): void => void this.#navigate(true);
   readonly #onViewport = (): void => this.#provenance.place();
@@ -135,17 +152,14 @@ export class ConsoleApp {
       h("span", { class: "gleanit-wordmark" }, h("span", { class: "gleanit-wordmark-accent" }, "Glean"), "It"),
       h("span", { class: "gleanit-sr-only" }, "总览"),
     );
-    this.#navList = h("ul", { class: "gleanit-app-nav-list" });
+    this.#tabs = h("ul", { class: "gleanit-tabs-list" });
     this.#main = h("main", { class: "gleanit-app-main", id: "sea-main", tabindex: "-1" });
-    this.#provenance = new ProvenancePane(this.#narrow, (element) => {
-      if (element.previousElementSibling !== this.#main) this.#main.after(element);
-    });
+    this.#provenance = new ProvenancePane(this.#narrow);
 
     this.#ctx = {
       api: this.#api,
       now: this.#now,
       narrow: this.#narrow,
-      writable: () => this.#connection === "online",
       guard: (control, blocked = false) => this.#guard(control, blocked),
       provenance: (content: Provenance, anchor: HTMLElement | null = null) =>
         this.#provenance.show(content, anchor),
@@ -162,7 +176,6 @@ export class ConsoleApp {
         ),
       loadOverview: () => this.#loadOverview(),
       overviewChanged: () => void this.#loadOverview().catch(() => undefined),
-      relight: () => this.#relight(),
       feedback: options.feedback ?? {},
     };
   }
@@ -178,8 +191,8 @@ export class ConsoleApp {
       "button",
       {
         type: "button",
-        class: "gleanit-theme-choice gleanit-btn-text",
-        "aria-label": "晨光主题",
+        class: "gleanit-theme-choice",
+        "aria-label": "浅色",
         "aria-pressed": morning,
         "data-role": "theme-toggle",
         "data-gleanit-theme": "",
@@ -190,22 +203,17 @@ export class ConsoleApp {
       h("a", { class: "gleanit-skip-link", href: "#sea-main", "data-role": "skip-link" }, "跳到正文"),
       h(
         "header",
-        { class: "gleanit-app-nav" },
+        { class: "gleanit-app-top" },
+        this.#status,
         h(
           "div",
-          { class: "gleanit-app-nav-inner" },
-          this.#status,
-          h(
-            "div",
-            { class: "gleanit-app-bar" },
-            h("div", { class: "gleanit-app-brand" }, this.#brand),
-            h("nav", { class: "gleanit-sidenav", "aria-label": "页面" }, this.#navList),
-            theme,
-          ),
+          { class: "gleanit-app-bar" },
+          this.#brand,
+          h("nav", { class: "gleanit-tabs", "aria-label": "标签" }, this.#tabs),
+          theme,
         ),
       ),
       this.#main,
-      this.#provenance.element,
       this.#announcer.polite,
       this.#announcer.assertive,
     );
@@ -233,7 +241,6 @@ export class ConsoleApp {
     globalThis.removeEventListener("hashchange", this.#onHashChange);
     globalThis.removeEventListener("resize", this.#onViewport);
     if (this.#retryTimer !== null) clearTimeout(this.#retryTimer);
-    this.#unlight?.();
   }
 
   get connection(): Connection {
@@ -266,6 +273,10 @@ export class ConsoleApp {
       hosts: track(() => api.hosts()),
       devices: track(() => api.devices()),
       audit: track((query?: Parameters<SeaApi["audit"]>[0]) => api.audit(query)),
+      sources: track(() => api.sources()),
+      sourceAdd: track((...args: Parameters<SeaApi["sourceAdd"]>) => api.sourceAdd(...args)),
+      sourceRead: track((id: string) => api.sourceRead(id)),
+      sourceRemove: track((id: string) => api.sourceRemove(id)),
       privateTerms: track(() => api.privateTerms()),
       products: track(() => api.products()),
       productAct: track((...args: Parameters<SeaApi["productAct"]>) => api.productAct(...args)),
@@ -305,7 +316,7 @@ export class ConsoleApp {
     }
     if (previous === "unreachable") {
       this.#announcer.say("重新连上了后台程序。");
-      // 重新连上：导航的信号点和眼前这一页都重读一遍。
+      // 重新连上：入口旁的信号和眼前这一页都重读一遍。
       void this.#loadOverview().catch(() => undefined);
       void this.#current?.show(this.#route.param);
     }
@@ -376,64 +387,66 @@ export class ConsoleApp {
     );
   }
 
+  /** 一个入口：名字，和有事等你时的那个短词。 */
+  #entry(key: ViewKey, label: string, current: boolean, waiting: readonly NavSignal[]): HTMLElement {
+    const children: Child[] = [h("span", null, label)];
+    for (const signal of waiting) {
+      children.push(
+        h(
+          "span",
+          { class: "gleanit-nav-signal", "data-role": "nav-signal" },
+          h("span", { "aria-hidden": "true" }, signal.word),
+          h("span", { class: "gleanit-sr-only" }, signal.text),
+        ),
+      );
+    }
+    return h(
+      "li",
+      null,
+      h("a", { href: hrefFor(key), "aria-current": current ? "page" : null, "data-nav": key }, ...children),
+    );
+  }
+
   #renderNav(): void {
     const signals = navSignals(this.#overview);
     const currentKey = this.#route.info.key;
+    const currentTab: TabKey = tabOf(currentKey).key;
     if (currentKey === "overview") this.#brand.setAttribute("aria-current", "page");
     else this.#brand.removeAttribute("aria-current");
-    this.#navList.replaceChildren(
-      ...PAGES.map((page) => {
-        const signal = signals[page.key];
-        const children: Child[] = [h("span", null, page.label)];
-        if (signal) {
-          children.push(
-            h(
-              "span",
-              { class: "gleanit-nav-signal", "data-role": "nav-signal" },
-              h("span", { "aria-hidden": "true" }, signal.word),
-              h("span", { class: "gleanit-sr-only" }, signal.text),
-            ),
-          );
-        }
-        return h(
-          "li",
-          null,
-          h(
-            "a",
-            {
-              href: hrefFor(page.key),
-              "aria-current": page.key === currentKey ? "page" : null,
-              "data-nav": page.key,
-            },
-            ...children,
-          ),
-        );
+    this.#tabs.replaceChildren(
+      ...TABS.map((tab) => {
+        const active = tab.key === currentTab;
+        const waiting = tab.views.flatMap((view) => signals[view.key] ?? []).slice(0, 1);
+        const entry = this.#entry(tab.views[0]?.key ?? "overview", tab.label, active, waiting);
+        entry.dataset["tab"] = tab.key;
+        return entry;
       }),
+    );
+    const views = tabOf(currentKey).views;
+    this.#current?.subnav.replaceChildren(
+      ...(views.length < 2
+        ? []
+        : [
+            h(
+              "nav",
+              { class: "gleanit-subtabs", "aria-label": tabOf(currentKey).label },
+              h(
+                "ul",
+                { class: "gleanit-tabs-list" },
+                ...views.map((view) => {
+                  const signal = signals[view.key];
+                  return this.#entry(view.key, view.label, view.key === currentKey, signal ? [signal] : []);
+                }),
+              ),
+            ),
+          ]),
     );
   }
 
   #view(key: ViewKey): View {
     const existing = this.#views.get(key);
     if (existing) return existing;
-    const ctx = this.#ctx;
-    const created: View =
-      key === "self"
-        ? new SelfView(ctx)
-        : key === "user"
-          ? new UserView(ctx)
-          : key === "us"
-            ? new UsView(ctx)
-            : key === "memories"
-              ? new MemoriesView(ctx)
-              : key === "baseline"
-                ? new BaselineView(ctx)
-                : key === "hosts"
-                  ? new HostsView(ctx)
-                  : key === "devices"
-                    ? new DevicesView(ctx)
-                    : key === "audit"
-                      ? new AuditView(ctx)
-                      : new OverviewView(ctx);
+    const created = new VIEWS[key](this.#ctx);
     this.#views.set(key, created);
     return created;
   }
@@ -445,13 +458,14 @@ export class ConsoleApp {
     this.#current = view;
     this.#root.dataset["view"] = route.info.key;
     document.title = route.info.key === "overview" ? TITLE : `${route.info.label} · ${TITLE}`;
-    // 换页的一瞬间出处栏先回到这一页的一句话，不留空白，也不留上一页的条目。
+    // 换页的一瞬间便笺先回到这一页的一句话，不留空白，也不留上一页的条目。
     this.#provenance.show({ lead: route.info.sentence });
+    this.#provenance.attach(view.noteHome);
     this.#main.replaceChildren(view.element);
     this.#renderNav();
     if (moveFocus) {
       globalThis.scrollTo(0, 0);
-      this.#navList.querySelector<HTMLElement>('[aria-current="page"]')?.scrollIntoView({
+      view.subnav.querySelector<HTMLElement>('[aria-current="page"]')?.scrollIntoView({
         block: "nearest",
         inline: "nearest",
       });
@@ -465,8 +479,4 @@ export class ConsoleApp {
     if (moveFocus && !view.element.contains(document.activeElement)) view.focusHeading();
   }
 
-  #relight(): void {
-    this.#unlight?.();
-    this.#unlight = globalThis.GleanItOptics?.init(this.#main) ?? null;
-  }
 }

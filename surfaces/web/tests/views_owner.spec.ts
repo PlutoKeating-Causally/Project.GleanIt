@@ -1,4 +1,4 @@
-// 归你的几处：每个工具的开关、「我们」里亲手写的一条、他的自述、不离开这台机器的词。
+// 归你的几处：每个工具的开关、亲手写的一条、他的自述、外部来源、不离开这台机器的词。
 import { describe, expect, it, vi } from "vitest";
 import { FakeApi } from "./fake_api.js";
 import { mount, press, settle, submit, type } from "./harness.js";
@@ -6,9 +6,10 @@ import { mount, press, settle, submit, type } from "./harness.js";
 describe("看多少，你来拨", () => {
   it("状态写成一句话；拨一个就改一个，沿用的标记随之去掉", async () => {
     const ui = await mount({ hash: "#/hosts" });
+    const card = (): HTMLElement => ui.q('[data-host="claude-code"]');
     const panel = (): HTMLElement => ui.q('[data-host="claude-code"] [data-role="host-access"]');
     expect(panel().dataset["origin"]).toBe("carried_over");
-    expect(panel().textContent).toContain("沿用以前的范围");
+    expect(card().textContent).toContain("沿用以前的范围");
     press(ui.q('[data-host="claude-code"] [data-access="products"]'));
     await settle();
     expect(ui.api.callsTo("sea_host_access_set")).toEqual([
@@ -17,7 +18,7 @@ describe("看多少，你来拨", () => {
     expect(panel().querySelector('[data-role="access-summary"]')?.textContent).toBe(
       "看得到：他是谁、关于你的、你们之间的、往事。看不到：SayIt 与 JellIt 来的。能记下新的。",
     );
-    expect(panel().textContent).not.toContain("沿用以前的范围");
+    expect(card().textContent).not.toContain("沿用以前的范围");
     expect(ui.said()).toContain("关上了");
   });
 
@@ -41,7 +42,7 @@ describe("看多少，你来拨", () => {
   });
 });
 
-describe("交给产品的", () => {
+describe("你的产品：交回去的", () => {
   it("逐条列出原文；没点同意时给出去 SayIt 的那一步；没有「它往这里写」的开关", async () => {
     const api = new FakeApi();
     api.data.hosts.hosts.push({
@@ -66,15 +67,17 @@ describe("交给产品的", () => {
         refused: 1,
       },
     });
-    const ui = await mount({ api, hash: "#/hosts" });
-    const sayit = ui.q('[data-host="sayit"]');
+    const ui = await mount({ api, hash: "#/products" });
+    const sayit = ui.q('[data-product="sayit"] [data-host="sayit"]');
     expect(sayit.querySelector('[data-role="access-summary"]')?.textContent).toBe(
       "交回去：他是谁、关于你的。不交：你们之间的、往事。",
     );
     expect(sayit.querySelector('[data-access="write"]')).toBeNull();
     expect(sayit.querySelector('[data-role="giving-items"]')?.textContent).toBe("「薛哥」指的是陈雪");
-    expect(sayit.querySelector('[data-role="giving-pair"]')?.textContent).toContain("核对六位数");
-    expect(sayit.querySelector('[data-role="host-unlisted"]')).toBeNull();
+    expect(sayit.querySelector('[data-role="giving-pair"]')?.textContent).toContain("核对过六位数");
+    // 编程工具那一页只有编程工具。
+    await ui.go("#/hosts");
+    expect(ui.all('[data-host="sayit"]')).toHaveLength(0);
   });
 });
 
@@ -94,7 +97,7 @@ describe("接你的产品", () => {
         api.productRows.open = null;
       }
     };
-    const ui = await mount({ api, hash: "#/hosts" });
+    const ui = await mount({ api, hash: "#/products" });
     const act = (name: string) => ui.q<HTMLButtonElement>(`[data-product="jellit"] [data-act="${name}"]`);
     act("connect").click();
     await vi.waitFor(() => expect(tab.location.href).toBe("http://127.0.0.1:40000/start/x"));
@@ -113,9 +116,23 @@ describe("接你的产品", () => {
     ]);
     open.mockRestore();
   });
+
+  it("没有接成：先开的那一页关掉，原因写在这张卡片上", async () => {
+    const api = new FakeApi();
+    const tab = { opener: {}, location: { href: "" }, close: vi.fn() };
+    const open = vi.spyOn(window, "open").mockReturnValue(tab as unknown as Window);
+    const ui = await mount({ api, hash: "#/products" });
+    api.failNext("sea_product_act", "UNAVAILABLE", "JellIt 没有回应。");
+    press(ui.q('[data-product="jellit"] [data-act="connect"]'));
+    await settle();
+    expect(tab.close).toHaveBeenCalled();
+    expect(ui.q('[data-product="jellit"] [data-role="product-problem"]').textContent).toBe("JellIt 没有回应。");
+    expect(ui.all('[data-product="sayit"] [data-role="product-problem"]')).toHaveLength(0);
+    open.mockRestore();
+  });
 });
 
-describe("我们：亲手写一条", () => {
+describe("你们之间：亲手写一条", () => {
   it("写下以后就在列表里，选中着，来历写着是你写的", async () => {
     const ui = await mount({ hash: "#/us" });
     type(ui.q<HTMLTextAreaElement>('[data-role="us-writer-text"]'), "约好周五一起散步");
@@ -143,7 +160,7 @@ describe("我们：亲手写一条", () => {
   });
 });
 
-describe("他：自述能改，每条问得到来历", () => {
+describe("他是谁：自述能改，每条问得到来历", () => {
   it("改自述，旧文先放进框里；改完选中它，来历换成你", async () => {
     const ui = await mount({ hash: "#/self" });
     press(ui.q('[data-action="about-edit"]'));
@@ -157,25 +174,130 @@ describe("他：自述能改，每条问得到来历", () => {
     expect(ui.aside.textContent).toContain("你在控制台写下的");
   });
 
-  it("核心价值的出处栏写着它从哪来", async () => {
+  it("核心价值的便笺写着它从哪来", async () => {
     const ui = await mount({ hash: "#/self" });
-    press(ui.q('[data-entry="cv-1"] .gleanit-pick'));
     expect(ui.aside.textContent).toContain("他回想你们的相处时写下的");
+  });
+
+  it("长自述先收着，看全文再展开；标题、加粗、列表按原意排", async () => {
+    const api = new FakeApi();
+    const soul = api.data.self.identity.find((entry) => entry.id === "soul");
+    if (!soul) throw new Error("fixture 缺少自述");
+    soul.text = `# 我是谁\n\n**我说话直接。**\n\n- 先查再开口\n- 做完再说\n\n${"一句很长的话。".repeat(40)}`;
+    const ui = await mount({ api, hash: "#/self" });
+    expect(ui.q('[data-entry="soul"]').classList.contains("is-folded")).toBe(true);
+    expect(ui.q(".gleanit-prose-heading").textContent).toBe("我是谁");
+    expect(ui.q('[data-entry="soul"] strong').textContent).toBe("我说话直接。");
+    expect(ui.all('[data-entry="soul"] li')).toHaveLength(2);
+    press(ui.q('[data-action="about-unfold"]'));
+    expect(ui.q('[data-entry="soul"]').classList.contains("is-folded")).toBe(false);
+    expect(ui.q('[data-action="about-unfold"]').getAttribute("aria-expanded")).toBe("true");
+    expect(document.activeElement).toBe(ui.q('[data-action="about-unfold"]'));
   });
 });
 
-describe("我：送出去之前", () => {
+describe("外部来源：加、读、不再读", () => {
+  it("每处写明种类、读了多少、什么时候读的、哪里不通", async () => {
+    const ui = await mount({ hash: "#/sources" });
+    const [notes, handbook] = ui.all("[data-source]");
+    expect(notes?.textContent).toContain("文件夹 · 12 篇");
+    expect(notes?.textContent).toContain("2 小时前读过");
+    expect(notes?.textContent).toContain("/home/you/notes");
+    expect(handbook?.textContent).toContain("还没有读过");
+    expect(handbook?.querySelector('[data-role="source-problem"]')?.textContent).toBe("这个密钥看不到这一页。");
+  });
+
+  it("加一个文件夹：空着不提交；没加上时字还在；加上之后框清空", async () => {
+    const api = new FakeApi();
+    const ui = await mount({ api, hash: "#/sources" });
+    const field = (): HTMLInputElement => ui.q<HTMLInputElement>('[data-role="source-location"]');
+    const send = async (): Promise<void> => {
+      submit(ui.q<HTMLFormElement>('[data-role="source-form"]'));
+      await settle();
+    };
+    await send();
+    expect(api.callsTo("sea_source_add")).toHaveLength(0);
+    expect(ui.q('[data-role="source-error"]').textContent).toBe("先填文件夹的位置。");
+
+    api.failNext("sea_source_add", "INVALID_PARAMS", "这个文件夹不在这台机器上。");
+    type(field(), "/home/you/papers");
+    await send();
+    expect(ui.q('[data-role="source-error"]').textContent).toBe("没有加上：这个文件夹不在这台机器上。");
+    expect(field().value).toBe("/home/you/papers");
+
+    await send();
+    expect(api.callsTo("sea_source_add").at(-1)?.params).toEqual({ kind: "folder", location: "/home/you/papers" });
+    expect(ui.all("[data-source]")).toHaveLength(3);
+    expect(field().value).toBe("");
+    expect(ui.said()).toBe("加上了。");
+  });
+
+  it("Notion 另要一个密钥：遮着写，只随这一次提交送出", async () => {
+    const ui = await mount({ hash: "#/sources" });
+    expect(ui.all('[data-role="source-token"]')).toHaveLength(0);
+    press(ui.q('[data-role="source-kind"] [data-choice="notion"]'));
+    const token = ui.q<HTMLInputElement>('[data-role="source-token"]');
+    expect(token.type).toBe("password");
+    type(ui.q<HTMLInputElement>('[data-role="source-location"]'), "https://www.notion.so/page");
+    submit(ui.q<HTMLFormElement>('[data-role="source-form"]'));
+    await settle();
+    expect(ui.api.callsTo("sea_source_add")).toHaveLength(0);
+    expect(ui.q('[data-role="source-error"]').textContent).toBe("先填集成的密钥。");
+    type(ui.q<HTMLInputElement>('[data-role="source-token"]'), "synthetic-token");
+    submit(ui.q<HTMLFormElement>('[data-role="source-form"]'));
+    await settle();
+    expect(ui.api.callsTo("sea_source_add")[0]?.params).toEqual({
+      kind: "notion",
+      location: "https://www.notion.so/page",
+      token: "synthetic-token",
+    });
+    expect(ui.q<HTMLInputElement>('[data-role="source-token"]').value).toBe("");
+  });
+
+  it("现在读一遍", async () => {
+    const ui = await mount({ hash: "#/sources" });
+    press(ui.q('[data-source="src-2"] [data-action="source-read"]'));
+    await settle();
+    expect(ui.api.callsTo("sea_source_read")[0]?.params).toEqual({ id: "src-2" });
+    expect(ui.all('[data-role="source-problem"]')).toHaveLength(0);
+    expect(document.activeElement).toBe(ui.q('[data-source="src-2"] [data-action="source-read"]'));
+    expect(ui.said()).toBe("读过「项目手册」了。");
+  });
+
+  it("不再读：要再确认一次，取消就什么都不变", async () => {
+    const ui = await mount({ hash: "#/sources" });
+    const ask = (): void => press(ui.q('[data-source="src-1"] [data-action="source-remove"]'));
+    const inDialog = (role: string): HTMLElement => {
+      const found = document.querySelector<HTMLElement>(`dialog [data-role="${role}"]`);
+      if (!found) throw new Error(`对话框里没有 ${role}`);
+      return found;
+    };
+    ask();
+    expect(document.querySelector("dialog")?.textContent).toContain("记下的内容会一起拿掉");
+    press(inDialog("dialog-cancel"));
+    await settle();
+    expect(ui.api.callsTo("sea_source_remove")).toHaveLength(0);
+    ask();
+    submit(document.querySelector<HTMLFormElement>("dialog form") as HTMLFormElement);
+    await settle();
+    expect(ui.api.callsTo("sea_source_remove")[0]?.params).toEqual({ id: "src-1" });
+    expect(ui.all("[data-source]")).toHaveLength(1);
+    expect(document.activeElement).toBe(ui.q("main h1"));
+  });
+});
+
+describe("设置：送出去之前", () => {
   it("看得到上次送出去的样子", async () => {
-    const ui = await mount({ hash: "#/user" });
+    const ui = await mount({ hash: "#/settings" });
     expect(ui.all('[data-role="sent-text"]')).toHaveLength(0);
     press(ui.q('[data-role="sent-open"]'));
     expect(ui.q('[data-role="sent-text"]').textContent).toContain("⟦NAME_1⟧下周搬家");
   });
 });
 
-describe("我：不离开这台机器的词", () => {
+describe("设置：不离开这台机器的词", () => {
   it("能加能去", async () => {
-    const ui = await mount({ hash: "#/user" });
+    const ui = await mount({ hash: "#/settings" });
     press(ui.q('[data-drop-term="栗子路"]'));
     await settle();
     expect(ui.all("[data-drop-term]")).toHaveLength(0);

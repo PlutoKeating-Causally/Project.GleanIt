@@ -1,689 +1,356 @@
-// 他：最上面是名字与自述，自述可以改；上半是核心价值的发丝线栅格（编号、陈述、自何时起），性情列在其后、字号小一级；
-// 下半是「最近的变化」时间线，每一条可以展开证据链（哪几次相处、跨多少天）；
-// 最后是「他独处时」：他回想过什么、出去读了什么、想先提什么，节律写在句子里，不另起一排开关。
-import type { CoreValue, IdentityItem, SeaSelf, SelfChange, SelfLately, TemperamentItem } from "../api/types.js";
+// 他是谁：名字与自述（自述可以改），核心价值，性情，和他给自己立的底线。
+import type { Baseline, IdentityItem, SeaSelf } from "../api/types.js";
+import type { Provenance } from "../shell/provenance.js";
 import { hrefFor, viewInfo } from "../shell/routes.js";
-import { byData, cls, h, redraw, uniqueId, type Child } from "../ui/dom.js";
-import { excerpt, formatAgo, formatDate, formatDateTime, isoTime, ordinal, spanDays } from "../ui/format.js";
-import { stateWord } from "../ui/marks.js";
-import { describeError, situation } from "../ui/situation.js";
+import { cls, h, redraw, type Child } from "../ui/dom.js";
+import { formatDate, ordinal } from "../ui/format.js";
+import { count, panel, panelBody } from "../ui/panel.js";
+import { prose } from "../ui/prose.js";
+import { situation } from "../ui/situation.js";
 import { writer } from "../ui/writer.js";
 import { BaseView, type ViewContext } from "./base.js";
 
-type Selection =
-  | { kind: "identity"; id: string }
-  | { kind: "value"; id: string }
-  | { kind: "temperament"; id: string }
-  | { kind: "change"; id: string }
-  | { kind: "read"; id: string }
-  | null;
-
-/** 不打扰时段的几个选择：多数人只需要其中之一，要别的钟点用 glit reflect --quiet-hours。 */
-const QUIET_CHOICES: readonly { key: string; label: string; hours: readonly number[] | null }[] = [
-  { key: "none", label: "随时", hours: null },
-  { key: "night", label: "夜里（23–8 点）", hours: [23, 8] },
-  { key: "work", label: "上班时（9–18 点）", hours: [9, 18] },
-];
-
-function quietKey(hours: readonly number[] | null): string {
-  if (hours === null) return "none";
-  return QUIET_CHOICES.find((choice) => choice.hours?.join("-") === hours.join("-"))?.key ?? "custom";
+interface Data {
+  self: SeaSelf;
+  baseline: Baseline;
 }
 
-/** 自述这一条的编号；名字不能在这里改。 */
+/** 自述与名字的编号。 */
 const ABOUT_ID = "soul";
+const NAME_ID = "name";
+/** 自述超过这么长就先收着。 */
+const ABOUT_FOLD = 220;
 
-export class SelfView extends BaseView<SeaSelf> {
-  #selection: Selection = null;
-  readonly #expanded = new Set<string>();
+export class SelfView extends BaseView<Data> {
+  #editing: HTMLElement | null = null;
+  #unfolded = false;
 
   constructor(ctx: ViewContext) {
     super(ctx, viewInfo("self"));
   }
 
-  protected fetch(): Promise<SeaSelf> {
-    return this.ctx.api.self();
+  protected async fetch(): Promise<Data> {
+    const [self, baseline] = await Promise.all([this.ctx.api.self(), this.ctx.api.baseline()]);
+    return { self, baseline };
   }
 
-  protected render(): void {
-    const data = this.data;
-    if (!data) return;
-    const waiting = data.changes.filter((change) => !change.acknowledged).length;
-    this.setState(waiting > 0 ? stateWord("amber", `${waiting} 处变化等你看`) : null);
-
-    const lately = data.lately;
-    const empty =
-      data.identity.length === 0 &&
-      data.core_values.length === 0 &&
-      data.temperament.length === 0 &&
-      data.changes.length === 0 &&
-      lately.last_reflected_ms === null &&
-      lately.read.length === 0;
-    if (empty) {
-      this.#selection = null;
-      redraw(this.body, [
-        situation({
-          kind: "self-empty",
-          tone: "neutral",
-          word: "还没有成形",
-          title: "他还没有长出自己的样子",
-          body: "核心价值和性情不是填出来的。同一件事在多次相处里反复出现，经过冷却，才会沉淀成他的一部分。",
-          steps: [
-            { title: "接上编程工具", text: "在终端运行 glit connect，他会住进你已经在用的工具。" },
-            { title: "照常相处", text: "不用专门教他。聊过的事他会自己收好。" },
-            { title: "回来看", text: "他的核心每变一次，这里就多一条，并写明来处。" },
-          ],
-          link: { label: "看编程工具接上没有", href: hrefFor("hosts") },
-        }),
-      ]);
-      this.defaultProvenance();
-      return;
-    }
-
+  protected render({ self, baseline }: Data): void {
+    const unformed =
+      self.identity.length === 0 && self.core_values.length === 0 && self.temperament.length === 0;
     redraw(this.body, [
-      this.#identity(data.identity),
-      this.#coreSection(data.core_values),
-      data.temperament.length > 0 ? this.#temperamentSection(data.temperament) : null,
-      this.#changesSection(data),
-      this.#alone(lately),
+      unformed
+        ? situation({
+            kind: "self-empty",
+            tone: "neutral",
+            word: "还没有成形",
+            title: "他还没有长出自己的样子",
+            body: "核心价值和性情不是填出来的。同一件事在多次相处里反复出现，经过冷却，才会沉淀成他的一部分。",
+            steps: [
+              { title: "接上编程工具", text: "在终端运行 glit connect，他会住进你已经在用的工具。" },
+              { title: "照常相处", text: "不用专门教他。聊过的事他会自己收好。" },
+              { title: "回来看", text: "他的核心每变一次，这里就多一条，并写明来处。" },
+            ],
+            link: { label: "看编程工具接上没有", href: hrefFor("hosts") },
+          })
+        : this.#identity(self.identity),
+      unformed ? null : this.#core(self),
+      this.#directives(baseline),
     ]);
-    this.#updateProvenance();
   }
-
-  #editingAbout: HTMLElement | null = null;
 
   /** 名字、自述：每条点开能看来历；自述可以改，改了他下次开场会知道。 */
   #identity(items: readonly IdentityItem[]): HTMLElement {
+    const name = items.find((item) => item.id === NAME_ID);
     const about = items.find((item) => item.id === ABOUT_ID);
+    const others = items.filter((item) => item.id !== NAME_ID && item.id !== ABOUT_ID);
+    const long = about !== undefined && about.text.length > ABOUT_FOLD;
     return h(
-      "div",
-      { "data-section": "identity" },
-      items.length === 0
-        ? null
-        : h(
-            "dl",
-            { class: "gleanit-deflist", "data-role": "identity" },
-            ...items.flatMap((item) => [
-              h("dt", null, item.label),
-              h(
-                "dd",
-                { "data-entry": item.id },
+      "section",
+      { class: "gleanit-panel", "data-section": "identity", "aria-label": "名字与自述" },
+      h(
+        "div",
+        { class: "gleanit-panel-body", "data-role": "identity" },
+        name
+          ? h(
+              "p",
+              { class: cls("gleanit-self-name", this.currentClass(name.id)), "data-entry": name.id },
+              this.pick(name.id, name.text),
+            )
+          : null,
+        this.#editing ??
+          (about
+            ? h(
+                "div",
+                {
+                  class: cls("gleanit-self-about", long && !this.#unfolded && "is-folded", this.currentClass(about.id)),
+                  "data-entry": about.id,
+                },
+                prose(about.text),
+              )
+            : null),
+        this.#editing
+          ? null
+          : h(
+              "div",
+              { class: "gleanit-actions" },
+              long
+                ? h(
+                    "button",
+                    {
+                      type: "button",
+                      class: "gleanit-btn-outline is-compact",
+                      "aria-expanded": this.#unfolded,
+                      "data-action": "about-unfold",
+                      "data-focus-key": "about-unfold",
+                      onclick: () => {
+                        this.#unfolded = !this.#unfolded;
+                        this.draw();
+                      },
+                    },
+                    this.#unfolded ? "收起" : "看全文",
+                  )
+                : null,
+              this.ctx.guard(
                 h(
                   "button",
                   {
                     type: "button",
-                    class: "gleanit-pick",
-                    "aria-current": this.#isCurrent("identity", item.id) ? "true" : null,
-                    "data-focus-key": `identity:${item.id}`,
-                    onclick: () => this.#select({ kind: "identity", id: item.id }),
+                    class: "gleanit-btn-outline is-compact",
+                    "data-action": "about-edit",
+                    "data-focus-key": "about-edit",
+                    onclick: () => this.#editAbout(about?.text ?? ""),
                   },
-                  item.text,
+                  about ? "改自述" : "写一段自述",
                 ),
               ),
-            ]),
-          ),
-      this.#editingAbout ??
+              about
+                ? h(
+                    "button",
+                    {
+                      type: "button",
+                      class: "gleanit-btn-outline is-compact",
+                      "aria-pressed": this.selected === about.id,
+                      "data-focus-key": `pick:${about.id}`,
+                      onclick: () => this.select(about.id),
+                    },
+                    "从哪里来",
+                  )
+                : null,
+            ),
+      ),
+      ...others.map((item) =>
         h(
           "div",
-          { class: "gleanit-actions" },
-          this.ctx.guard(
-            h(
-              "button",
-              {
-                type: "button",
-                class: "gleanit-btn-outline is-compact",
-                "data-action": "about-edit",
-                "data-focus-key": "about-edit",
-                onclick: () => this.#editAbout(about?.text ?? ""),
-              },
-              about ? "改自述" : "写一段自述",
-            ),
-          ),
+          { class: cls("gleanit-row", this.currentClass(item.id)), "data-entry": item.id },
+          this.pick(item.id, h("span", { class: "gleanit-row-text" }, item.text)),
+          h("span", { class: "gleanit-row-date" }, item.label),
         ),
+      ),
     );
   }
 
   #editAbout(current: string): void {
     const done = (): void => {
-      this.#editingAbout = null;
-      this.render();
+      this.#editing = null;
+      this.draw();
       this.body.querySelector<HTMLElement>('[data-action="about-edit"]')?.focus();
     };
-    this.#editingAbout = writer({
+    this.#editing = writer({
       ctx: this.ctx,
       role: "about-writer",
       label: "他的自述，用他的口吻写。旧的一版留在记录里，他下次开场会知道你改过。",
       submit: "保存",
       initial: current,
-      rows: 8,
+      rows: 14,
       whenEmpty: "自述不能是空的。",
       cancel: done,
       save: async (text) => {
-        this.data = await this.ctx.api.selfWrite(text);
-        this.#selection = { kind: "identity", id: ABOUT_ID };
+        const self = await this.ctx.api.selfWrite(text);
+        if (this.data) this.data = { ...this.data, self };
+        this.selected = ABOUT_ID;
+        this.recent = "刚刚由你修改";
         this.ctx.say("已改好他的自述。");
         done();
       },
     });
-    this.render();
+    this.draw();
     this.body.querySelector<HTMLTextAreaElement>('[data-role="about-writer-text"]')?.focus();
   }
 
-  #select(selection: Selection): void {
-    const same =
-      this.#selection !== null &&
-      selection !== null &&
-      this.#selection.kind === selection.kind &&
-      this.#selection.id === selection.id;
-    this.#selection = same ? null : selection;
-    this.render();
-  }
-
-  #isCurrent(kind: NonNullable<Selection>["kind"], id: string): boolean {
-    return this.#selection?.kind === kind && this.#selection.id === id;
-  }
-
-  #coreSection(values: readonly CoreValue[]): HTMLElement {
-    const content: Child =
+  /** 核心价值在前，字大一级；性情跟在后面，在同一张纸上。 */
+  #core(self: SeaSelf): HTMLElement {
+    const values = self.core_values;
+    return panel(
+      {
+        key: "core",
+        title: "核心价值",
+        note: "一次施压改不了它；只有反复出现的证据可以。",
+        aside: count(`${values.length} 条`),
+      },
       values.length === 0
-        ? situation({
-            kind: "core-empty",
-            tone: "neutral",
-            word: "还没有",
-            title: "他的核心还没有成形",
-            body: "同一件事在多次相处里反复出现，经过冷却，才会升为核心。这个过程不需要你批准，但每一次都会告诉你。",
-            compact: true,
-            headingLevel: 3,
-          })
-        : h(
-            "div",
-            { class: "gleanit-rail is-grid is-3", "data-role": "core-values" },
-            ...values.map((value, index) => {
-              const current = this.#isCurrent("value", value.id);
-              return h(
-                "div",
-                {
-                  class: cls("gleanit-cell is-pickable", current && "is-current"),
-                  "data-entry": value.id,
-                },
-                h("span", { class: "gleanit-cell-num" }, ordinal(index)),
-                h(
-                  "h3",
-                  { class: "gleanit-cell-title" },
-                  h(
-                    "button",
-                    {
-                      type: "button",
-                      class: "gleanit-pick",
-                      "aria-current": current ? "true" : null,
-                      "data-focus-key": `value:${value.id}`,
-                      onclick: () => this.#select({ kind: "value", id: value.id }),
-                    },
-                    value.statement,
-                  ),
-                ),
-                h("p", { class: "gleanit-cell-note" }, `自 ${formatDate(value.since_ms)} 起`),
-              );
+        ? panelBody(
+            situation({
+              kind: "core-empty",
+              tone: "neutral",
+              word: "还没有",
+              title: "他的核心还没有成形",
+              body: "同一件事在多次相处里反复出现，经过冷却，才会升为核心。这个过程不需要你批准，但每一次都会告诉你。",
+              compact: true,
+              headingLevel: 3,
             }),
-          );
-    return h(
-      "section",
-      { class: "gleanit-view-section", "data-gleanit-lit": true, "aria-labelledby": "sea-self-core" },
-      h(
-        "div",
-        { class: "gleanit-view-section-head" },
-        h("h2", { class: "gleanit-view-section-title", id: "sea-self-core" }, "核心价值"),
-        h("p", { class: "gleanit-view-section-note" }, "一次施压改不了它；只有反复出现的证据可以。"),
-      ),
-      content,
-    );
-  }
-
-  #temperamentSection(items: readonly TemperamentItem[]): HTMLElement {
-    return h(
-      "section",
-      { class: "gleanit-view-section", "data-gleanit-lit": true, "aria-labelledby": "sea-self-temperament" },
-      h(
-        "div",
-        { class: "gleanit-view-section-head" },
-        h("h2", { class: "gleanit-view-section-title is-minor", id: "sea-self-temperament" }, "性情"),
-        h("p", { class: "gleanit-view-section-note" }, "他说话和做事的习惯，比核心更容易变。"),
-      ),
-      h(
-        "div",
-        { class: "gleanit-rail is-grid is-3", "data-role": "temperament" },
-        ...items.map((item) => {
-          const current = this.#isCurrent("temperament", item.id);
-          return h(
-            "div",
-            { class: cls("gleanit-cell is-pickable", current && "is-current"), "data-entry": item.id },
-            h(
-              "p",
-              null,
-              h(
-                "button",
-                {
-                  type: "button",
-                  class: "gleanit-pick",
-                  "aria-current": current ? "true" : null,
-                  "data-focus-key": `temperament:${item.id}`,
-                  onclick: () => this.#select({ kind: "temperament", id: item.id }),
-                },
-                item.statement,
-              ),
-            ),
-            h("p", { class: "gleanit-cell-note" }, `自 ${formatDate(item.since_ms)} 起`),
-          );
-        }),
-      ),
-    );
-  }
-
-  #changesSection(data: SeaSelf): HTMLElement {
-    const content: Child =
-      data.changes.length === 0
-        ? situation({
-            kind: "changes-empty",
-            tone: "neutral",
-            word: "没有变化",
-            title: "他最近没有变",
-            body: "他的核心每变一次，这里就多一条，并写明是从哪几次相处里长出来的。",
-            compact: true,
-            headingLevel: 3,
-          })
+          )
         : h(
             "ol",
-            { class: "gleanit-timeline", "data-role": "changes" },
-            ...data.changes.map((change) => this.#changeItem(change, data)),
-          );
-    return h(
-      "section",
-      { class: "gleanit-view-section", "data-gleanit-lit": true, "aria-labelledby": "sea-self-changes" },
-      h(
-        "div",
-        { class: "gleanit-view-section-head" },
-        h("h2", { class: "gleanit-view-section-title", id: "sea-self-changes" }, "最近的变化"),
-        h("p", { class: "gleanit-view-section-note" }, "他的变化不需要你批准，但每一次都告诉你。"),
-      ),
-      content,
+            { class: "gleanit-list is-major", "data-role": "core-values", "data-roving": true },
+            ...values.map((value) => this.#statement(value.id, value.statement, value.since_ms)),
+          ),
+      self.temperament.length === 0
+        ? null
+        : h(
+            "div",
+            { class: "gleanit-panel-part" },
+            h(
+              "header",
+              { class: "gleanit-panel-head is-minor" },
+              h(
+                "div",
+                null,
+                h("h3", { class: "gleanit-panel-title" }, "性情"),
+                h("p", { class: "gleanit-panel-note" }, "他说话和做事的习惯，比核心更容易变。"),
+              ),
+              count(`${self.temperament.length} 条`),
+            ),
+            h(
+              "ul",
+              { class: "gleanit-list", "data-role": "temperament", "data-roving": true },
+              ...self.temperament.map((item) => this.#statement(item.id, item.statement, item.since_ms)),
+            ),
+          ),
     );
   }
 
-  #changeItem(change: SelfChange, data: SeaSelf): HTMLElement {
-    const current = this.#isCurrent("change", change.id);
-    const open = this.#expanded.has(change.id);
-    const target = this.#targetStatement(change.target_id, data);
-    const span = spanDays(change.evidence.map((evidence) => evidence.at_ms));
-    const evidenceId = uniqueId("evidence");
+  #statement(id: string, text: string, since: number): HTMLElement {
     return h(
       "li",
-      {
-        class: cls(
-          "gleanit-timeline-item",
-          !change.acknowledged && "is-amber",
-          current && "is-current",
-        ),
-        "data-entry": change.id,
-      },
-      h(
-        "time",
-        { class: "gleanit-timeline-time", datetime: isoTime(change.at_ms) },
-        formatDate(change.at_ms),
-      ),
-      h("p", { class: "gleanit-timeline-text" }, change.summary),
-      h(
-        "div",
-        { class: "gleanit-row-meta" },
-        target === null ? null : h("span", { class: "gleanit-meta" }, `落在「${excerpt(target, 18)}」`),
-        change.acknowledged ? null : stateWord("amber", "等你看"),
-      ),
-      change.evidence.length === 0
-        ? h("p", { class: "gleanit-meta" }, "这次变化没有附带证据")
+      { class: cls("gleanit-row", this.currentClass(id)), "data-entry": id },
+      this.pick(id, h("span", { class: "gleanit-row-text" }, text)),
+      h("time", { class: "gleanit-row-date" }, formatDate(since)),
+    );
+  }
+
+  #directives(baseline: Baseline): HTMLElement {
+    const { directives, deployment } = baseline;
+    const own: Child =
+      directives.length === 0
+        ? panelBody(
+            situation({
+              kind: "baseline-empty",
+              tone: "neutral",
+              word: "还没有",
+              title: "他还没有立下底线",
+              body: "底线是他无论如何不做的几件事，由他自己想、自己写。你有想法，聊天时跟他说，听不听由他。",
+              compact: true,
+              headingLevel: 3,
+            }),
+          )
         : h(
-            "button",
-            {
-              type: "button",
-              class: "gleanit-btn-text",
-              "aria-expanded": open,
-              "aria-controls": evidenceId,
-              "data-action": "evidence",
-              "data-focus-key": `change:${change.id}`,
-              onclick: () => {
-                if (open) this.#expanded.delete(change.id);
-                else this.#expanded.add(change.id);
-                this.#selection = { kind: "change", id: change.id };
-                this.render();
-              },
-            },
-            `证据：${change.evidence.length} 次相处，跨 ${span} 天`,
-          ),
-      open
-        ? h(
-            "ul",
-            { class: "gleanit-signals", id: evidenceId, "data-role": "evidence" },
-            ...change.evidence.map((evidence) =>
+            "ol",
+            { class: "gleanit-list", "data-role": "directives", "data-roving": true },
+            ...directives.map((item, index) =>
               h(
                 "li",
-                { class: "gleanit-signal" },
-                h("span", null, `在 ${evidence.host} 里的一次相处`),
-                h("span", { class: "gleanit-meta" }, formatDateTime(evidence.at_ms)),
+                { class: cls("gleanit-row is-numbered", this.currentClass(item.id)), "data-entry": item.id },
+                h("span", { class: "gleanit-row-no", "aria-hidden": "true" }, ordinal(index)),
+                this.pick(item.id, h("span", { class: "gleanit-row-text is-strong" }, item.title)),
+                h("p", { class: "gleanit-row-sub" }, item.text),
               ),
             ),
-          )
-        : null,
-    );
-  }
-
-  #rhythmFailure: string | null = null;
-
-  /** 他独处时：左边一栏是他做过的（回想、出去读），右边一栏是他接下来想做的；节律写成两句话。 */
-  #alone(lately: SelfLately): HTMLElement {
-    const now = this.ctx.now();
-    const did = h(
-      "ol",
-      { class: "gleanit-timeline", "data-role": "alone-did" },
-      h(
-        "li",
-        { class: "gleanit-timeline-item" },
-        h("span", { class: "gleanit-timeline-time" }, "回想"),
-        h(
-          "p",
-          { class: "gleanit-timeline-text" },
-          lately.last_reflected_ms === null
-            ? "还没有回想过你们的相处。你离开编程工具半小时后，他会自己回想一次。"
-            : `${formatAgo(lately.last_reflected_ms, now)}回想过一段相处。`,
-        ),
-      ),
-      h(
-        "li",
-        { class: "gleanit-timeline-item" },
-        h("span", { class: "gleanit-timeline-time" }, "出去读"),
-        h(
-          "p",
-          { class: "gleanit-timeline-text" },
-          lately.last_explored_ms === null
-            ? "还没有出去读过。他只用搜索和读网页，不碰你的文件。"
-            : `${formatAgo(lately.last_explored_ms, now)}出去读过，记下了 ${lately.read.length} 条。`,
-        ),
-        lately.read.length === 0
-          ? null
-          : h(
-              "ul",
-              { class: "gleanit-signals", "data-role": "alone-read" },
-              ...lately.read.map((item) => {
-                const current = this.#isCurrent("read", item.id);
-                return h(
-                  "li",
-                  { class: cls("gleanit-signal", current && "is-current"), "data-entry": item.id },
-                  h(
-                    "button",
-                    {
-                      type: "button",
-                      class: "gleanit-pick",
-                      "aria-current": current ? "true" : null,
-                      "data-focus-key": `read:${item.id}`,
-                      onclick: () => this.#select({ kind: "read", id: item.id }),
-                    },
-                    excerpt(item.text.replace(/^（他自己读到的：[^）]*）/u, "").replace(/\s*出处：\S+\s*$/u, ""), 48),
-                  ),
-                );
-              }),
-            ),
-      ),
-    );
-    const next = h(
-      "dl",
-      { class: "gleanit-deflist", "data-role": "alone-next" },
-      h("dt", null, "他好奇的"),
-      h(
-        "dd",
-        null,
-        lately.curious.length === 0 ? "眼下没有。回想时他起了好奇心，会排在这里。" : lately.curious.join("；"),
-      ),
-      h("dt", null, "下次想先提"),
-      h(
-        "dd",
-        null,
-        lately.bring_up ?? (lately.speak_first ? "没有。真有必要时他才会先开口。" : "你让他等你先说。"),
-      ),
-    );
-
-    const speak = this.#choice(
-      "他见面时",
-      "alone-speak",
-      [
-        { key: "yes", label: "可以先提一件事" },
-        { key: "no", label: "等我先说" },
-      ],
-      lately.speak_first ? "yes" : "no",
-      (key) => void this.#setRhythm(key === "yes", lately.quiet_hours),
-    );
-    const currentQuiet = quietKey(lately.quiet_hours);
-    const choices = QUIET_CHOICES.map(({ key, label }) => ({ key, label }));
-    const quiet = this.#choice("他不打扰你的时候", "alone-quiet", choices, currentQuiet, (key) => {
-      const picked = QUIET_CHOICES.find((choice) => choice.key === key);
-      if (picked) void this.#setRhythm(lately.speak_first, picked.hours);
-    });
-
-    return h(
-      "section",
-      { class: "gleanit-view-section", "data-gleanit-lit": true, "aria-labelledby": "sea-self-alone", "data-section": "alone" },
-      h(
-        "div",
-        { class: "gleanit-view-section-head" },
-        h("h2", { class: "gleanit-view-section-title", id: "sea-self-alone" }, "他独处时"),
-        h(
-          "p",
-          { class: "gleanit-view-section-note" },
-          "你不在的时候，他用你的编程工具回想、出去读，模型也是用它的；读来的东西没有核实过，只当参考。",
-        ),
-      ),
-      h("div", { class: "gleanit-rail is-grid is-2" }, h("div", { class: "gleanit-cell" }, did), h("div", { class: "gleanit-cell" }, next)),
-      h(
-        "div",
-        { class: "gleanit-sentences", "data-role": "alone-rhythm" },
-        speak,
-        quiet,
-        currentQuiet === "custom" && lately.quiet_hours !== null
-          ? h("p", { class: "gleanit-meta" }, `现在是 ${lately.quiet_hours.join("–")} 点（用 glit reflect --quiet-hours 设的）`)
-          : null,
-      ),
-      this.#rhythmFailure === null
+          );
+    return panel(
+      {
+        key: "directives",
+        title: "底线",
+        note: "他无论如何不做的几件事，由他自己写。每次打开编程工具都先带上。",
+        aside: count(`${directives.length} 条`),
+      },
+      own,
+      deployment.length === 0
         ? null
-        : h("p", { class: "gleanit-field-hint is-amber", "data-role": "rhythm-error" }, this.#rhythmFailure),
-    );
-  }
-
-  /** 一句话里嵌一组单选：「他见面时 [可以先提一件事 | 等我先说]」。 */
-  #choice(
-    lead: string,
-    role: string,
-    options: readonly { key: string; label: string }[],
-    current: string,
-    pick: (key: string) => void,
-  ): HTMLElement {
-    const labelId = uniqueId(role);
-    return h(
-      "p",
-      { class: "gleanit-sentence", "data-role": role },
-      h("span", { id: labelId }, lead),
-      h(
-        "span",
-        { class: "gleanit-segmented", role: "radiogroup", "aria-labelledby": labelId },
-        ...options.map((option) =>
-          this.ctx.guard(
+        : h(
+            "div",
+            { class: "gleanit-panel-part", "data-role": "deployment" },
             h(
-              "button",
-              {
-                type: "button",
-                role: "radio",
-                class: cls("gleanit-segment", option.key === current && "is-active"),
-                "aria-checked": option.key === current ? "true" : "false",
-                "data-choice": option.key,
-                "data-focus-key": `${role}:${option.key}`,
-                onclick: () => {
-                  if (option.key !== current) pick(option.key);
-                },
-              },
-              option.label,
+              "header",
+              { class: "gleanit-panel-head is-minor" },
+              h(
+                "div",
+                null,
+                h("h3", { class: "gleanit-panel-title" }, "自带的约束"),
+                h("p", { class: "gleanit-panel-note" }, "装好就有的，他也不能改。"),
+              ),
+            ),
+            h(
+              "dl",
+              { class: "gleanit-pairs" },
+              ...deployment.map((item) => h("div", null, h("dt", null, item.title), h("dd", null, item.text))),
             ),
           ),
-        ),
-      ),
     );
   }
 
-  async #setRhythm(speakFirst: boolean, quietHours: readonly number[] | null): Promise<void> {
-    try {
-      this.data = await this.ctx.api.rhythmSet(speakFirst, quietHours);
-      this.#rhythmFailure = null;
-      this.ctx.say(
-        `已改好：他${speakFirst ? "可以先提一件事" : "等你先说"}，${
-          quietHours === null ? "随时可以回想和出去读" : `${quietHours.join("–")} 点之间不打扰`
-        }。`,
-      );
-    } catch (error) {
-      this.#rhythmFailure = `没有改成：${describeError(error)}`;
-      this.ctx.alert(this.#rhythmFailure);
-    }
-    this.render();
+  protected override first({ self }: Data): string | null {
+    return self.core_values[0]?.id ?? null;
   }
 
-  #targetStatement(targetId: string, data: SeaSelf): string | null {
-    return (
-      data.core_values.find((value) => value.id === targetId)?.statement ??
-      data.temperament.find((item) => item.id === targetId)?.statement ??
-      data.identity.find((item) => item.id === targetId)?.text ??
-      null
-    );
-  }
-
-  #anchor(id: string): HTMLElement | null {
-    return byData(this.body, "entry", id);
-  }
-
-  #updateProvenance(): void {
-    const data = this.data;
-    const selection = this.#selection;
-    if (!data || selection === null) {
-      this.defaultProvenance();
-      return;
-    }
-    if (selection.kind === "identity") {
-      const item = data.identity.find((entry) => entry.id === selection.id);
-      if (!item) return this.#clearSelection();
-      this.ctx.provenance(
-        {
-          title: item.label,
-          lead: item.id === ABOUT_ID ? "他怎么说自己。他自己会改，你也可以改。" : "名字由他自己取。",
-          facts: [
-            { term: "来历", value: item.source.label },
-            { term: "自", value: formatDate(item.since_ms) },
-          ],
-        },
-        this.#anchor(item.id),
-      );
-      return;
-    }
-    if (selection.kind === "value") {
-      const value = data.core_values.find((item) => item.id === selection.id);
-      if (!value) return this.#clearSelection();
-      const related = data.changes.filter((change) => change.target_id === value.id);
-      this.ctx.provenance(
-        {
-          title: value.statement,
-          lead: value.rationale ?? "他没有写下为什么。",
-          facts: [
-            { term: "层", value: "核心价值" },
-            { term: "来历", value: value.source.label },
-            { term: "自", value: formatDate(value.since_ms) },
-            { term: "证据", value: `${value.evidence_count} 次相处` },
-          ],
-          events: {
-            label: "它的变化",
-            items: related.map((change) => ({
-              at_ms: change.at_ms,
-              text: change.summary,
-              tone: change.acknowledged ? ("neutral" as const) : ("amber" as const),
-            })),
-          },
-        },
-        this.#anchor(value.id),
-      );
-      return;
-    }
-    if (selection.kind === "temperament") {
-      const item = data.temperament.find((entry) => entry.id === selection.id);
-      if (!item) return this.#clearSelection();
-      this.ctx.provenance(
-        {
-          title: item.statement,
-          lead: "性情是他说话和做事的习惯。它跟着相处慢慢变，不需要证据链。",
-          facts: [
-            { term: "层", value: "性情" },
-            { term: "来历", value: item.source.label },
-            { term: "自", value: formatDate(item.since_ms) },
-          ],
-        },
-        this.#anchor(item.id),
-      );
-      return;
-    }
-    if (selection.kind === "read") {
-      const item = data.lately.read.find((entry) => entry.id === selection.id);
-      if (!item) return this.#clearSelection();
-      const source = /出处：(\S+)\s*$/u.exec(item.text)?.[1] ?? null;
-      this.ctx.provenance(
-        {
-          title: excerpt(item.text.replace(/^（他自己读到的：[^）]*）/u, "").replace(/\s*出处：\S+\s*$/u, ""), 80),
-          lead: "这是他独处时自己读到、记下的。没有核实过出处，只当参考；编程工具里引用时会标明来源。",
-          facts: [
-            { term: "层", value: "往事 · 只当参考" },
-            { term: "读到", value: formatDateTime(item.at_ms) },
-            { term: "出处", value: source ?? "没有写明" },
-          ],
-          link: { label: "在往事里看它", href: hrefFor("memories", item.id) },
-        },
-        this.#anchor(item.id),
-      );
-      return;
-    }
-    const change = data.changes.find((entry) => entry.id === selection.id);
-    if (!change) return this.#clearSelection();
-    const target = this.#targetStatement(change.target_id, data);
-    const span = spanDays(change.evidence.map((evidence) => evidence.at_ms));
-    this.ctx.provenance(
-      {
-        title: change.summary,
-        lead:
-          target === null
-            ? "这次变化落在一条已经不在的条目上。"
-            : `这次变化落在「${target}」上。`,
+  protected override describe(id: string): Provenance | null {
+    if (!this.data) return null;
+    const { self, baseline } = this.data;
+    const identity = self.identity.find((item) => item.id === id);
+    if (identity) {
+      return {
+        title: identity.id === ABOUT_ID ? identity.label : identity.text,
+        lead: identity.id === ABOUT_ID ? "他怎么说自己。他自己会改，你也可以改。" : "名字由他自己取。",
         facts: [
-          { term: "时间", value: formatDateTime(change.at_ms) },
-          {
-            term: "证据",
-            value:
-              change.evidence.length === 0
-                ? "没有附带"
-                : `${change.evidence.length} 次相处，跨 ${span} 天`,
-          },
-          { term: "状态", value: change.acknowledged ? "已经告诉过你" : "等你看" },
+          { term: "来历", value: identity.source.label },
+          { term: "自", value: formatDate(identity.since_ms) },
+        ],
+      };
+    }
+    const value = self.core_values.find((item) => item.id === id);
+    if (value) {
+      return {
+        title: value.statement,
+        lead: value.rationale ?? "他没有写下为什么。",
+        facts: [
+          { term: "来历", value: value.source.label },
+          { term: "自", value: formatDate(value.since_ms) },
+          { term: "证据", value: `${value.evidence_count} 次相处` },
         ],
         events: {
-          label: "长出它的相处",
-          items: change.evidence.map((evidence) => ({
-            at_ms: evidence.at_ms,
-            text: `在 ${evidence.host} 里`,
-          })),
+          label: "它的变化",
+          items: self.changes
+            .filter((change) => change.target_id === value.id)
+            .map((change) => ({ at_ms: change.at_ms, text: change.summary })),
         },
-      },
-      this.#anchor(change.id),
-    );
-  }
-
-  #clearSelection(): void {
-    this.#selection = null;
-    this.defaultProvenance();
+      };
+    }
+    const temper = self.temperament.find((item) => item.id === id);
+    if (temper) {
+      return {
+        title: temper.statement,
+        lead: "性情跟着相处慢慢变，不需要证据链。",
+        facts: [
+          { term: "来历", value: temper.source.label },
+          { term: "自", value: formatDate(temper.since_ms) },
+        ],
+      };
+    }
+    const directive = baseline.directives.find((item) => item.id === id);
+    if (!directive) return null;
+    return {
+      title: directive.title,
+      lead: directive.why === "" ? "他自己立下的。" : `他说：${directive.why}`,
+      facts: [{ term: "立下", value: formatDate(directive.since_ms) }],
+    };
   }
 }

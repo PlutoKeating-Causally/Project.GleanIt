@@ -118,6 +118,9 @@ export interface MemoryItem {
   topic: string | null;
   since_ms: number;
   valid_until_ms: number | null;
+  /** 事情本身发生的时间，和它被记下的时间是两回事；不知道就是 null。 */
+  happens_from_ms: number | null;
+  happens_until_ms: number | null;
   muted: boolean;
   untrusted: boolean;
   by_owner: boolean;
@@ -330,9 +333,26 @@ export interface ProductsView {
   open: string | null;
 }
 
+export type SourceKind = "folder" | "feed" | "notion";
+
+/** 他会去读的一处外部来源；读来的只当参考。 */
+export interface Source {
+  id: string;
+  kind: SourceKind;
+  name: string;
+  location: string;
+  items: number;
+  last_read_ms: number | null;
+  problem: string | null;
+}
+
+export interface SourcesView {
+  sources: Source[];
+}
+
 export type EntryAbout = "user" | "us" | "world";
 
-/** 十三个读，其余是写。`params: null` 表示这个方法没有参数，请求体不带 `params`。 */
+/** 十四个读，其余是写。`params: null` 表示这个方法没有参数，请求体不带 `params`。 */
 export interface SeaMethods {
   sea_overview: { params: null; result: SeaOverview };
   sea_self: { params: null; result: SeaSelf };
@@ -346,6 +366,10 @@ export interface SeaMethods {
   sea_audit: { params: AuditQuery; result: AuditPage };
   sea_private_terms: { params: null; result: PrivateTerms };
   sea_products: { params: null; result: ProductsView };
+  sea_sources: { params: null; result: SourcesView };
+  sea_source_add: { params: { kind: SourceKind; location: string; token?: string }; result: SourcesView };
+  sea_source_read: { params: { id: string }; result: SourcesView };
+  sea_source_remove: { params: { id: string }; result: SourcesView };
   sea_product_act: { params: { product: string; act: ProductAct }; result: ProductsView };
   sea_entry_add: { params: { about: EntryAbout; text: string }; result: EntryWrite };
   sea_self_write: { params: { about: string }; result: SeaSelf };
@@ -381,11 +405,15 @@ export const SEA_READ_METHODS = [
   "sea_audit",
   "sea_private_terms",
   "sea_products",
+  "sea_sources",
   "sea_sent",
 ] as const satisfies readonly SeaMethod[];
 
 export const SEA_WRITE_METHODS = [
   "sea_product_act",
+  "sea_source_add",
+  "sea_source_read",
+  "sea_source_remove",
   "sea_entry_add",
   "sea_self_write",
   "sea_host_access_set",

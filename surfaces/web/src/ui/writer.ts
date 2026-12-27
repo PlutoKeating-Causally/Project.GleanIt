@@ -48,7 +48,7 @@ export function writer(options: WriterOptions): HTMLFormElement {
       ctx.guard(
         h(
           "button",
-          { type: "submit", class: "gleanit-btn-outline is-compact", "data-focus-key": `${role}-submit` },
+          { type: "submit", class: "gleanit-btn-solid", "data-focus-key": `${role}-submit` },
           options.submit,
         ),
       ),

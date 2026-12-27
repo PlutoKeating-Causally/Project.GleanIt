@@ -1,6 +1,5 @@
 // 再次确认：抹除一条、吊销一台设备之前的那一下。
 // 原生 <dialog> 的模态：焦点被圈在里面，Esc 取消，关掉以后焦点回到触发它的按钮。
-// 对话框里没有白色主按钮。
 import { h, uniqueId, type Child } from "./dom.js";
 import { stateWord } from "./marks.js";
 
@@ -36,7 +35,7 @@ export function confirmDialog(host: DialogHost, request: ConfirmRequest): Promis
     "button",
     {
       type: "button",
-      class: "gleanit-btn-text",
+      class: "gleanit-btn-outline",
       "data-role": "dialog-cancel",
       // 没有口令要输时，默认停在「取消」上：回车不会误触不可恢复的动作。
       autofocus: request.passphrase ? null : true,
@@ -45,7 +44,7 @@ export function confirmDialog(host: DialogHost, request: ConfirmRequest): Promis
   );
   const confirm = h(
     "button",
-    { type: "submit", class: "gleanit-btn-outline", "data-role": "dialog-confirm" },
+    { type: "submit", class: "gleanit-btn-solid", "data-role": "dialog-confirm" },
     request.confirmLabel,
   );
   const failure = h("p", {

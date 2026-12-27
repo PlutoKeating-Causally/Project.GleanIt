@@ -8,113 +8,91 @@ function text(element: Element | null): string {
   return element?.textContent ?? "";
 }
 
-describe("总览：他在 · 他在哪些编程工具里 · 有没有事在等我", () => {
-  it("居中的名字与「相处第 N 天」，其下一条三格的栅格", async () => {
+const rows = (root: ParentNode | null): HTMLElement[] => Array.from(root?.querySelectorAll<HTMLElement>(".gleanit-row") ?? []);
+
+describe("总览：他在 · 等你的事 · 最近改动 · 工具与同步", () => {
+  it("页首是他的名字、相处第几天，和三个点得开的数", async () => {
     const ui = await mount();
-    expect(ui.q("main h1").classList.contains("gleanit-display")).toBe(true);
-    expect(text(ui.q('[data-role="agent-name"]'))).toBe("Ehecatl");
+    expect(text(ui.q('main h1[data-role="agent-name"]'))).toBe("Ehecatl");
     expect(text(ui.q('[data-role="days-together"]'))).toBe("相处第 214 天");
-    const rail = ui.q('[data-role="overview-rail"]');
-    expect(rail.classList.contains("gleanit-rail")).toBe(true);
-    expect(Array.from(rail.children).map((cell) => (cell as HTMLElement).dataset["cell"])).toEqual([
-      "hosts",
-      "pending",
-      "sync",
-    ]);
-    expect(ui.all('[data-role="overview-rail"] h2').map(text)).toEqual(["工具", "等你的事", "同步"]);
+    const numbers = ui.all<HTMLAnchorElement>('[data-role="counts"] a');
+    expect(numbers.map(text)).toEqual(["5件往事", "4条关于你", "2条核心"]);
+    expect(numbers.map((link) => link.getAttribute("href"))).toEqual(["#/memories", "#/user", "#/self"]);
+    expect(ui.all("main h2").map(text)).toEqual(["等你的事", "最近改动", "编程工具", "设备与同步"]);
   });
 
-  it("编程工具格：通与不通都写成文字，不通的用琥珀字，没有圆点", async () => {
+  it("编程工具：通与不通都写成文字，不通的用琥珀字，没有圆点", async () => {
     const ui = await mount();
-    const hosts = ui.all('[data-cell="hosts"] .gleanit-signal');
-    expect(hosts).toHaveLength(2);
-    expect(text(hosts[0]?.querySelector(".gleanit-meta") ?? null)).toBe("通");
-    expect(hosts[0]?.querySelector(".gleanit-meta.is-amber")).toBeNull();
-    expect(text(hosts[1]?.querySelector(".gleanit-meta.is-amber") ?? null)).toContain("未接上");
+    const hosts = rows(ui.q('[data-section="hosts"]'));
+    expect(hosts.map((row) => text(row.querySelector(".gleanit-row-date")))).toEqual(["通", "未接上 · 3 天前见过"]);
+    expect(hosts.map((row) => row.querySelector(".is-amber") !== null)).toEqual([false, true]);
     expect(ui.all(".gleanit-dot, .gleanit-ring, .gleanit-state i")).toHaveLength(0);
-    expect(text(ui.q('[data-cell="hosts"] .gleanit-state'))).toBe("1 个通着");
+    expect(text(ui.q('[data-section="hosts"] .gleanit-state'))).toBe("1 个通着");
   });
 
-  it("等你的事：有的时候逐件列出并指向那一页", async () => {
+  it("等你的事：逐件列出并指向那一页；他想先问的也在这里", async () => {
     const ui = await mount();
-    const cell = ui.q('[data-cell="pending"]');
-    expect(text(cell.querySelector(".gleanit-state.is-amber"))).toBe("1 件");
-    const link = cell.querySelector("a");
-    expect(text(link)).toBe("1 处变化等你看");
-    expect(link?.getAttribute("href")).toBe("#/self");
+    const card = ui.q('[data-section="pending"]');
+    expect(text(card.querySelector(".gleanit-state.is-amber"))).toBe("1 件");
+    expect(text(rows(card)[0] ?? null)).toContain("1 处变化等你看");
+    expect(card.querySelector("a")?.getAttribute("href")).toBe("#/changes");
+    expect(text(card.querySelector('[data-role="bring-up"]'))).toBe("下次见面他想先问：溢出那部分做完了吗");
   });
 
-  it("等你的事为零时这一格说「没有事在等你」，不隐藏", async () => {
+  it("等你的事为零时卡片还在，说明什么时候会有", async () => {
     const data = fullFixture();
     data.overview.pending = { disclosures: 0, approvals: 0 };
+    data.self.lately.bring_up = null;
     const ui = await mount({ api: new FakeApi(data) });
-    const cell = ui.q('[data-cell="pending"]');
-    expect(text(cell.querySelector('[data-role="nothing-pending"]'))).toBe("没有事在等你。");
-    expect(cell.querySelector(".is-amber")).toBeNull();
+    const card = ui.q('[data-section="pending"]');
+    expect(text(card)).toContain("他变了、有事要你拍板时，会出现在这里。");
+    expect(rows(card)).toHaveLength(0);
+    expect(card.querySelector(".is-amber")).toBeNull();
+  });
+
+  it("最近改动列出最新的几条，去处是改动记录", async () => {
+    const ui = await mount();
+    const card = ui.q('[data-section="recent"]');
+    expect(rows(card)).toHaveLength(5);
+    expect(text(rows(card)[1] ?? null)).toContain("你 · 改");
+    expect(card.querySelector("a")?.getAttribute("href")).toBe("#/audit");
+    expect(ui.api.callsTo("sea_audit")[0]?.params).toEqual({ limit: 6 });
   });
 
   it("刚装好：第 1 天，没有编程工具时写明怎么接，也没有事在等你", async () => {
     const ui = await mount({ api: new FakeApi(freshFixture()) });
     expect(text(ui.q('[data-role="days-together"]'))).toBe("相处第 1 天");
-    const hosts = ui.q('[data-cell="hosts"]');
+    const hosts = ui.q('[data-section="hosts"]');
     expect(text(hosts)).toContain("还没有接上任何编程工具");
     expect(text(hosts.querySelector(".gleanit-code-chip"))).toBe("glit connect");
-    expect(text(ui.q('[data-role="nothing-pending"]'))).toBe("没有事在等你。");
-    expect(text(ui.q('[data-cell="sync"] .gleanit-state'))).toBe("仅本机");
+    expect(text(ui.q('[data-section="pending"] .gleanit-state'))).toBe("没有");
+    expect(text(ui.q('[data-section="recent"]'))).toContain("还没有任何写入");
+    expect(text(ui.q('[data-section="sync"] .gleanit-state'))).toBe("仅本机");
   });
 });
 
-describe("他：核心价值的栅格、性情、最近的变化", () => {
-  it("核心价值每格一条：编号、陈述、自何时起", async () => {
+describe("他是谁：名字与自述、核心价值、性情、底线", () => {
+  it("名字、自述在最前；核心价值每行一条，右边是自何时起", async () => {
     const ui = await mount({ hash: "#/self" });
-    const cells = ui.all('[data-role="core-values"] .gleanit-cell');
-    expect(cells).toHaveLength(2);
-    expect(text(cells[0]?.querySelector(".gleanit-cell-num") ?? null)).toBe("01");
-    expect(text(cells[0]?.querySelector("h3") ?? null)).toBe("先把问题想清楚，再动手");
-    expect(text(cells[0]?.querySelector(".gleanit-cell-note") ?? null)).toMatch(/^自 \d{4}-\d{2}-\d{2} 起$/u);
-    expect(text(cells[1]?.querySelector(".gleanit-cell-num") ?? null)).toBe("02");
+    expect(text(ui.q('[data-entry="name"]'))).toBe("Ehecatl");
+    expect(text(ui.q('[data-entry="soul"]'))).toBe("我说话直接，先说结论。");
+    const values = rows(ui.q('[data-role="core-values"]'));
+    expect(values.map((row) => text(row.querySelector(".gleanit-row-text")))).toEqual(["先把问题想清楚，再动手", "不附和"]);
+    expect(text(values[0]?.querySelector("time") ?? null)).toMatch(/^\d{4}-\d{2}-\d{2}$/u);
+    expect(rows(ui.q('[data-role="temperament"]'))).toHaveLength(1);
   });
 
-  it("性情列在核心之后，标题小一级", async () => {
+  it("性情和自带的约束各低一级，跟在所属的那张纸里", async () => {
     const ui = await mount({ hash: "#/self" });
-    const titles = ui.all("main h2");
-    expect(titles.map(text)).toEqual(["核心价值", "性情", "最近的变化", "他独处时"]);
-    expect(titles[1]?.classList.contains("is-minor")).toBe(true);
-    expect(titles[0]?.classList.contains("is-minor")).toBe(false);
+    expect(ui.all("main h2").map(text)).toEqual(["核心价值", "底线"]);
+    expect(ui.all("main h3").map(text)).toEqual(["性情", "自带的约束"]);
   });
 
-  it("变化是一条时间线；还没告诉过你的那一条带琥珀色的「等你看」", async () => {
+  it("一条核心价值：便笺写明它的理由与证据", async () => {
     const ui = await mount({ hash: "#/self" });
-    const items = ui.all('[data-role="changes"] .gleanit-timeline-item');
-    expect(items).toHaveLength(2);
-    expect(items[0]?.classList.contains("is-amber")).toBe(true);
-    expect(text(items[0]?.querySelector(".gleanit-state.is-amber") ?? null)).toBe("等你看");
-    expect(items[1]?.classList.contains("is-amber")).toBe(false);
-    expect(text(ui.q('[data-role="view-state"]'))).toBe("1 处变化等你看");
-  });
-
-  it("变化可以展开证据链：哪几次相处、跨多少天", async () => {
-    const ui = await mount({ hash: "#/self" });
-    const toggle = ui.q<HTMLButtonElement>('[data-entry="chg-2"] [data-action="evidence"]');
-    expect(text(toggle)).toBe("证据：3 次相处，跨 12 天");
-    expect(toggle.getAttribute("aria-expanded")).toBe("false");
-    expect(ui.all('[data-role="evidence"]')).toHaveLength(0);
-
-    press(toggle);
-    const opened = ui.q<HTMLButtonElement>('[data-entry="chg-2"] [data-action="evidence"]');
-    expect(opened.getAttribute("aria-expanded")).toBe("true");
-    expect(document.activeElement).toBe(opened);
-    expect(ui.all('[data-role="evidence"] .gleanit-signal')).toHaveLength(3);
-    // 出处栏写明这次变化落在哪一条上。
-    expect(text(ui.q('[data-role="provenance-title"]'))).toBe("把「不附和」升为核心");
-    expect(text(ui.q('[data-role="provenance-lead"]'))).toBe("这次变化落在「不附和」上。");
-
-    opened.click();
-    expect(ui.all('[data-role="evidence"]')).toHaveLength(0);
-  });
-
-  it("选中一条核心价值，出处栏写明它的理由与证据", async () => {
-    const ui = await mount({ hash: "#/self" });
+    press(ui.q('[data-entry="cv-2"] .gleanit-pick'));
+    expect(text(ui.q('[data-role="provenance-lead"]'))).toBe("他没有写下为什么。");
+    expect(text(ui.q('[data-role="provenance-events"]'))).toContain("把「不附和」升为核心");
     press(ui.q('[data-entry="cv-1"] .gleanit-pick'));
     expect(ui.q('[data-entry="cv-1"]').classList.contains("is-current")).toBe(true);
     expect(ui.q('[data-entry="cv-1"] .gleanit-pick').getAttribute("aria-current")).toBe("true");
@@ -127,33 +105,75 @@ describe("他：核心价值的栅格、性情、最近的变化", () => {
     const ui = await mount({ api: new FakeApi(freshFixture()), hash: "#/self" });
     const situation = ui.q('[data-situation="self-empty"]');
     expect(text(situation.querySelector("h2"))).toBe("他还没有长出自己的样子");
-    expect(situation.querySelectorAll('[data-role="situation-steps"] .gleanit-cell')).toHaveLength(3);
+    expect(situation.querySelectorAll('[data-role="situation-steps"] li')).toHaveLength(3);
     expect(situation.querySelector("a")?.getAttribute("href")).toBe("#/hosts");
   });
 
-  it("只有变化为空时，时间线的位置是一段说明", async () => {
+  it("底线带编号，由他自己写：选一条写明何时立下、为什么；没有可改的控件", async () => {
+    const ui = await mount({ hash: "#/self" });
+    const directives = rows(ui.q('[data-role="directives"]'));
+    expect(directives).toHaveLength(2);
+    expect(text(directives[0]?.querySelector(".gleanit-row-no") ?? null)).toBe("01");
+    expect(ui.all('[data-section="directives"] :is(input, textarea, form, [data-write])')).toHaveLength(0);
+    press(ui.q('[data-entry="dir-1"] .gleanit-pick'));
+    expect(text(ui.q('[data-role="provenance-title"]'))).toBe("不替我做不可逆的决定");
+    expect(text(ui.q('[data-role="provenance-lead"]'))).toBe("他说：做错了没法重来。");
+  });
+
+  it("自带的约束列在底线之下，只读", async () => {
+    const ui = await mount({ hash: "#/self" });
+    const deployment = ui.q('[data-role="deployment"]');
+    expect(deployment.querySelectorAll("dt")).toHaveLength(1);
+    expect(deployment.querySelectorAll("button, input, textarea")).toHaveLength(0);
+  });
+
+  it("他还没立底线：说清由他自己写，不催任何人", async () => {
+    const ui = await mount({ api: new FakeApi(freshFixture()), hash: "#/self" });
+    const situation = ui.q('[data-situation="baseline-empty"]');
+    expect(text(situation.querySelector("h3"))).toBe("他还没有立下底线");
+    expect(situation.querySelector(".is-amber")).toBeNull();
+  });
+});
+
+describe("最近的变化：每一条连着长出它的相处", () => {
+  it("每行写明证据与落点；还没告诉过你的那一条带琥珀色的「等你看」", async () => {
+    const ui = await mount({ hash: "#/changes" });
+    const changes = rows(ui.q('[data-role="changes"]'));
+    expect(changes).toHaveLength(2);
+    expect(text(changes[0]?.querySelector(".gleanit-row-meta") ?? null)).toBe("3 次相处，跨 12 天落在「不附和」等你看");
+    expect(text(changes[0]?.querySelector(".gleanit-state.is-amber") ?? null)).toBe("等你看");
+    expect(changes[1]?.querySelector(".is-amber")).toBeNull();
+    expect(text(changes[1] ?? null)).toContain("没有附带证据");
+    expect(text(ui.q('[data-role="view-state"]'))).toBe("1 处变化等你看");
+  });
+
+  it("便笺上是证据链：哪几次相处，和它落在哪一条上", async () => {
+    const ui = await mount({ hash: "#/changes" });
+    expect(text(ui.q('[data-role="provenance-title"]'))).toBe("把「不附和」升为核心");
+    expect(text(ui.q('[data-role="provenance-lead"]'))).toBe("这次变化落在「不附和」上。");
+    expect(ui.all('[data-role="provenance-events"] .gleanit-timeline-item')).toHaveLength(3);
+    press(ui.q('[data-entry="chg-1"] .gleanit-pick'));
+    expect(ui.all('[data-role="provenance-events"]')).toHaveLength(0);
+  });
+
+  it("没有变化时是一段说明", async () => {
     const data = fullFixture();
     data.self.changes = [];
-    const ui = await mount({ api: new FakeApi(data), hash: "#/self" });
-    expect(ui.all('[data-role="core-values"] .gleanit-cell')).toHaveLength(2);
+    const ui = await mount({ api: new FakeApi(data), hash: "#/changes" });
     expect(text(ui.q('[data-situation="changes-empty"]'))).toContain("他最近没有变");
   });
 });
 
-describe("我：偏好与事实两栏对照", () => {
-  it("左是偏好，右是事实，各带说明与条数", async () => {
+describe("关于你：偏好与事实", () => {
+  it("偏好在前，事实在后，各带说明与条数", async () => {
     const ui = await mount({ hash: "#/user" });
-    const compare = ui.q('[data-role="compare"]');
-    expect(compare.classList.contains("gleanit-rail")).toBe(true);
-    expect(compare.classList.contains("is-2")).toBe(true);
-    const columns = Array.from(compare.children) as HTMLElement[];
-    expect(columns.map((column) => column.dataset["column"])).toEqual(["preferences", "facts"]);
-    expect(text(columns[0]?.querySelector("h2") ?? null)).toBe("偏好");
-    expect(text(columns[0]?.querySelector(".gleanit-cell-sub") ?? null)).toBe("他据此调整做法");
-    expect(text(columns[1]?.querySelector("h2") ?? null)).toBe("事实");
-    expect(text(columns[1]?.querySelector(".gleanit-cell-sub") ?? null)).toBe("他据此理解你");
-    expect(columns[0]?.querySelectorAll(".gleanit-row")).toHaveLength(2);
-    expect(columns[1]?.querySelectorAll(".gleanit-row")).toHaveLength(2);
+    const [preferences, facts] = [ui.q('[data-section="preferences"]'), ui.q('[data-section="facts"]')];
+    expect(ui.all("main h2").map(text)).toEqual(["偏好", "事实"]);
+    expect(text(preferences.querySelector(".gleanit-panel-note"))).toBe("他照着做");
+    expect(text(facts.querySelector(".gleanit-panel-note"))).toBe("他据此理解你");
+    expect(text(facts.querySelector(".gleanit-panel-head"))).toContain("2 条");
+    expect(rows(preferences)).toHaveLength(2);
+    expect(rows(facts)).toHaveLength(2);
   });
 
   it("你亲手改过的条目带琥珀色的「你说的」", async () => {
@@ -163,58 +183,70 @@ describe("我：偏好与事实两栏对照", () => {
     expect(ui.all('[data-entry="pref-1"] [data-mark="owner"]')).toHaveLength(0);
   });
 
-  it("选中一条：就地展开三个固定动作，出处栏写明来处与有没有被纠正过", async () => {
+  it("选中一条：便笺上有三个固定动作，写明来处与有没有被纠正过", async () => {
     const ui = await mount({ hash: "#/user" });
-    ui.q<HTMLButtonElement>('[data-entry="fact-2"] .gleanit-pick').click();
+    press(ui.q('[data-entry="fact-2"] .gleanit-pick'));
     await settle();
-    const actions = ui.all<HTMLButtonElement>('[data-entry="fact-2"] [data-role="entry-actions"] button');
+    const actions = Array.from(ui.aside.querySelectorAll('[data-role="entry-actions"] button'));
     expect(actions.map(text)).toEqual(["改", "不主动提", "抹除"]);
     expect(ui.api.callsTo("sea_memory").at(-1)?.params).toEqual({ id: "fact-2" });
     const facts = text(ui.q('[data-role="provenance-facts"]'));
     expect(facts).toContain("Claude Code");
     expect(facts).toContain("被纠正过 1 次");
     expect(ui.all('[data-role="provenance-events"] .gleanit-timeline-item')).toHaveLength(2);
-    // 由你纠正的那一步是琥珀色的。
     expect(ui.all('[data-role="provenance-events"] .gleanit-timeline-item.is-amber')).toHaveLength(1);
   });
 
-  it("来历读不出来时，出处栏照常显示已经知道的部分", async () => {
+  it("来历读不出来时，便笺照常显示已经知道的部分", async () => {
     const api = new FakeApi();
     api.failNext("sea_memory", "NOT_FOUND", "这一条已经不在了。");
     const ui = await mount({ api, hash: "#/user" });
-    ui.q<HTMLButtonElement>('[data-entry="pref-1"] .gleanit-pick').click();
-    await settle();
     expect(text(ui.q('[data-role="provenance-title"]'))).toBe("回答先给结论，再给理由。");
     expect(text(ui.q('[data-role="provenance-lead"]'))).toContain("读不出来");
     expect(ui.all('[data-role="entry-actions"] button')).toHaveLength(3);
   });
 
-  it("两栏都空：整页说明；只空一栏：那一栏里说明", async () => {
+  it("两组都空：整页说明；只空一组：那一组里说明", async () => {
     const empty = await mount({ api: new FakeApi(freshFixture()), hash: "#/user" });
     expect(text(empty.q('[data-situation="user-empty"] h2'))).toBe("他还没有记下关于你的事");
 
     const data = fullFixture();
     data.preferences = [];
     const half = await mount({ api: new FakeApi(data), hash: "#/user" });
-    expect(text(half.q('[data-column="preferences"] [data-situation="preferences-empty"]'))).toContain(
+    expect(text(half.q('[data-section="preferences"] [data-situation="preferences-empty"]'))).toContain(
       "他还没有记下你的偏好",
     );
-    expect(half.all('[data-column="facts"] .gleanit-row')).toHaveLength(2);
+    expect(rows(half.q('[data-section="facts"]'))).toHaveLength(2);
   });
 });
 
-describe("我们：共同的承诺与一根刻度", () => {
-  it("上半是编号的承诺栅格", async () => {
+describe("你们之间：一起走过的，和共同的承诺", () => {
+  it("一起走过的在前，带来历；承诺一行一条", async () => {
     const ui = await mount({ hash: "#/us" });
-    const cells = ui.all('[data-role="commitments"] .gleanit-cell');
-    expect(cells).toHaveLength(2);
-    expect(text(cells[0]?.querySelector(".gleanit-cell-num") ?? null)).toBe("01");
-    expect(text(cells[0]?.querySelector(".gleanit-pick") ?? null)).toBe("大决策要判断，不要附和");
-    expect(text(ui.q(".gleanit-rail-head"))).toContain("和你");
+    expect(text(ui.q('[data-section="moments"] .gleanit-row'))).toContain("他回想你们的相处时写下的");
+    expect(rows(ui.q('[data-role="commitments"]')).map(text)).toEqual(["大决策要判断，不要附和", "记错了就改，不争辩"]);
   });
 
-  it("下半是全站唯一的滑杆：左端他自己，右端我们，下限之外去不了", async () => {
+  it("选中一条承诺，便笺写明它属于哪一段关系和他眼里的对方；承诺没有动作", async () => {
     const ui = await mount({ hash: "#/us" });
+    press(ui.q('[data-entry="rel-owner:1"] .gleanit-pick'));
+    expect(text(ui.q('[data-role="provenance-title"]'))).toBe("记错了就改，不争辩");
+    expect(text(ui.aside)).toContain("他眼里的你");
+    expect(text(ui.aside)).toContain("做决定之前喜欢先听反对意见");
+    expect(ui.all('[data-role="entry-actions"]')).toHaveLength(0);
+  });
+
+  it("都还没有时各写一段说明，亲手写的框仍然在", async () => {
+    const ui = await mount({ api: new FakeApi(freshFixture()), hash: "#/us" });
+    expect(text(ui.q('[data-situation="commitments-empty"]'))).toContain("你们还没有共同的承诺");
+    expect(text(ui.q('[data-role="moments-empty"]'))).toContain("你也可以先写一条");
+    expect(ui.all('[data-role="us-writer"]')).toHaveLength(1);
+  });
+});
+
+describe("相处方式：一根刻度", () => {
+  it("全站唯一的滑杆：左端他自己，右端你们，下限之外去不了", async () => {
+    const ui = await mount({ hash: "#/ways" });
     const scales = ui.all<HTMLInputElement>('input[type="range"]');
     expect(scales).toHaveLength(1);
     const scale = scales[0];
@@ -222,81 +254,71 @@ describe("我们：共同的承诺与一根刻度", () => {
     expect(scale?.min).toBe("0");
     // 下限 20：他至少留 20 给自己，所以刻度最多到 80。
     expect(scale?.max).toBe("80");
-    expect(scale?.getAttribute("aria-valuetext")).toBe("他自己 62，我们 38");
-    expect(ui.all(".gleanit-scale-ends span").map(text)).toEqual(["他自己", "我们"]);
-    expect(ui.q<HTMLElement>('[data-role="scale"]').style.getPropertyValue("--gleanit-scale-limit")).toBe("80");
+    expect(scale?.getAttribute("aria-valuetext")).toBe("他自己 62，你们 38");
+    expect(text(ui.q('[data-role="focus-readout"]'))).toBe("他自己 6238 你们");
+    const style = ui.q<HTMLElement>('[data-role="scale"]').style;
+    expect(style.getPropertyValue("--gleanit-scale-limit")).toBe("80");
+    expect(style.getPropertyValue("--gleanit-scale-value")).toBe("38");
     expect(ui.all('[data-role="scale-limit"]')).toHaveLength(1);
-    expect(text(ui.q('[data-role="focus-floor"]'))).toBe("下限：他至少留 20 给自己 · 已锁定");
-    expect(text(ui.q('[data-role="focus-readout"]'))).toBe("他自己 62·我们 38");
-  });
-
-  it("选中一条承诺，出处栏写明它属于哪一段关系和他眼里的对方", async () => {
-    const ui = await mount({ hash: "#/us" });
-    ui.q<HTMLButtonElement>('[data-entry="rel-owner:1"] .gleanit-pick').click();
-    expect(text(ui.q('[data-role="provenance-title"]'))).toBe("记错了就改，不争辩");
-    expect(text(ui.aside)).toContain("他眼里的你");
-    expect(text(ui.aside)).toContain("做决定之前喜欢先听反对意见");
-  });
-
-  it("还没有承诺时那一半是一段说明，刻度仍然在", async () => {
-    const ui = await mount({ api: new FakeApi(freshFixture()), hash: "#/us" });
-    expect(text(ui.q('[data-situation="commitments-empty"]'))).toContain("你们还没有共同的承诺");
-    expect(ui.all('input[type="range"]')).toHaveLength(1);
+    expect(text(ui.q('[data-role="focus-floor"]'))).toBe("斜线那一段他不会去：至少留 20 给自己。");
   });
 });
 
-describe("往事：主从结构", () => {
-  it("左列是结果，上方一个搜索框和三段的分段控件；右侧是选中条目的全文", async () => {
+describe("往事：搜索、筛选、列表与便笺", () => {
+  it("一个搜索框、三个筛选、一份列表；第一条的全文与动作已经在便笺上", async () => {
     const ui = await mount({ hash: "#/memories" });
     expect(ui.all('input[type="search"]')).toHaveLength(1);
-    const tabs = ui.all('[role="tablist"] [role="tab"]');
-    expect(tabs.map(text)).toEqual(["全部", "不主动提", "已过期"]);
-    expect(tabs.map((tab) => tab.getAttribute("aria-selected"))).toEqual(["true", "false", "false"]);
-    const split = ui.q('[data-role="memory-split"]');
-    expect(split.classList.contains("gleanit-split")).toBe(true);
+    const filters = ui.all('[data-role="memory-filter"] [role="radio"]');
+    expect(filters.map(text)).toEqual(["全部", "不主动提", "已过期"]);
+    expect(filters.map((option) => option.getAttribute("aria-checked"))).toEqual(["true", "false", "false"]);
     // 「全部」不带 state：不主动提和已过期的不在里面。
     expect(ui.api.callsTo("sea_memories")[0]?.params).toEqual({ limit: 50 });
     expect(ui.all('[data-role="memory-list"] .gleanit-row')).toHaveLength(3);
     expect(text(ui.q('[data-role="memory-total"]'))).toBe("共 3 件");
-    // 宽屏自动选中第一条。
     expect(ui.q('[data-entry="mem-1"]').classList.contains("is-current")).toBe(true);
-    expect(text(ui.q('[data-role="memory-text"]'))).toBe("倾向于先写接口契约，再写实现。");
-    const detail = ui.q('[data-role="memory-detail"]');
-    expect(text(detail.querySelector("dl"))).toContain("来历");
-    expect(text(detail.querySelector("dl"))).toContain("生效");
-    expect(Array.from(detail.querySelectorAll('[data-role="entry-actions"] button')).map(text)).toEqual([
+    expect(text(ui.q('[data-role="provenance-title"]'))).toBe("倾向于先写接口契约，再写实现。");
+    const facts = text(ui.q('[data-role="provenance-facts"]'));
+    expect(facts).toContain("来历");
+    expect(facts).toContain("生效");
+    expect(Array.from(ui.aside.querySelectorAll('[data-role="entry-actions"] button')).map(text)).toEqual([
       "改",
       "不主动提",
       "抹除",
     ]);
   });
 
-  it("选另一条：右侧换成它的全文，出处栏换成它的经过", async () => {
+  it("选另一条：便笺换成它的全文与经过，焦点留在那一条", async () => {
     const ui = await mount({ hash: "#/memories" });
     press(ui.q('[data-entry="mem-5"] .gleanit-pick'));
     await settle();
-    expect(text(ui.q('[data-role="memory-text"]'))).toBe("发布前一天不合并大改动。");
+    expect(text(ui.q('[data-role="provenance-title"]'))).toBe("发布前一天不合并大改动。");
     expect(ui.all('[data-role="memory-list"] .is-current')).toHaveLength(1);
     expect(text(ui.q('[data-role="provenance-facts"]'))).toContain("来自你在 SayIt 里说的话");
     expect(text(ui.q('[data-role="provenance-facts"]'))).toContain("没有经过核实");
     expect(document.activeElement).toBe(ui.q('[data-entry="mem-5"] .gleanit-pick'));
   });
 
-  it("分段控件按状态重新读取，方向键在三段之间移动", async () => {
+  it("事情发生的时间与记下的时间分开写", async () => {
+    const data = fullFixture();
+    Object.assign(data.memories[0] ?? {}, { happens_from_ms: new Date(2026, 9, 1).getTime(), happens_until_ms: new Date(2026, 9, 7).getTime() });
+    const ui = await mount({ api: new FakeApi(data), hash: "#/memories" });
+    expect(text(ui.q('[data-entry="mem-1"]'))).toContain("发生在 2026-10-01 到 2026-10-07");
+    expect(text(ui.q('[data-role="provenance-facts"]'))).toContain("2026-10-01 到 2026-10-07");
+  });
+
+  it("筛选按状态重新读取，方向键在三个之间移动", async () => {
     const ui = await mount({ hash: "#/memories" });
-    ui.q<HTMLButtonElement>('[data-filter="muted"]').click();
+    press(ui.q('[data-role="memory-filter"] [data-choice="muted"]'));
     await settle();
     expect(ui.api.callsTo("sea_memories").at(-1)?.params).toEqual({ state: "muted", limit: 50 });
     expect(ui.all('[data-role="memory-list"] .gleanit-row')).toHaveLength(1);
     expect(text(ui.q('[data-entry="mem-3"] [data-mark="muted"]'))).toBe("不主动提");
-    expect(ui.q('[data-filter="muted"]').getAttribute("aria-selected")).toBe("true");
+    expect(ui.q('[data-choice="muted"]').getAttribute("aria-checked")).toBe("true");
 
-    ui.q('[data-role="memory-filter"]').dispatchEvent(
-      new KeyboardEvent("keydown", { key: "ArrowRight", bubbles: true }),
-    );
+    ui.q('[data-choice="muted"]').dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowRight", bubbles: true }));
     await settle();
     expect(ui.api.callsTo("sea_memories").at(-1)?.params).toEqual({ state: "expired", limit: 50 });
-    expect(document.activeElement).toBe(ui.q('[data-filter="expired"]'));
+    expect(document.activeElement).toBe(ui.q('[data-choice="expired"]'));
     expect(text(ui.q('[data-entry="mem-4"]'))).toContain("已过期");
   });
 
@@ -348,118 +370,62 @@ describe("往事：主从结构", () => {
     const ui = await mount({ api: new FakeApi(freshFixture()), hash: "#/memories" });
     const situation = ui.q('[data-situation="memories-empty"]');
     expect(text(situation.querySelector("h2"))).toBe("他还没有任何往事");
-    expect(situation.querySelectorAll('[data-role="situation-steps"] .gleanit-cell')).toHaveLength(3);
-    expect(ui.all('[data-role="memory-split"]')).toHaveLength(0);
-    // 搜索框和分段控件仍然在。
-    expect(ui.all('input[type="search"]')).toHaveLength(1);
+    expect(situation.querySelectorAll('[data-role="situation-steps"] li')).toHaveLength(3);
+    expect(ui.all('[data-role="memory-list"]')).toHaveLength(0);
   });
 
-  it("某一段为空时说明那一段是什么", async () => {
+  it("某一组为空时说明那一组是什么", async () => {
     const data = fullFixture();
     data.memories = data.memories.filter((entry) => !entry.muted);
     const ui = await mount({ api: new FakeApi(data), hash: "#/memories" });
-    ui.q<HTMLButtonElement>('[data-filter="muted"]').click();
+    ui.q<HTMLButtonElement>('[data-choice="muted"]').click();
     await settle();
     expect(text(ui.q('[data-situation="memories-none-muted"]'))).toContain("没有不主动提的往事");
   });
 
-  it("窄屏不自动选中；选中之后正文换成那一条，带「返回列表」", async () => {
-    const ui = await mount({ hash: "#/memories", narrow: true });
-    const split = ui.q('[data-role="memory-split"]');
-    expect(split.classList.contains("has-selection")).toBe(false);
-    expect(ui.all(".gleanit-row.is-current")).toHaveLength(0);
-
-    ui.q<HTMLButtonElement>('[data-entry="mem-2"] .gleanit-pick').click();
-    await settle();
-    expect(ui.q('[data-role="memory-split"]').classList.contains("has-selection")).toBe(true);
-    const back = ui.q<HTMLButtonElement>('[data-role="memory-back"]');
-    expect(document.activeElement).toBe(back);
-    back.click();
-    await settle();
-    expect(ui.q('[data-role="memory-split"]').classList.contains("has-selection")).toBe(false);
-    expect(document.activeElement).toBe(ui.q('[data-entry="mem-2"] .gleanit-pick'));
-  });
-
   it("带着一条往事的 id 进来：直接打开它", async () => {
     const ui = await mount({ hash: "#/memories/mem-5" });
-    expect(text(ui.q('[data-role="memory-text"]'))).toBe("发布前一天不合并大改动。");
+    expect(text(ui.q('[data-role="provenance-title"]'))).toBe("发布前一天不合并大改动。");
     expect(ui.q('[data-entry="mem-5"]').classList.contains("is-current")).toBe(true);
   });
 });
 
-describe("底线：他自己写的，这里只看", () => {
-  it("清单带编号；选一条写明何时立下、为什么；没有任何可改的控件", async () => {
-    const ui = await mount({ hash: "#/baseline" });
-    const clauses = ui.all('[data-role="directives"] .gleanit-clause');
-    expect(clauses).toHaveLength(2);
-    expect(text(clauses[0]?.querySelector(".gleanit-clause-no") ?? null)).toBe("01");
-    expect(ui.all('[data-section="directives"] input, [data-section="directives"] textarea')).toHaveLength(0);
-    ui.q<HTMLElement>('[data-entry="dir-1"] .gleanit-pick').click();
-    expect(text(ui.q('[data-role="provenance-title"]'))).toBe(text(clauses[0]?.querySelector("h3") ?? null));
-    expect(document.body.textContent).toContain("他说：做错了没法重来。");
-  });
-
-  it("自带的约束列在下方，只读", async () => {
-    const ui = await mount({ hash: "#/baseline" });
-    const deployment = ui.q('[data-section="deployment"]');
-    expect(text(deployment.querySelector("h2"))).toBe("自带的约束");
-    expect(deployment.querySelectorAll(".gleanit-cell")).toHaveLength(1);
-    expect(deployment.querySelectorAll("button, input, textarea")).toHaveLength(0);
-  });
-
-  it("他还没立：说清底线由他自己写，不催任何人", async () => {
-    const ui = await mount({ api: new FakeApi(freshFixture()), hash: "#/baseline" });
-    const situation = ui.q('[data-situation="baseline-empty"]');
-    expect(text(situation.querySelector("h2"))).toBe("他还没有立下底线");
-    expect(situation.querySelector(".is-amber")).toBeNull();
-  });
-});
-
-describe("编程工具：每个编程工具一行，四格对应四项", () => {
-  it("四格的顺序固定：送核心、送往事、收新事、压缩后不丢", async () => {
+describe("编程工具：接上的每个一张纸，四项检查排成一排", () => {
+  it("四项的顺序固定：送核心、送往事、收新事、压缩后不丢", async () => {
     const ui = await mount({ hash: "#/hosts" });
     const host = ui.q('[data-host="claude-code"]');
     expect(text(host.querySelector("h2"))).toBe("Claude Code");
-    const cells = Array.from(host.querySelectorAll<HTMLElement>('[data-role="host-checks"] .gleanit-cell'));
-    expect(cells.map((cell) => cell.dataset["check"])).toEqual(["core", "recall", "signal", "compaction"]);
-    expect(cells.map((cell) => text(cell.querySelector("h3")))).toEqual([
-      "送核心",
-      "送往事",
-      "收新事",
-      "压缩后不丢",
-    ]);
+    expect(text(host.querySelector(".gleanit-panel-aside"))).toBe("2.1.4已接上");
+    const checks = Array.from(host.querySelectorAll<HTMLElement>('[data-role="host-checks"] > [data-check]'));
+    expect(checks.map((check) => check.dataset["check"])).toEqual(["core", "recall", "signal", "compaction"]);
+    expect(checks.map((check) => text(check.querySelector("h3")))).toEqual(["送核心", "送往事", "收新事", "压缩后不丢"]);
   });
 
-  it("通的是冰蓝圆点加一句话，不通的是琥珀圆点加下一步", async () => {
+  it("通的只写「通」，不通的是琥珀字加下一步", async () => {
     const ui = await mount({ hash: "#/hosts" });
     const ok = ui.q('[data-host="claude-code"] [data-check="core"]');
     expect(text(ok.querySelector(".gleanit-state.is-ice"))).toBe("通");
-    expect(text(ok.querySelector("p"))).toBe("核心与底线在每次调用之前送达。");
+    expect(ok.querySelector("p")).toBeNull();
     const broken = ui.q('[data-host="claude-code"] [data-check="signal"]');
     expect(text(broken.querySelector(".gleanit-state.is-amber"))).toBe("不通");
     expect(text(broken.querySelector("p"))).toContain("glit connect");
     expect(text(ui.q('[data-role="view-state"]'))).toBe("1 步不通");
   });
 
-  it("没装的编程工具只占一行，写明装上之后怎么接", async () => {
+  it("没接上的收在一张纸里，一行一个，怎么接只说一遍", async () => {
     const ui = await mount({ hash: "#/hosts" });
-    const host = ui.q('[data-host="dsh"]');
-    expect(text(host.querySelector(".gleanit-state"))).toBe("未安装");
-    expect(host.querySelectorAll('[data-role="host-checks"]')).toHaveLength(0);
-    expect(text(host.querySelector(".gleanit-code-chip"))).toBe("glit connect");
+    const others = ui.q('[data-section="others"]');
+    expect(rows(others).map((row) => text(row.querySelector(".gleanit-state")))).toEqual(["装了，没接上", "这台设备上没有"]);
+    expect(others.querySelectorAll('[data-role="host-checks"], [data-role="host-access"]')).toHaveLength(0);
+    expect(text(others.querySelector(".gleanit-cmd-text"))).toBe("glit connect");
+    expect(text(ui.q('[data-section="doctor"] .gleanit-cmd-text'))).toBe("glit doctor");
   });
 
-  it("装了没接上的编程工具也只占一行，不铺四格一样的「不通」", async () => {
+  it("选中一项检查，便笺写明它查的是什么和后台程序报告了什么", async () => {
     const ui = await mount({ hash: "#/hosts" });
-    const host = ui.q('[data-host="opencode"]');
-    expect(text(host.querySelector(".gleanit-state"))).toBe("未接上");
-    expect(host.querySelectorAll('[data-role="host-checks"]')).toHaveLength(0);
-    expect(text(host.querySelector('[data-role="host-not-connected"]'))).toContain("装了，还没接上");
-  });
-
-  it("选中一项检查，出处栏写明它查的是什么", async () => {
-    const ui = await mount({ hash: "#/hosts" });
-    ui.q<HTMLButtonElement>('[data-entry="claude-code:signal"] .gleanit-pick').click();
+    press(ui.q('[data-entry="claude-code:core"] .gleanit-pick'));
+    expect(text(ui.aside)).toContain("核心与底线在每次调用之前送达。");
+    press(ui.q('[data-entry="claude-code:signal"] .gleanit-pick'));
     expect(text(ui.q('[data-role="provenance-title"]'))).toBe("Claude Code · 收新事");
     expect(text(ui.q('[data-role="provenance-lead"]'))).toBe("聊完一轮，把新的事收回来。");
     expect(text(ui.aside)).toContain("下一步");
@@ -478,9 +444,9 @@ describe("设备：这台在最上，其余按最近在线排序", () => {
   it("这台设备与同步并排在最上；其余设备最近在线的在前", async () => {
     const ui = await mount({ hash: "#/devices" });
     const top = ui.q('[data-role="this-device"]');
-    expect(text(top.querySelector("h2"))).toBe("这台设备");
-    expect(text(top)).toContain("书房的台式机");
-    expect(text(top.querySelector('[data-cell="hub"] .gleanit-state.is-ice'))).toBe("连着");
+    expect(text(top.querySelector("h2"))).toBe("书房的台式机");
+    expect(text(top)).toContain("这一台");
+    expect(text(top.querySelector('[data-section="hub"] .gleanit-state.is-ice'))).toBe("连着");
     const rows = ui.all('[data-role="other-devices"] .gleanit-row');
     // fixture 里旧笔记本排在前面；界面按最近在线重排。
     expect(rows.map((row) => text(row.querySelector(".gleanit-row-text")))).toEqual(["随身的笔记本", "旧笔记本"]);
@@ -489,12 +455,11 @@ describe("设备：这台在最上，其余按最近在线排序", () => {
     expect(top.querySelectorAll('[data-action="revoke"]')).toHaveLength(0);
   });
 
-  it("选中一台设备，出处栏写明它何时加入、最近何时在线", async () => {
+  it("便笺写明这台设备何时加入、何时在线、标识是什么", async () => {
     const ui = await mount({ hash: "#/devices" });
-    ui.q<HTMLButtonElement>('[data-entry="dev-laptop"] .gleanit-pick').click();
     const facts = text(ui.q('[data-role="provenance-facts"]'));
     expect(facts).toContain("加入");
-    expect(facts).toContain("2 小时前");
+    expect(facts).toContain("2026-11-28 07:30");
     expect(facts).toContain("dev-laptop");
   });
 
@@ -502,37 +467,32 @@ describe("设备：这台在最上，其余按最近在线排序", () => {
     const ui = await mount({ api: new FakeApi(freshFixture()), hash: "#/devices" });
     expect(text(ui.q('[data-situation="devices-only-this"]'))).toContain("他只在这台设备上");
     expect(text(ui.q('[data-section="others"] .gleanit-cmd-text'))).toBe("glit pair start");
-    expect(text(ui.q('[data-cell="hub"] .gleanit-state'))).toBe("没有接");
+    expect(text(ui.q('[data-section="hub"] .gleanit-state'))).toBe("没有接");
   });
 });
 
-describe("记录：按天分组的时间线", () => {
-  it("每条一行：等宽的时间、动作与对象；按天分组，今天的在最上", async () => {
+describe("改动记录：按天分组的时间线", () => {
+  it("每条一行：时间、动作、对象、谁；今天的在最上", async () => {
     const ui = await mount({ hash: "#/audit" });
-    const days = ui.all(".gleanit-timeline-day");
-    expect(days.map(text)).toEqual(["11 月 28 日 · 今天", "11 月 27 日 · 昨天", "11 月 2 日", "10 月 29 日"]);
-    const rows = ui.all('[data-role="audit-timeline"] .gleanit-row');
-    expect(rows).toHaveLength(5);
-    const first = rows[0];
+    expect(ui.all(".gleanit-day").map(text)).toEqual(["11 月 28 日 · 今天", "11 月 27 日 · 昨天", "11 月 2 日", "10 月 29 日"]);
+    const entries = rows(ui.q('[data-role="audit-timeline"]'));
+    expect(entries).toHaveLength(5);
+    const first = entries[0];
     expect(text(first?.querySelector("time") ?? null)).toMatch(/^\d{2}:\d{2}$/u);
     expect(text(first?.querySelector(".gleanit-ledger-kind") ?? null)).toBe("记下");
     expect(text(first?.querySelector(".gleanit-pick") ?? null)).toBe("倾向于先写接口契约");
-    // 今天的两条在同一组里。
-    expect(ui.all(".gleanit-timeline")[0]?.querySelectorAll(".gleanit-row")).toHaveLength(2);
+    expect(rows(ui.q("[data-day]"))).toHaveLength(2);
   });
 
-  it("你亲手写入的那几条是琥珀色的节点，并写明「你」", async () => {
+  it("谁写的都写成字：你、他自己、自动判断", async () => {
     const ui = await mount({ hash: "#/audit" });
-    const owner = ui.all('[data-actor="owner"]');
-    expect(owner).toHaveLength(1);
-    expect(owner.every((row) => row.classList.contains("is-amber"))).toBe(true);
-    expect(text(owner[0]?.querySelector(".gleanit-meta") ?? null)).toBe("你");
-    expect(text(ui.q('[data-actor="self"] .gleanit-meta'))).toBe("他自己");
+    const actor = (name: string): string => text(ui.q(`[data-actor="${name}"] .gleanit-ledger-actor`));
+    expect([actor("owner"), actor("self"), actor("arbiter")]).toEqual(["你", "他自己", "自动判断"]);
   });
 
-  it("选中一条，出处栏显示它写入的完整内容", async () => {
+  it("选中一条，便笺显示它写入的完整内容", async () => {
     const ui = await mount({ hash: "#/audit" });
-    ui.q<HTMLButtonElement>('[data-entry="4"] .gleanit-pick').click();
+    press(ui.q('[data-entry="4"] .gleanit-pick'));
     await settle();
     expect(ui.api.callsTo("sea_memory").at(-1)?.params).toEqual({ id: "pref-2" });
     expect(text(ui.aside)).toContain("评审代码时直说问题，不铺垫。");
@@ -540,7 +500,7 @@ describe("记录：按天分组的时间线", () => {
     expect(text(ui.q('[data-role="provenance-facts"]'))).toContain("改");
   });
 
-  it("它写的那一条已经不在了：出处栏照实说", async () => {
+  it("它写的那一条已经不在了：便笺照实说", async () => {
     const ui = await mount({ hash: "#/audit" });
     ui.q<HTMLButtonElement>('[data-entry="1"] .gleanit-pick').click();
     await settle();

@@ -8,7 +8,8 @@ export interface Mounted {
   api: FakeApi;
   app: ConsoleApp;
   main: HTMLElement;
-  aside: HTMLElement;
+  /** 便笺；没有便笺的那几页取它会报错。 */
+  readonly aside: HTMLElement;
   /** 换到另一页，等它读完。 */
   go(hash: string): Promise<void>;
   /** 正文里按 `data-*` 找元素。 */
@@ -63,13 +64,14 @@ export async function mount(
   await app.start();
   await settle();
   const main = required<HTMLElement>(root, "main");
-  const aside = required<HTMLElement>(root, '[data-role="provenance"]');
   return {
     root,
     api,
     app,
     main,
-    aside,
+    get aside(): HTMLElement {
+      return required<HTMLElement>(root, '[data-role="provenance"]');
+    },
     async go(hash: string): Promise<void> {
       window.location.hash = hash;
       const key = hash.replace(/^#\/?/u, "").split("/")[0] || "overview";

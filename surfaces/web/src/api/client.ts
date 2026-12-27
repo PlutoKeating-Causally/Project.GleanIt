@@ -23,6 +23,8 @@ import type {
   SeaUser,
   ProductAct,
   ProductsView,
+  SourceKind,
+  SourcesView,
 } from "./types.js";
 
 /** 守护进程联系不上：没在运行、握手被拒，或请求没有回来。 */
@@ -78,6 +80,10 @@ export interface SeaApi {
   privateTerms(): Promise<PrivateTerms>;
   products(): Promise<ProductsView>;
   productAct(product: string, act: ProductAct): Promise<ProductsView>;
+  sources(): Promise<SourcesView>;
+  sourceAdd(kind: SourceKind, location: string, token?: string): Promise<SourcesView>;
+  sourceRead(id: string): Promise<SourcesView>;
+  sourceRemove(id: string): Promise<SourcesView>;
   sent(): Promise<SentView>;
   entryAdd(about: EntryAbout, text: string): Promise<EntryWrite>;
   selfWrite(about: string): Promise<SeaSelf>;
@@ -103,6 +109,9 @@ const DEFAULT_TIMEOUT_MS = 15_000;
 /** 改完就回整张表的几个写方法，答复用的是那张表的名字；其余与方法同名。 */
 export const ANSWERED_AS: Partial<Record<SeaMethod, SeaMethod>> = {
   sea_product_act: "sea_products",
+  sea_source_add: "sea_sources",
+  sea_source_read: "sea_sources",
+  sea_source_remove: "sea_sources",
 };
 
 function describe(error: unknown): string {
@@ -196,6 +205,22 @@ export class SeaClient implements SeaApi {
 
   productAct(product: string, act: ProductAct): Promise<ProductsView> {
     return this.call("sea_product_act", { product, act });
+  }
+
+  sources(): Promise<SourcesView> {
+    return this.call("sea_sources", null);
+  }
+
+  sourceAdd(kind: SourceKind, location: string, token?: string): Promise<SourcesView> {
+    return this.call("sea_source_add", token === undefined ? { kind, location } : { kind, location, token });
+  }
+
+  sourceRead(id: string): Promise<SourcesView> {
+    return this.call("sea_source_read", { id });
+  }
+
+  sourceRemove(id: string): Promise<SourcesView> {
+    return this.call("sea_source_remove", { id });
   }
 
   entryAdd(about: EntryAbout, text: string): Promise<EntryWrite> {

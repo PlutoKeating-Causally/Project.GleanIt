@@ -4,7 +4,7 @@
 
 正式产品入口是 Linux 上的 `glit`、`gleanitd` 与 Coding Agent 宿主接入；官网、回环 Web 与 Linux GTK 只提供安装说明和低频治理，不承担对话、模型调用或远程明文数据访问。
 
-官网与本机控制台共享 `styles.css`、本地字体、光效和 `scripts/theme.js`。外观选择只有 `dark | morning`，默认 `dark`；用户显式选择后，系统外观不会覆盖。旧版本存下的 `light` 只在首次读取时作为 `morning` 的别名并立即改写。官网、本机控制台 的浏览器来源及 Linux GTK 的桌面配置互不共享偏好。下文描述默认的深色主题；2026-12-12 起配色、字体与字标统一到 eWave 产品家族定稿（见下文「产品家族统一」）。
+官网与本机控制台共享 `styles.css`、本地字体与 `tokens/site.css` 的墙纸、纸面取值，两者默认都是浅色。控制台另有 `components/console.css` 和 `tokens/console.css`，外观选择只有 `dark | morning`，用户选过之后系统外观不会覆盖。官网、本机控制台 的浏览器来源及 Linux GTK 的桌面配置互不共享偏好。下文描述深色主题；2026-12-12 起配色、字体与字标统一到 eWave 产品家族定稿（见下文「产品家族统一」）。
 
 来源锁定 `profile-readme@bee7e7bd17dbdf5f2da674034c3d5265c735d0a2`，目录 `Quetzalcoatl design system/` 的 Git tree 摘要 `e08476f2e00d3a63790d2c29d8abe52e56b11964`。产品组件、复制控件、主题偏好与原生映射随 GleanIt 提交版本锁定；回退基线 `15a0a82a`。见[逐面验收用例](THEME-QA.md)。
 
@@ -14,7 +14,7 @@
 
 ## 发布来源清单
 
-Git tree object ID `e08476f2e00d3a63790d2c29d8abe52e56b11964` 是 Git 对象 ID，不是 SHA-256。2026-11-28 的历史导入提交是 `52c6cd5b3e49cf34481a4f807ae0a9dfe65a484b`；发布来源仍是完整的 `bee7e7bd17dbdf5f2da674034c3d5265c735d0a2`。当前 GleanIt 制品明确包含产品例外：`components/components.css`、`styles.css`、`tokens/base.css`、`tokens/colors.css`、`tokens/optics.css` 是控制台扩展，`scripts/theme.js` 与 `tokens/product.css` 是新增产品文件。其余列出的上游文件保持获批字节。2026-12-12 按 eWave 产品家族定稿统一配色、字体与字标，`components/components.css`、`tokens/colors.css`、`tokens/morning.css`、`tokens/optics.css`、`tokens/product.css`、`tokens/typography.css` 随之改动，`fileSetSha256` 与 `SHA256SUMS` 已重算；上游 `tokens/morning.css` 与 `tokens/typography.css` 因此也成为产品例外。2026-12-26 `components/components.css` 的 `.gleanit-deflist dd` 加 `position: relative`（开关里看不见的勾选框以它定位，不再把页面撑长），摘要随之重算。2026-12-27 新增 `tokens/site.css`，是官网自己的一组取值。下面的 `fileSetSha256` 锁定含这些已记录例外的本地发布制品，按排序后的 `path\0sha256\n` 行计算。
+Git tree object ID `e08476f2e00d3a63790d2c29d8abe52e56b11964` 是 Git 对象 ID，不是 SHA-256。2026-11-28 的历史导入提交是 `52c6cd5b3e49cf34481a4f807ae0a9dfe65a484b`；发布来源仍是完整的 `bee7e7bd17dbdf5f2da674034c3d5265c735d0a2`。当前 GleanIt 制品明确包含产品例外：`components/components.css`、`styles.css`、`tokens/base.css`、`tokens/colors.css`、`tokens/optics.css` 是控制台扩展，`scripts/theme.js` 与 `tokens/product.css` 是新增产品文件。其余列出的上游文件保持获批字节。2026-12-12 按 eWave 产品家族定稿统一配色、字体与字标，`components/components.css`、`tokens/colors.css`、`tokens/morning.css`、`tokens/optics.css`、`tokens/product.css`、`tokens/typography.css` 随之改动，`fileSetSha256` 与 `SHA256SUMS` 已重算；上游 `tokens/morning.css` 与 `tokens/typography.css` 因此也成为产品例外。2026-12-26 `components/components.css` 的 `.gleanit-deflist dd` 加 `position: relative`（开关里看不见的勾选框以它定位，不再把页面撑长），摘要随之重算。2026-12-27 新增 `tokens/site.css`（官网与控制台共用的墙纸、纸面取值）、`components/console.css` 与 `tokens/console.css`（控制台的组件与取值，从 `components/components.css` 分出）。下面的 `fileSetSha256` 锁定含这些已记录例外的本地发布制品，按排序后的 `path\0sha256\n` 行计算。
 
 <!-- design-source-v1 -->
 ```json
@@ -24,12 +24,17 @@ Git tree object ID `e08476f2e00d3a63790d2c29d8abe52e56b11964` 是 Git 对象 ID�
   "directory": "Quetzalcoatl design system",
   "commit": "bee7e7bd17dbdf5f2da674034c3d5265c735d0a2",
   "gitTree": "e08476f2e00d3a63790d2c29d8abe52e56b11964",
-  "fileSetSha256": "215b5c8d1265f8915efcc01f7c1f616143eeba192360d421af4ffbc2cee70cf5",
+  "fileSetSha256": "0de0748df9c1ca6363d07e24507f565386cf6ab0e297c00e522f74351c10a417",
   "files": [
     {
       "path": "components/components.css",
-      "bytes": 75346,
-      "sha256": "41281a9a8568f0493c1693a78fd15fee55c8d74e72c47fff41dfd7bd809dd624"
+      "bytes": 37989,
+      "sha256": "660f93ea7dc17c62525658f4f7055e9fbb2d4e54c249aacbb477f1bfe08f14b9"
+    },
+    {
+      "path": "components/console.css",
+      "bytes": 36376,
+      "sha256": "6abc86fadaf9adfe23a46417e2c0ef5385dc6136b1094074365b3bf99cbbecba"
     },
     {
       "path": "fonts/LICENSE-jetbrains-mono.txt",
@@ -92,6 +97,11 @@ Git tree object ID `e08476f2e00d3a63790d2c29d8abe52e56b11964` 是 Git 对象 ID�
       "sha256": "1063174bcf4534c98a6f15893ea825ff943a8b8f0b2bf03ff3996cd385c8bedc"
     },
     {
+      "path": "tokens/console.css",
+      "bytes": 2201,
+      "sha256": "146006b1fd98896281bf200791ae86b522e73493faee45d31bcb4cedb46dfbfa"
+    },
+    {
       "path": "tokens/fonts.css",
       "bytes": 1292,
       "sha256": "1a6233a032aeb5ae708baf9a6ce8992ae133ec61385bfa239886537037290165"
@@ -119,7 +129,7 @@ Git tree object ID `e08476f2e00d3a63790d2c29d8abe52e56b11964` 是 Git 对象 ID�
     {
       "path": "tokens/site.css",
       "bytes": 2336,
-      "sha256": "9f60bc9eb76ff6205bba34cade51f4b7cd6a2018615513300d099892f7375723"
+      "sha256": "d8d8d612151b631945a80662b02334a61650d7df826bc873c17c1287f9774120"
     },
     {
       "path": "tokens/typography.css",
@@ -145,7 +155,7 @@ GleanIt 是家族里的深色产品。定稿只规定下面几项，其余版式
 - **标志：** 卷起的浪在蓝紫色日食前（产品家族复古未来标志），源文件与位图见仓库根的 `design/brand/`。
 - **状态：** 不用状态圆点。状态词是等宽文字，中性用次要色，需要人的用琥珀；导航旁的信号是琥珀短词。
 - **官网：** 页头、首屏与收尾卡用深靛蓝，带一点身份色的光；正文用浅底，卡片再亮一档。取值只在 `tokens/site.css`。
-- **背景：** 控制台是纯底色，不放光学地平线，也不放橙、紫锥形光与暖色光带（原 `tokens/dusk.css` 已删）；层次只靠分隔线与留白。`.gleanit-optical-horizon` 只留给本目录 `Showcase.html` 演示原始光学。
+- **背景：** 官网与控制台用同一份材质：深靛麦穗墙纸、纸纹、木画框（图在 `website/public/art/`），内容放在纸上。不放光学地平线。`.gleanit-optical-horizon` 只留给本目录 `Showcase.html` 演示原始光学。
 
 身份色沿用历史 token 名 `--gleanit-ice`（信号「已验证、激活、焦点」），字标另有别名 `--gleanit-identity`。琥珀 `#E5A03D` 仍是唯一的提醒色。
 
@@ -283,7 +293,7 @@ GleanIt 是家族里的深色产品。定稿只规定下面几项，其余版式
 
 - `styles.css` — 唯一入口，引入以下全部。
 - `tokens/` — `fonts.css`、`colors.css`、`typography.css`、`scale.css`（间距、布局、圆角、描边、深度、动效、层级）、`optics.css`（光学地平线、颗粒、高光线、烟熏玻璃）、`base.css`。
-- `components/components.css` — 全部组件样式（`.gleanit-*`）。
+- `components/components.css` — 官网与控制台共用的组件样式（`.gleanit-*`）。`components/console.css` — 控制台自己的组件，只由控制台加载。
 - `scripts/optics.js` — 滚动耦合的光学响应。
 - `fonts/` — Sora 与 JetBrains Mono 的 Latin 子集及 OFL 许可。
 - `guidelines/components.md` — 每个组件的结构、状态与用法。

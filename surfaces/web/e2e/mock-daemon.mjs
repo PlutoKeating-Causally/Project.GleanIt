@@ -52,6 +52,7 @@ const MIME = new Map([
   [".json", "application/json; charset=utf-8"],
   [".woff2", "font/woff2"],
   [".svg", "image/svg+xml"],
+  [".webp", "image/webp"],
   [".png", "image/png"],
   [".ico", "image/x-icon"],
   [".txt", "text/plain; charset=utf-8"],
@@ -191,7 +192,12 @@ function excerpt(text, max = 20) {
 }
 
 /** 与后台程序一致：这几个写方法回的是整张表，用那张表的名字作答。 */
-const ANSWERED_AS = { sea_product_act: "sea_products" };
+const ANSWERED_AS = {
+  sea_product_act: "sea_products",
+  sea_source_add: "sea_sources",
+  sea_source_read: "sea_sources",
+  sea_source_remove: "sea_sources",
+};
 
 const PRODUCTS = ["JellIt", "SayIt"].map((name) => ({
   product: name.toLowerCase(),
@@ -257,6 +263,7 @@ function buildFull(now) {
         topic,
         since_ms,
         valid_until_ms,
+        ...(index % 13 === 2 ? { happens_from_ms: since_ms - 9 * DAY } : {}),
         muted,
         untrusted: source.kind === "sayit" || source.kind === "import",
         by_owner,
@@ -453,7 +460,7 @@ function buildFull(now) {
     passphrase: MOCK_PASSPHRASE,
     agent: { name: "Ehecatl", since_ms: since },
     identity: [
-      { id: "id-name", label: "名字", text: "Ehecatl", layer: "ROOT", since_ms: since, source: NAMED },
+      { id: "name", label: "名字", text: "Ehecatl", layer: "ROOT", since_ms: since, source: NAMED },
       { id: "soul", label: "自述", text: "我说话直接，先说结论。答应的事做到底，做不到会先说。", layer: "SELF_SOFT", since_ms: since, source: NAMED },
       { id: "id-role", label: "身份", text: "你的知己，不是你的傀儡", layer: "ROOT", since_ms: since, source: NAMED },
       { id: "id-voice", label: "说话", text: "直接、平静，先说结论", layer: "SELF_CORE", since_ms: now - 120 * DAY, source: NAMED },
@@ -478,6 +485,11 @@ function buildFull(now) {
     },
     entries,
     privateTerms: ["栗子路"],
+    sources: [
+      { id: "src-1", kind: "folder", name: "读书笔记", location: "/home/you/notes/reading", items: 128, last_read_ms: Date.now() - 2 * 3_600_000, problem: null },
+      { id: "src-2", kind: "feed", name: "编译器周报", location: "https://example.org/weekly.xml", items: 34, last_read_ms: Date.now() - 26 * 3_600_000, problem: null },
+      { id: "src-3", kind: "notion", name: "项目手册", location: "https://www.notion.so/handbook", items: 0, last_read_ms: null, problem: "Notion 说这个密钥看不到这一页。把页面分享给那个集成，再读一遍。" },
+    ],
     sent: {
       last: { at_ms: Date.now() - 3 * 3_600_000, text: "用户：⟦NAME_1⟧下周搬到⟦ADDRESS_1⟧，提醒我请半天假\n你：记下了。" },
     },
@@ -618,6 +630,7 @@ function buildFresh(now) {
     },
     entries: new Map(),
     privateTerms: [],
+    sources: [],
     sent: { last: null },
     relations: [],
     focus: { self_weight: 0.5, us_weight: 0.5, floor_self: 0.2, floor_locked: true },
@@ -655,7 +668,8 @@ class RpcError extends Error {
 
 function toItem(entry) {
   const { id, text, layer, topic, since_ms, valid_until_ms, muted, untrusted, by_owner, source } = entry;
-  return { id, text, layer, topic, since_ms, valid_until_ms, muted, untrusted, by_owner, source: { ...source } };
+  const { happens_from_ms = null, happens_until_ms = null } = entry;
+  return { id, text, layer, topic, since_ms, valid_until_ms, happens_from_ms, happens_until_ms, muted, untrusted, by_owner, source: { ...source } };
 }
 
 function toDetail(entry) {
@@ -850,6 +864,34 @@ const METHODS = {
     Object.assign(row, next);
     const { port } = server.address();
     return { products: structuredClone(state.products), open: params.act === "connect" ? `http://127.0.0.1:${port}/health` : null };
+  },
+
+  sea_sources() {
+    return { sources: structuredClone(state.sources ?? []) };
+  },
+
+  sea_source_add(params) {
+    const location = typeof params?.location === "string" ? params.location.trim() : "";
+    if (location === "") throw new RpcError("INVALID_PARAMS", "地址不能是空的。");
+    if (location.includes("missing")) throw new RpcError("INVALID_PARAMS", "这个文件夹不在这台机器上。");
+    state.sources = state.sources ?? [];
+    const name = location.replace(/\/+$/u, "").split("/").pop() || location;
+    state.sources.push({ id: `src-${state.seq + state.sources.length + 1}`, kind: params.kind, name, location, items: 0, last_read_ms: null, problem: null });
+    return this.sea_sources();
+  },
+
+  sea_source_read(params) {
+    const source = (state.sources ?? []).find((item) => item.id === params?.id);
+    if (!source) throw new RpcError("NOT_FOUND", "没有这处来源。");
+    source.last_read_ms = Date.now();
+    source.items += 1;
+    source.problem = null;
+    return this.sea_sources();
+  },
+
+  sea_source_remove(params) {
+    state.sources = (state.sources ?? []).filter((item) => item.id !== params?.id);
+    return this.sea_sources();
   },
 
   sea_sent() {

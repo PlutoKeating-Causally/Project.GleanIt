@@ -14,7 +14,7 @@
   }
 
   function apply(value) {
-    const light = value === "light" || value === "morning";
+    const light = value !== "dark";
     const choice = light ? "morning" : "dark";
     root.dataset.theme = light ? "light" : "dark";
     root.dataset.themeChoice = choice;
@@ -31,7 +31,7 @@
       stored = localStorage.getItem(legacyKey);
       fromLegacy = stored !== null;
     }
-  } catch { /* Use dark on first paint. */ }
+  } catch { /* Use light on first paint. */ }
   apply(stored);
   if (stored === "light" || fromLegacy) save(root.dataset.themeChoice, fromLegacy);
   document.addEventListener("DOMContentLoaded", () => apply(root.dataset.themeChoice), { once: true });

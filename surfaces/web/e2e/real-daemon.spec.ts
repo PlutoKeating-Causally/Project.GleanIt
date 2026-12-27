@@ -21,20 +21,23 @@ test.describe("真实 gleanitd 同源托管", () => {
     expect(csp).toContain("default-src 'self'");
     expect(csp).toContain("style-src 'self'");
     expect(csp).toContain("frame-ancestors 'none'");
-    expect(await shell.text()).toContain('class="gleanit-grain"');
-    expect(await shell.text()).not.toContain("gleanit-optical-horizon");
+    expect(await shell.text()).toContain('data-theme="light"');
 
     for (const asset of [
       "/assets/app.js",
       "/assets/styles.css",
-      "/assets/optics.js",
       "/assets/theme.js",
       "/assets/favicon.svg",
       "/assets/fonts/sora-latin-500-normal.woff2",
+      "/assets/art/wall-deep.webp",
+      "/assets/art/grain.webp",
+      "/assets/art/field.webp",
     ]) {
       const response = await page.request.get(`${baseUrl}${asset}`);
       expect(response.status(), asset).toBe(200);
       expect((await response.body()).byteLength, asset).toBeGreaterThan(500);
+      // 带着 nosniff：类型不对，浏览器就不画。
+      if (asset.endsWith(".webp")) expect(response.headers()["content-type"], asset).toBe("image/webp");
     }
   });
 
@@ -52,7 +55,8 @@ test.describe("真实 gleanitd 同源托管", () => {
     });
 
     const handshake = page.waitForResponse((response) => response.url().endsWith("/auth/local"));
-    const firstCall = page.waitForResponse((response) => response.url().endsWith("/rpc"));
+    const firstCall = page.waitForResponse((response) =>
+      response.url().endsWith("/rpc") && (response.request().postDataJSON() as { method?: string }).method === "sea_overview");
     await page.goto(`${baseUrl}/`);
 
     const auth = await handshake;
@@ -65,13 +69,12 @@ test.describe("真实 gleanitd 同源托管", () => {
     expect(reply.request().headers()["authorization"]).toBe(`Bearer ${session.token}`);
     const body = (await reply.json()) as { kind?: string; data?: { code?: string } };
 
-    // 骨架完整：三栏都在，品牌名、八个入口、出处栏都渲染出来了。
+    // 骨架完整：品牌名与五个标签都渲染出来了。
     await expect(page.locator('#app[data-boot="ready"]')).toBeVisible();
     await expect(page.locator("#app")).toHaveAttribute("data-connection", "online");
     await expect(page.locator(".gleanit-brand .gleanit-wordmark")).toHaveText("GleanIt");
-    await expect(page.locator("nav a")).toHaveCount(8);
+    await expect(page.locator(".gleanit-tabs a")).toHaveCount(5);
     await expect(page.getByRole("heading", { level: 1 })).toHaveCount(1);
-    await expect(page.locator('[data-role="provenance-lead"]')).not.toBeEmpty();
     // 握手是通的，所以不是「联系不上」。
     await expect(page.locator('[data-role="daemon-status"]')).toBeHidden();
     await expect(page.locator('[data-situation="unreachable"]')).toHaveCount(0);
@@ -80,22 +83,30 @@ test.describe("真实 gleanitd 同源托管", () => {
     expect(body.kind).toBe("sea_overview");
     await expect(page.locator('#app [data-view="overview"][data-state="ready"]')).toBeVisible();
     for (const [key, label] of [
-      ["self", "他"],
       ["memories", "往事"],
-      ["baseline", "底线"],
-      ["hosts", "工具"],
+      ["user", "关于你"],
+      ["us", "你们之间"],
+      ["audit", "改动记录"],
+      ["self", "他是谁"],
+      ["changes", "最近的变化"],
+      ["ways", "相处方式"],
+      ["hosts", "编程工具"],
+      ["products", "你的产品"],
       ["devices", "设备"],
-      ["audit", "记录"],
+      ["settings", "设置"],
     ] as const) {
-      await page.locator(`nav a[data-nav="${key}"]`).click();
+      await page.evaluate((path) => {
+        location.hash = `#/${path}`;
+      }, key);
       await expect(page.locator(`#app[data-view="${key}"]`)).toBeVisible();
       await expect(page.getByRole("heading", { level: 1 })).toHaveText(label);
       await expect(page.locator('[data-situation="not-ready"]')).toHaveCount(0);
       await expect(page.locator('[data-situation="failed"]')).toHaveCount(0);
+      await expect(page.locator(`#app [data-view="${key}"][data-state="ready"]`)).toBeVisible();
     }
 
     // 不变量在真守护进程上同样成立。
-    await expect(page.locator('input:not([type="range"]):not([type="search"]):not([type="password"]), textarea')).toHaveCount(0);
+    await expect(page.getByRole("textbox", { name: /聊天|消息|发给|对话/u })).toHaveCount(0);
     expect(await page.locator(".gleanit-btn-white").count()).toBeLessThanOrEqual(1);
     await page.evaluate(() => document.fonts.ready);
     expect(await page.evaluate(() => document.fonts.check('500 16px "Sora"'))).toBe(true);

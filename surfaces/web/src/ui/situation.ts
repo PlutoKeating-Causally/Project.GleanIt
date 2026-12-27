@@ -74,14 +74,14 @@ export function situation(spec: SituationSpec): HTMLElement {
   if (spec.steps && spec.steps.length > 0) {
     children.push(
       h(
-        "div",
-        { class: "gleanit-rail is-grid is-3", "data-role": "situation-steps" },
+        "ol",
+        { class: "gleanit-steps", "data-role": "situation-steps" },
         ...spec.steps.map((step, index) =>
           h(
-            "div",
-            { class: "gleanit-cell" },
-            h("span", { class: "gleanit-cell-num" }, ordinal(index)),
-            h("p", { class: "gleanit-cell-title" }, step.title),
+            "li",
+            null,
+            h("span", { class: "gleanit-row-no", "aria-hidden": "true" }, ordinal(index)),
+            h("p", { class: "gleanit-steps-title" }, step.title),
             h("p", null, step.text),
           ),
         ),
@@ -127,7 +127,7 @@ export function situation(spec: SituationSpec): HTMLElement {
   return h(
     "section",
     {
-      class: spec.compact ? "gleanit-situation is-compact" : "gleanit-situation",
+      class: spec.compact ? "gleanit-situation is-compact" : "gleanit-situation gleanit-panel",
       "data-situation": spec.kind,
     },
     ...children,

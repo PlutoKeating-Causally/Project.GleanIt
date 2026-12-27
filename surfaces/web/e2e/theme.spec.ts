@@ -1,13 +1,17 @@
 import { expect, test } from "@playwright/test";
 
-test.use({ colorScheme: "light", reducedMotion: "reduce", viewport: { width: 320, height: 720 } });
+/** 两套底色：浅色与官网同一张纸，深色是关了灯的同一间屋子。 */
+const LIGHT = "rgb(247, 243, 234)";
+const DARK = "rgb(23, 27, 51)";
+
+test.use({ colorScheme: "dark", reducedMotion: "reduce", viewport: { width: 320, height: 720 } });
 
 const THEME_KEY = "gleanit.console.theme";
 const LEGACY_THEME_KEY = "gleanit.theme";
 const SUN_PATH = "M16 12a4 4 0 1 1-8 0 4 4 0 1 1 8 0ZM12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5";
 const MOON_PATH = "M20.5 14.3A9 9 0 0 1 9.7 3.5a9 9 0 1 0 10.8 10.8Z";
 
-test("设备深链离线用本地字体；日月按钮原页切换深浅色并跨刷新保留", async ({ page, baseURL }, info) => {
+test("设备深链离线用本地字体；默认浅色；日月按钮原页切换并跨刷新保留", async ({ page, baseURL }, info) => {
   const foreign: string[] = [];
   const origin = new URL(baseURL!).origin;
   await page.route(/^https?:/, route => {
@@ -16,94 +20,93 @@ test("设备深链离线用本地字体；日月按钮原页切换深浅色并�
     return route.abort();
   });
   await page.goto("/#/devices");
-  const theme = page.getByRole("button", { name: "晨光主题" });
+  const theme = page.getByRole("button", { name: "浅色" });
   const glyph = theme.locator('[data-role="theme-glyph"]');
   const body = page.locator("body");
-  await expect(page.getByRole("heading", { level: 2, name: "这台设备", exact: true })).toBeVisible();
-  await expect(theme).toHaveAttribute("aria-pressed", "false");
-  await expect(glyph).toHaveAttribute("d", SUN_PATH);
-  await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
-  await expect(body).toHaveCSS("background-color", "rgb(22, 24, 39)");
-  expect(await page.evaluate(async () => (await document.fonts.load('400 16px "Sora"', 'GleanIt')).length)).toBeGreaterThan(0);
-  await info.attach("devices-dark", { body: await page.screenshot(), contentType: "image/png" });
-  await theme.click();
+  await expect(page.getByRole("heading", { level: 2, name: "书房的台式机", exact: true })).toBeVisible();
+  // 默认浅色，不跟系统走。
   await expect(theme).toHaveAttribute("aria-pressed", "true");
   await expect(glyph).toHaveAttribute("d", MOON_PATH);
   await expect(page.locator("html")).toHaveAttribute("data-theme", "light");
-  expect(await page.evaluate(key => localStorage.getItem(key), THEME_KEY)).toBe("morning");
-  await expect(body).toHaveCSS("background-color", "rgb(246, 245, 241)");
-  await expect(body).toHaveCSS("color", "rgb(27, 26, 23)");
-  await page.emulateMedia({ colorScheme: "dark" });
-  await page.reload();
-  await expect(theme).toHaveAttribute("aria-pressed", "true");
-  await expect(page.locator("html")).toHaveAttribute("data-theme", "light");
-  await expect(body).toHaveCSS("background-color", "rgb(246, 245, 241)");
-  await expect(body).toHaveCSS("color", "rgb(27, 26, 23)");
-  await expect(page.getByRole("heading", { level: 2, name: "这台设备", exact: true })).toBeVisible();
-  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
+  await expect(body).toHaveCSS("background-color", LIGHT);
+  expect(await page.evaluate(key => localStorage.getItem(key), THEME_KEY)).toBeNull();
+  expect(await page.evaluate(async () => (await document.fonts.load('400 16px "Sora"', 'GleanIt')).length)).toBeGreaterThan(0);
   await info.attach("devices-light", { body: await page.screenshot(), contentType: "image/png" });
   await theme.click();
   await expect(theme).toHaveAttribute("aria-pressed", "false");
+  await expect(glyph).toHaveAttribute("d", SUN_PATH);
   await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
+  expect(await page.evaluate(key => localStorage.getItem(key), THEME_KEY)).toBe("dark");
+  await expect(body).toHaveCSS("background-color", DARK);
+  await page.emulateMedia({ colorScheme: "light" });
   await page.reload();
   await expect(theme).toHaveAttribute("aria-pressed", "false");
-  await expect(body).toHaveCSS("background-color", "rgb(22, 24, 39)");
+  await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
+  await expect(body).toHaveCSS("background-color", DARK);
+  await expect(page.getByRole("heading", { level: 2, name: "书房的台式机", exact: true })).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
+  await info.attach("devices-dark", { body: await page.screenshot(), contentType: "image/png" });
+  await theme.click();
+  await expect(theme).toHaveAttribute("aria-pressed", "true");
+  await page.reload();
+  await expect(theme).toHaveAttribute("aria-pressed", "true");
+  await expect(body).toHaveCSS("background-color", LIGHT);
   expect(foreign).toEqual([]);
 });
 
-test("未知外观回深色，禁用持久化仍可手动切换", async ({ page }) => {
+test("未知外观回浅色，禁用持久化仍可手动切换", async ({ page }) => {
   await page.addInitScript(() => {
     localStorage.setItem("gleanit.theme", "unknown");
     Storage.prototype.setItem = () => { throw new DOMException("blocked", "SecurityError"); };
   });
   await page.goto("/#/devices");
-  const theme = page.getByRole("button", { name: "晨光主题" });
+  const theme = page.getByRole("button", { name: "浅色" });
+  await expect(theme).toHaveAttribute("aria-pressed", "true");
+  await theme.click();
   await expect(theme).toHaveAttribute("aria-pressed", "false");
+  await expect(page.locator("body")).toHaveCSS("background-color", DARK);
   await theme.click();
   await expect(theme).toHaveAttribute("aria-pressed", "true");
-  await expect(page.locator("body")).toHaveCSS("background-color", "rgb(246, 245, 241)");
-  await theme.click();
-  await expect(theme).toHaveAttribute("aria-pressed", "false");
-  await expect(page.locator("body")).toHaveCSS("background-color", "rgb(22, 24, 39)");
+  await expect(page.locator("body")).toHaveCSS("background-color", LIGHT);
 });
 
-test("旧 light 偏好首次读取即迁移到控制台自己的 morning 命名空间", async ({ page }) => {
-  await page.addInitScript(({ legacyKey }) => localStorage.setItem(legacyKey, "light"), {
-    legacyKey: LEGACY_THEME_KEY,
+for (const [legacy, theme, choice] of [["light", "light", "morning"], ["dark", "dark", "dark"]] as const) {
+  test(`以前选过 ${legacy} 的照旧，并搬到控制台自己的命名空间`, async ({ page }) => {
+    await page.addInitScript(([key, value]) => localStorage.setItem(key ?? "", value ?? ""), [LEGACY_THEME_KEY, legacy]);
+    await page.goto("/#/devices");
+    await expect(page.locator("html")).toHaveAttribute("data-theme", theme);
+    await expect(page.getByRole("button", { name: "浅色" })).toHaveAttribute("aria-pressed", String(theme === "light"));
+    expect(
+      await page.evaluate(
+        ({ key, legacyKey }) => ({ current: localStorage.getItem(key), legacy: localStorage.getItem(legacyKey) }),
+        { key: THEME_KEY, legacyKey: LEGACY_THEME_KEY },
+      ),
+    ).toEqual({ current: choice, legacy: null });
   });
-  await page.goto("/#/devices");
-  await expect(page.locator("html")).toHaveAttribute("data-theme", "light");
-  await expect(page.getByRole("button", { name: "晨光主题" })).toHaveAttribute("aria-pressed", "true");
-  expect(
-    await page.evaluate(
-      ({ key, legacyKey }) => ({ current: localStorage.getItem(key), legacy: localStorage.getItem(legacyKey) }),
-      { key: THEME_KEY, legacyKey: LEGACY_THEME_KEY },
-    ),
-  ).toEqual({ current: "morning", legacy: null });
-});
+}
 
 test("网站与回环控制台的浏览器来源不共享显式选择", async ({ page, baseURL }) => {
   await page.goto("/#/devices");
-  await page.getByRole("button", { name: "晨光主题" }).click();
-  await expect(page.locator("html")).toHaveAttribute("data-theme", "light");
+  await page.getByRole("button", { name: "浅色" }).click();
+  await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
 
   const alternateOrigin = new URL(baseURL!);
   alternateOrigin.hostname = alternateOrigin.hostname === "127.0.0.1" ? "localhost" : "127.0.0.1";
   await page.goto(new URL("/#/devices", alternateOrigin).href);
-  await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
+  await expect(page.locator("html")).toHaveAttribute("data-theme", "light");
   expect(await page.evaluate(key => localStorage.getItem(key), THEME_KEY)).toBeNull();
 
   await page.goto("/#/devices");
-  await expect(page.locator("html")).toHaveAttribute("data-theme", "light");
-  expect(await page.evaluate(key => localStorage.getItem(key), THEME_KEY)).toBe("morning");
+  await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
+  expect(await page.evaluate(key => localStorage.getItem(key), THEME_KEY)).toBe("dark");
 });
 
 test("深浅主题之间只改变颜色、阴影与日月 glyph", async ({ page }) => {
   await page.goto("/#/devices");
   await page.evaluate(() => document.fonts.ready);
-  await expect(page.locator(".gleanit-optical-horizon")).toHaveCount(0);
+  await expect(page.locator('main [aria-busy="true"]')).toHaveCount(0);
   const ground = () => page.evaluate(() => getComputedStyle(document.body).backgroundColor);
-  expect(await ground()).toBe("rgb(22, 24, 39)");
+  expect(await ground()).toBe(LIGHT);
   const inspect = () =>
     page.evaluate(() =>
       Array.from(document.querySelectorAll<HTMLElement>("html, body, body *")).map((element, index) => {
@@ -128,11 +131,10 @@ test("深浅主题之间只改变颜色、阴影与日月 glyph", async ({ page 
       }),
     );
 
-  const dark = await inspect();
-  await page.getByRole("button", { name: "晨光主题" }).click();
-  expect(await inspect()).toEqual(dark);
-  expect(await ground()).toBe("rgb(246, 245, 241)");
-  expect(await page.evaluate(() => getComputedStyle(document.body).backgroundImage)).toBe("none");
+  const light = await inspect();
+  await page.getByRole("button", { name: "浅色" }).click();
+  expect(await inspect()).toEqual(light);
+  expect(await ground()).toBe(DARK);
 });
 
 test("辅助控制台只经回环 sea 接口读取且没有对话输入", async ({ page, baseURL }) => {
@@ -181,6 +183,7 @@ test("辅助控制台只经回环 sea 接口读取且没有对话输入", async 
     "sea_private_terms",
     "sea_products",
     "sea_sent",
+    "sea_sources",
   ]);
   const violations: string[] = [];
   page.on("request", request => {
@@ -189,9 +192,10 @@ test("辅助控制台只经回环 sea 接口读取且没有对话输入", async 
     const staticResource =
       request.method() === "GET" &&
       (url.pathname === "/" ||
-        /^\/assets\/(?:app|theme|optics)\.js$/u.test(url.pathname) ||
+        /^\/assets\/(?:app|theme)\.js$/u.test(url.pathname) ||
         url.pathname === "/assets/styles.css" ||
         url.pathname === "/assets/favicon.svg" ||
+        /^\/assets\/art\/[a-z-]+\.webp$/u.test(url.pathname) ||
         /^\/assets\/fonts\/(?:[a-z0-9-]+\.woff2|LICENSE-[a-z0-9-]+\.txt)$/u.test(url.pathname));
     if (url.origin === origin && staticResource) return;
     if (url.origin === origin && url.pathname === "/auth/local" && request.method() === "POST") return;
@@ -211,7 +215,9 @@ test("辅助控制台只经回环 sea 接口读取且没有对话输入", async 
   page.on("websocket", socket => violations.push(`websocket:${socket.url()}`));
 
   await page.goto("/#/devices");
-  for (const view of ["self", "user", "us", "memories", "baseline", "hosts", "devices", "audit"]) {
+  for (const view of [
+    "memories", "user", "us", "audit", "self", "changes", "ways", "hosts", "products", "sources", "settings", "devices",
+  ]) {
     await page.evaluate(hash => {
       location.hash = hash;
     }, `#/${view}`);
@@ -234,7 +240,7 @@ test("辅助控制台只经回环 sea 接口读取且没有对话输入", async 
     ),
   ).toBe(true);
   await expect(page.getByRole("textbox", { name: /聊天|消息|发给|对话/u })).toHaveCount(0);
-  await expect(page.getByRole("button", { name: "晨光主题" })).toHaveAttribute("aria-pressed", /^(?:true|false)$/u);
+  await expect(page.getByRole("button", { name: "浅色" })).toHaveAttribute("aria-pressed", /^(?:true|false)$/u);
 
   await page.route("**/__network-probe/**", route => route.abort());
   await page.evaluate(probeOrigin => {

@@ -29,7 +29,7 @@ export interface FeedbackHost {
 }
 
 export function feedbackSection(host: FeedbackHost, options: FeedbackOptions): HTMLElement {
-  const container = h("section", { class: "gleanit-view-section", "data-section": "feedback" });
+  const container = h("section", { class: "gleanit-panel", "data-section": "feedback", "aria-label": "说说用得怎么样" });
   const fetcher = options.fetcher ?? ((...args: Parameters<typeof fetch>) => fetch(...args));
   let open = false;
   let sent = false;
@@ -111,22 +111,33 @@ export function feedbackSection(host: FeedbackHost, options: FeedbackOptions): H
   };
 
   const entry = (): Node[] => [
-    ...(sent ? [h("p", { class: "gleanit-meta", "data-role": "feedback-sent" }, "收到了，谢谢。")] : []),
     h(
-      "button",
-      {
-        type: "button",
-        class: "gleanit-btn-text",
-        "data-action": "feedback-open",
-        onclick: () => {
-          fresh();
-          sent = false;
-          open = true;
-          draw();
-          container.querySelector<HTMLElement>('[role="radio"]')?.focus();
+      "header",
+      { class: "gleanit-panel-head" },
+      h(
+        "div",
+        null,
+        h("h2", { class: "gleanit-panel-title" }, "说说用得怎么样"),
+        sent
+          ? h("p", { class: "gleanit-panel-note", "data-role": "feedback-sent" }, "收到了，谢谢。")
+          : h("p", { class: "gleanit-panel-note" }, "匿名发给我们，不带账号。"),
+      ),
+      h(
+        "button",
+        {
+          type: "button",
+          class: "gleanit-btn-outline is-compact",
+          "data-action": "feedback-open",
+          onclick: () => {
+            fresh();
+            sent = false;
+            open = true;
+            draw();
+            container.querySelector<HTMLElement>('[role="radio"]')?.focus();
+          },
         },
-      },
-      "说说用得怎么样",
+        sent ? "再写一份" : "写几句",
+      ),
     ),
   ];
 
@@ -198,8 +209,8 @@ export function feedbackSection(host: FeedbackHost, options: FeedbackOptions): H
     });
     const built = h(
       "form",
-      { class: "gleanit-clause-form", novalidate: true, "data-role": "feedback-form", "aria-labelledby": headingId },
-      h("h2", { class: "gleanit-view-section-title is-minor", id: headingId }, "说说用得怎么样"),
+      { class: "gleanit-clause-form gleanit-panel-body", novalidate: true, "data-role": "feedback-form", "aria-labelledby": headingId },
+      h("h2", { class: "gleanit-panel-title", id: headingId }, "说说用得怎么样"),
       h(
         "div",
         { class: "gleanit-segmented", role: "radiogroup", "aria-labelledby": headingId },
@@ -239,7 +250,7 @@ export function feedbackSection(host: FeedbackHost, options: FeedbackOptions): H
         { class: "gleanit-actions" },
         h(
           "button",
-          { type: "submit", class: "gleanit-btn-outline is-compact", "data-focus-key": "feedback-send" },
+          { type: "submit", class: "gleanit-btn-solid", "data-focus-key": "feedback-send" },
           "发送",
         ),
         h(

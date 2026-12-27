@@ -192,136 +192,23 @@
 
 ---
 
-# 应用组件
+# 控制台组件
 
-以下组件为控制台（`docs/CONSOLE.md`）追加：一个没有聊天框的产品界面。它们全部取用既有 token，不引入新的颜色、阴影或动效；上文各组件的行为不变。
+控制台自己的组件在 `components/console.css`，取值在 `tokens/site.css`（与官网同一份）和 `tokens/console.css`（只给控制台，含深色）。两份都由 `surfaces/web/build.mjs` 加载，官网不带。结构、对齐与动作的规则写在 [`docs/CONSOLE.md`](../../../docs/CONSOLE.md) 第 2 节，这里只列类名。
 
-## 应用骨架 `.gleanit-app`
+| 类 | 用处 |
+| --- | --- |
+| `.gleanit-app-top` / `.gleanit-view-top` | 贴着墙纸的页头与页首；墙纸从内框铺到视口两边 |
+| `.gleanit-tabs` / `.gleanit-subtabs` | 五个标签；插在桌沿上的小标签 |
+| `.gleanit-panel` | 一张纸。`-head`（标题、说明、靠右的状态）、`-body`、`-part`（同一张纸上的第二件事）、`-foot` |
+| `.gleanit-row` | 纸上的一行：文字、靠右的日期、一行来历。`.is-plain` 不可选，`.has-action` 行末有按钮，`.is-ledger` 四列对齐，`.is-numbered` 带编号 |
+| `.gleanit-pick` | 选中一条的按钮，点按范围是整条 |
+| `.gleanit-note` | 便笺：选中那一条的全文、动作与来历 |
+| `.gleanit-pairs` / `.gleanit-setting` | 名目与说明、名目与选项，名目各自成列 |
+| `.gleanit-btn-solid` | 把写好的东西交出去，一张纸最多一个 |
+| `.gleanit-switch` | 一个可以拨的词，开着的带勾 |
+| `.gleanit-scale` | 两端之间的一个标记，和一段到不了的地方；全站一根 |
+| `.gleanit-situation` | 空、失败、联系不上：现状与下一步 |
+| `.gleanit-dialog` | 不可撤回的动作之前的再次确认；唯一有阴影的东西 |
 
-三栏，各有固定职责，从不互换。
-
-```html
-<div class="gleanit-page">
-  <div class="gleanit-app">
-    <a class="gleanit-skip-link" href="#main">跳到正文</a>
-    <header class="gleanit-app-nav">
-      <div class="gleanit-app-nav-inner">
-        <div class="gleanit-app-status" role="status" hidden>…</div>
-        <div class="gleanit-app-bar">
-          <div class="gleanit-app-brand"><a class="gleanit-brand"><span class="gleanit-wordmark"><span class="gleanit-wordmark-accent">Glean</span>It</span></a></div>
-          <nav class="gleanit-sidenav"><ul class="gleanit-app-nav-list"><li><a aria-current="page">…</a></li></ul></nav>
-        </div>
-      </div>
-    </header>
-    <main class="gleanit-app-main">…</main>
-    <aside class="gleanit-app-aside"><div class="gleanit-app-aside-inner">…</div></aside>
-  </div>
-</div>
-```
-
-- 左栏 `.gleanit-app-nav` 与右栏 `.gleanit-app-aside` 是不透明的 `--gleanit-void`，与透明的 `.gleanit-app-main` 之间只用 1px 分隔线分开。两栏内容各自 sticky。
-- 导航入口沿用 `.gleanit-sidenav` 的链接样式；入口旁的 `.gleanit-nav-signal`（琥珀色等宽短词，如「2 处」）只表示「这一页有事在等你」，并带一句读屏文字。
-- `.gleanit-app-status`：导航上方的一行，由琥珀状态词、一句下一步和一个紧凑描边按钮组成。只在后端联系不上时出现。
-- `.gleanit-app-main` 是一个 `container`（名为 `gleanit-main`）：其中的 `.gleanit-rail.is-grid` 按这一栏的宽度换列（四格在 38rem 以下成对，三格在 30rem 以下直接单列，24rem 以下全部单列），而不是按视口。
-- ≤ 900px：导航收成顶部一行，入口横向滚动、不折叠成汉堡菜单；右栏变成正文下方的一段。此时 `.gleanit-app` 上的 `--gleanit-app-layout` 为 `narrow`，脚本读它而不是重述断点。
-- `.gleanit-app-aside.is-following`：窄屏下把右栏挪到选中条目的内部，紧跟在它下面；条目自己的文字不再重复。
-- 骨架内的 `:disabled` 与 `[aria-disabled="true"]` 一律 0.38 不透明度。写操作在途时用 `aria-disabled` 而不是 `disabled`，以免键盘焦点丢失。
-
-## 视图 `.gleanit-view`
-
-- `.gleanit-view-head`：左侧 `h1.gleanit-title` 加一句 `.gleanit-view-lead`，右侧是这一页的状态词（可选）。
-- `.gleanit-view-section`：视图内的区块。顶部一条发丝线，其上叠一条随滚动点亮的高光线（加 `data-gleanit-lit`）。标题用 `.gleanit-view-section-title`；紧随并从属于上一区块的用 `.is-minor`，字号小一级。
-- `.gleanit-presence`：居中的 `.gleanit-display` 名字、一句 `.gleanit-lead` 和一行 `.gleanit-meta-line`。一个产品里只用一次。
-- 单元格补充：`.gleanit-cell-title`（任意标题级别的单元格标题）、`.gleanit-cell-note`（等宽的日期或计数）、`.gleanit-cell-sub`（第二句更安静的话）。`.gleanit-rail-group` 把一条栅格和它的 `.gleanit-rail-head` 结成一组，组与组之间留 2.25rem；组里还没有东西可列时用一句 `.gleanit-rail-group-note`。
-
-## 选取 `.gleanit-pick`
-
-选中一个条目以查看它的来历。
-
-- `.gleanit-pick` 是一个只带条目自身文字的 `<button>`，它的 `::after` 铺满所在容器，因此整个条目都可点，而标题层级与文字语义保持不变。容器是 `.gleanit-row`、`.gleanit-clause` 或 `.gleanit-cell.is-pickable`。
-- 选中态：容器加 `.is-current`（0.06 白填充；行与条款另有 `inline-start` 一条 1.5px 白线），按钮加 `aria-current="true"`。不使用冰蓝。
-- 焦点环画在整个容器上：1px 冰蓝，内收 1px。
-- 条目内部其它可交互的内容放进 `.gleanit-row-detail` / `.gleanit-row-action`，它们位于点击区之上。
-- 一组条目加 `data-roving` 后只占一个 Tab 停靠点，组内用方向键移动。
-
-## 行列表 `.gleanit-list` / `.gleanit-row`
-
-- `.gleanit-list` 顶部一条 0.10 白线，行与行之间是发丝线。没有外框。
-- `.gleanit-row`：`.gleanit-pick > .gleanit-row-text` 加一行 `.gleanit-row-meta`（等宽元信息与状态词）。
-- `.gleanit-row.has-action`：行末带一个紧凑描边按钮。`.gleanit-row.is-ledger`：一行里依次是等宽时间 `.gleanit-ledger-time`、动作 `.gleanit-ledger-kind`、对象（`.gleanit-pick`）与执行者。
-- `.gleanit-list-foot`：列表底部的计数与「再看一些」。列表按页读取，不做无限滚动。
-- `.gleanit-signals` / `.gleanit-signal`：一个标记、一句话、一个靠右的安静事实。用于格子里的短清单。
-
-## 定义列表 `.gleanit-deflist`
-
-两列的 `<dl>`：左是等宽的术语，右是值；行间发丝线。值是标识符时加 `.is-mono`。
-
-## 时间线 `.gleanit-timeline`
-
-- 一条 0.18 白的竖轨，节点是压在轨上的 5px 方刻度。节点默认中性；`.is-amber` 表示这一步由人亲手做出；`.is-current` 为白色。
-- `.gleanit-timeline-day` 是按天分组的小标题（等宽）。条目里依次是 `.gleanit-timeline-time` 与 `.gleanit-timeline-text`。
-- `.is-compact` 用于侧栏里的短历史。
-
-## 主从 `.gleanit-split`
-
-左侧 `.gleanit-split-list` 是结果，右侧 `.gleanit-split-detail` 是选中条目的全文与动作，中间一条发丝线；详情在滚动时保持可见。≤ 900px 改为钻取：没有选中时只显示列表，选中后（容器加 `.has-selection`）只显示详情和一个 `.gleanit-split-back`。
-
-## 工具条与动作
-
-- `.gleanit-toolbar`：一行里放输入框、分段控件和靠右的计数。
-- `.gleanit-sentences` / `.gleanit-sentence`：把一项设置写成一句话，选择（通常是分段控件）嵌在它补全的那句话里，例如「他见面时［可以先提一件事｜等我先说］」。用它代替一排光秃秃的开关。
-- `.gleanit-actions`：左对齐的一排按钮。
-- `.gleanit-btn-outline.is-compact`：行内尺度的描边按钮。在 `.gleanit-actions` 里带 `aria-pressed="true"` 时显示为按下（0.10 白填充、0.42 白边）。
-- `.gleanit-btn-text`：最安静的文字按钮（取消、返回、展开），带低透明度下划线。
-- `.gleanit-state.is-quiet`：只陈述事实、不向人要什么的状态词，比冰蓝和琥珀都安静。
-- `.gleanit-code-chip`：句子里的一条命令。
-
-## 表单
-
-- `.gleanit-field`：`.gleanit-field-label` + 控件 + `.gleanit-field-hint`。出错时提示加 `.is-amber`（需要人介入），并同时以文字说明原因。
-- `.gleanit-input.is-multiline`：多行文本，容器与单行输入框同族，内部放 `<textarea>`。
-- `.gleanit-input.is-secret`：口令。等宽、略放字距。
-- 复选框、开关与下拉仍未定义。
-
-## 条款 `.gleanit-clauses`
-
-一份简短的编号文书：每条是 `.gleanit-clause-no`（等宽两位数）、`.gleanit-clause-title`、`.gleanit-clause-text`。
-
-## 刻度 `.gleanit-scale`
-
-两端之间的一个标记，和一条它越不过去的线。
-
-```html
-<div class="gleanit-scale">            <!-- 经 CSSOM 设置 --gleanit-scale-limit: 0–100 -->
-  <div class="gleanit-scale-ends"><span>甲</span><span>乙</span></div>
-  <div class="gleanit-scale-track">
-    <div class="gleanit-scale-ticks"></div>
-    <div class="gleanit-scale-limit"></div>
-    <input class="gleanit-scale-input" type="range" min="0" max="<limit>" />
-  </div>
-  <div class="gleanit-scale-legend">…</div>
-</div>
-```
-
-- 底轨是一条 0.18 白线，每十分之一一个刻度；标记是一个白色圆点。
-- `--gleanit-scale-limit` 之外是虚线，起点处一条 1.5px 的白色竖线。原生滑杆只覆盖允许的那一段，所以标记在物理上到不了线的另一边。
-- 没有填充色、没有冰蓝；焦点环是标记外的 1px 冰蓝。一个产品里至多一根。
-
-## 对话框 `.gleanit-dialog`
-
-原生 `<dialog>` 的模态，用于不可撤回的动作之前的再次确认。
-
-- `#070707` 底、0.14 白边、6px 圆角，带系统唯一的阴影；背景遮罩是 84% 的黑，不加模糊。出现与消失都没有动画。
-- 自上而下：琥珀状态词、`.gleanit-dialog-title`、`.gleanit-dialog-body`（可含 `.gleanit-prompt-quote` 引出被操作的原文）、可选字段、`.gleanit-dialog-actions`（右对齐：`.gleanit-btn-text` 取消 + `.gleanit-btn-outline` 确认）。
-- 对话框里不放 `.gleanit-btn-white`。没有字段时默认焦点在「取消」。
-
-## 状态版面 `.gleanit-situation`
-
-空、失败、未就绪、联系不上：说清现状和下一步，而不是一行灰字。
-
-- 自上而下：状态词、`.gleanit-situation-title`、`.gleanit-situation-body`，然后是步骤（`.gleanit-rail.is-grid.is-3`）、事实（`.gleanit-deflist`）、命令（`.gleanit-cmd`）与一个动作，按需取用。
-- `.is-compact`：页面只有一部分为空时，嵌在那一部分原本的位置。
-
-## 无障碍
-
-- `.gleanit-sr-only`：只给读屏的文字。`.gleanit-skip-link`：只在获得键盘焦点时可见的「跳到正文」。
+规则：只用 token，不写颜色字面量；字重只有 400 与 500；过渡只作用于颜色；没有位移和关键帧。

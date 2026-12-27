@@ -2,65 +2,65 @@ import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it, vi } from "vitest";
 import { navSignals } from "../src/app.js";
-import { ALL_VIEWS, hrefFor, PAGES, parseRoute } from "../src/shell/routes.js";
+import { ALL_VIEWS, hrefFor, parseRoute, TABS } from "../src/shell/routes.js";
 import { FakeApi, freshFixture, fullFixture } from "./fake_api.js";
-import { mount, settle } from "./harness.js";
+import { mount, press, settle } from "./harness.js";
 
 const read = (rel: string): string => readFileSync(fileURLToPath(new URL(rel, import.meta.url)), "utf8");
 
 const EVERY_HASH = ALL_VIEWS.map((view) => hrefFor(view.key));
 
-describe("骨架：三栏各有固定职责", () => {
-  it("左是导航、中是正文、右是出处，各是一个地标", async () => {
-    const ui = await mount();
+/** 有便笺的那几页。 */
+const NOTED = ALL_VIEWS.filter((view) => view.sentence !== "");
+
+describe("骨架：页头的五个标签，标签下的小页，选中条目的便笺", () => {
+  it("页头、正文各一个地标；便笺在正文里，和列表并排", async () => {
+    const ui = await mount({ hash: "#/memories" });
     expect(ui.root.classList.contains("gleanit-app")).toBe(true);
-    expect(ui.all("header.gleanit-app-nav")).toHaveLength(1);
-    expect(ui.all("nav")).toHaveLength(1);
-    expect(ui.q("nav").getAttribute("aria-label")).toBe("页面");
+    expect(ui.all("header.gleanit-app-top")).toHaveLength(1);
+    expect(ui.all("nav").map((nav) => nav.getAttribute("aria-label"))).toEqual(["标签", "记忆"]);
     expect(ui.all("main")).toHaveLength(1);
     expect(ui.all("aside")).toHaveLength(1);
-    expect(ui.aside.getAttribute("aria-labelledby")).toBe("sea-provenance-label");
-    expect(ui.q("#sea-provenance-label").textContent).toBe("出处");
+    expect(ui.main.contains(ui.aside)).toBe(true);
+    expect(ui.aside.getAttribute("aria-label")).toBe("选中的这一条");
     expect(ui.root.dataset["boot"]).toBe("ready");
     expect(ui.root.dataset["connection"]).toBe("online");
   });
 
-  it("导航是八页的入口，顺序固定；品牌名包着光谱字标并回到总览", async () => {
+  it("五个标签，顺序固定；品牌名包着字标并回到总览", async () => {
     const ui = await mount();
-    const entries = ui.all<HTMLAnchorElement>("nav a");
-    expect(entries.map((entry) => entry.dataset["nav"])).toEqual([
-      "self",
-      "user",
-      "us",
-      "memories",
-      "baseline",
-      "hosts",
-      "devices",
-      "audit",
-    ]);
-    expect(entries.map((entry) => entry.querySelector("span")?.textContent)).toEqual([
-      "他",
-      "我",
-      "我们",
-      "往事",
-      "底线",
-      "工具",
-      "设备",
-      "记录",
-    ]);
+    const tabs = ui.all<HTMLAnchorElement>("nav.gleanit-tabs a");
+    expect(tabs.map((tab) => tab.querySelector("span")?.textContent)).toEqual(["总览", "记忆", "他", "连接", "设置"]);
+    expect(tabs.map((tab) => tab.getAttribute("href"))).toEqual(["#/", "#/memories", "#/self", "#/hosts", "#/settings"]);
     const brand = ui.q<HTMLAnchorElement>(".gleanit-brand");
     expect(brand.getAttribute("href")).toBe("#/");
     expect(brand.querySelector(".gleanit-wordmark")?.textContent).toBe("GleanIt");
     expect(brand.getAttribute("aria-current")).toBe("page");
-    // 光谱字标只出现这一处。
     expect(ui.all(".gleanit-wordmark")).toHaveLength(1);
+  });
+
+  it("每个标签下列出它的小页，当前那张带 aria-current；只有一页的标签不列", async () => {
+    const ui = await mount();
+    for (const tab of TABS) {
+      for (const view of tab.views) {
+        await ui.go(hrefFor(view.key));
+        expect(ui.q("nav.gleanit-tabs a[aria-current]").textContent, view.key).toContain(tab.label);
+        const pages = ui.all<HTMLAnchorElement>("nav.gleanit-subtabs a");
+        expect(pages.map((page) => page.dataset["nav"]), view.key).toEqual(
+          tab.views.length < 2 ? [] : tab.views.map((item) => item.key),
+        );
+        if (pages.length > 0) {
+          expect(pages.filter((page) => page.getAttribute("aria-current") === "page").map((page) => page.dataset["nav"])).toEqual([view.key]);
+        }
+      }
+    }
   });
 
   it("换页：当前入口带 aria-current，标题成为焦点，页面标题跟着变", async () => {
     const ui = await mount();
     await ui.go("#/memories");
-    expect(ui.q('nav a[data-nav="memories"]').getAttribute("aria-current")).toBe("page");
-    expect(ui.all('nav a[aria-current="page"]')).toHaveLength(1);
+    expect(ui.q('.gleanit-subtabs a[data-nav="memories"]').getAttribute("aria-current")).toBe("page");
+    expect(ui.all('.gleanit-tabs a[aria-current="page"]')).toHaveLength(1);
     expect(ui.q(".gleanit-brand").hasAttribute("aria-current")).toBe(false);
     expect(document.title).toBe("往事 · GleanIt");
     expect(document.activeElement).toBe(ui.q("main h1"));
@@ -82,6 +82,7 @@ describe("骨架：三栏各有固定职责", () => {
 
   it("不认识的地址回到总览", () => {
     expect(parseRoute("#/nowhere").info.key).toBe("overview");
+    expect(parseRoute("#/baseline").info.key).toBe("overview");
     expect(parseRoute("").info.key).toBe("overview");
     expect(parseRoute("#/memories/mem%2F1")).toMatchObject({ info: { key: "memories" }, param: "mem/1" });
     expect(hrefFor("memories", "mem/1")).toBe("#/memories/mem%2F1");
@@ -96,50 +97,72 @@ describe("骨架：三栏各有固定职责", () => {
   });
 });
 
-describe("出处栏永不留空", () => {
-  it("没有选中时是这一页的一句话说明", async () => {
+describe("便笺永不留空", () => {
+  it("宽屏一进来就摊开第一条；没有便笺的页不放一张空的", async () => {
     const ui = await mount();
     for (const view of ALL_VIEWS) {
       await ui.go(hrefFor(view.key));
-      const lead = ui.q('[data-role="provenance-lead"]').textContent ?? "";
-      expect(lead.length, view.key).toBeGreaterThan(8);
-      if (view.key !== "memories") {
-        // 往事在宽屏下自动选中第一条；其余各页此刻都没有选中。
-        expect(lead, view.key).toBe(view.sentence);
-        expect(ui.aside.dataset["selected"]).toBe("false");
+      if (view.sentence === "") {
+        expect(ui.all("aside"), view.key).toHaveLength(0);
+        continue;
       }
+      expect(ui.aside.dataset["selected"], view.key).toBe("true");
+      expect(ui.q('[data-role="provenance-title"]').textContent?.length, view.key).toBeGreaterThan(1);
+      expect(ui.q('[data-role="provenance-lead"]').textContent?.length, view.key).toBeGreaterThan(4);
+      expect(ui.all('main .is-current [aria-current="true"]'), view.key).toHaveLength(1);
     }
   });
 
-  it("刚装好、什么都没有的时候同样不留空", async () => {
+  it("编程工具有一步不通时，先摊开不通的那一步", async () => {
+    const ui = await mount({ hash: "#/hosts" });
+    expect(ui.q('[data-role="provenance-title"]').textContent).toBe("Claude Code · 收新事");
+  });
+
+  it("自己收起来之后写这一页的一句话，再回来不替你摊开", async () => {
+    const ui = await mount({ hash: "#/changes" });
+    ui.q<HTMLButtonElement>(".is-current .gleanit-pick").click();
+    expect(ui.q('[data-role="provenance-lead"]').textContent).toBe("选一次变化，这里写着长出它的那几次相处。");
+    expect(ui.aside.dataset["selected"]).toBe("false");
+    await ui.go("#/ways");
+    await ui.go("#/changes");
+    expect(ui.aside.dataset["selected"]).toBe("false");
+  });
+
+  it("刚装好、什么都没有的时候写这一页的一句话", async () => {
     const ui = await mount({ api: new FakeApi(freshFixture()) });
-    for (const view of ALL_VIEWS) {
+    for (const view of NOTED.filter((item) => item.key !== "devices")) {
       await ui.go(hrefFor(view.key));
       expect(ui.q('[data-role="provenance-lead"]').textContent, view.key).toBe(view.sentence);
     }
   });
 
-  it("窄屏下出处跟到选中的那一条里面；取消选中就回到正文下方", async () => {
+  it("窄屏先看列表；选中之后便笺跟到那一条里面，取消选中就离开", async () => {
     const ui = await mount({ hash: "#/user", narrow: true });
-    expect(ui.aside.previousElementSibling).toBe(ui.main);
-    ui.q<HTMLButtonElement>('[data-entry="pref-1"] .gleanit-pick').click();
+    for (const view of NOTED) {
+      await ui.go(hrefFor(view.key));
+      expect(ui.aside.dataset["selected"], view.key).toBe("false");
+      expect(ui.all("main .is-current"), view.key).toHaveLength(0);
+    }
+    await ui.go("#/user");
+    press(ui.q('[data-entry="pref-1"] .gleanit-pick'));
     await settle();
     const row = ui.q('[data-entry="pref-1"]');
     expect(row.contains(ui.aside)).toBe(true);
     expect(ui.aside.classList.contains("is-following")).toBe(true);
     expect(ui.q('[data-role="provenance-title"]').textContent).toBe("回答先给结论，再给理由。");
+    expect(document.activeElement).toBe(ui.q('[data-entry="pref-1"] .gleanit-pick'));
 
     ui.q<HTMLButtonElement>('[data-entry="pref-1"] .gleanit-pick').click();
     await settle();
-    expect(ui.aside.previousElementSibling).toBe(ui.main);
+    expect(ui.q('[data-entry="pref-1"]').contains(ui.aside)).toBe(false);
     expect(ui.aside.classList.contains("is-following")).toBe(false);
   });
 
-  it("宽屏下出处始终留在右栏", async () => {
+  it("宽屏下便笺始终留在右边那一列", async () => {
     const ui = await mount({ hash: "#/user" });
-    ui.q<HTMLButtonElement>('[data-entry="pref-1"] .gleanit-pick').click();
+    ui.q<HTMLButtonElement>('[data-entry="pref-2"] .gleanit-pick').click();
     await settle();
-    expect(ui.aside.previousElementSibling).toBe(ui.main);
+    expect(ui.aside.parentElement?.classList.contains("gleanit-view-columns")).toBe(true);
     expect(ui.aside.dataset["selected"]).toBe("true");
   });
 });
@@ -147,8 +170,8 @@ describe("出处栏永不留空", () => {
 describe("导航上的信号词：只表示有事在等你", () => {
   it("他变了、没有编程工具、同步落后，各在自己的入口旁", () => {
     const overview = fullFixture().overview;
-    expect(Object.keys(navSignals(overview))).toEqual(["self"]);
-    expect(navSignals(overview).self).toEqual({ word: "1 处", text: "1 处变化等你看" });
+    expect(Object.keys(navSignals(overview))).toEqual(["changes"]);
+    expect(navSignals(overview).changes).toEqual({ word: "1 处", text: "1 处变化等你看" });
 
     const fresh = freshFixture().overview;
     expect(Object.keys(navSignals(fresh)).sort()).toEqual(["hosts"]);
@@ -161,11 +184,13 @@ describe("导航上的信号词：只表示有事在等你", () => {
 
   it("信号是看得见的琥珀短词加读屏文字，没有圆点", async () => {
     const ui = await mount();
-    const signal = ui.q('nav a[data-nav="self"] [data-role="nav-signal"]');
+    const signal = ui.q('.gleanit-tabs [data-tab="self"] [data-role="nav-signal"]');
     expect(signal.querySelector(".gleanit-sr-only")?.textContent).toBe("1 处变化等你看");
     expect(signal.querySelector('[aria-hidden="true"]')?.textContent).toBe("1 处");
     expect(ui.all("nav .gleanit-dot, nav .gleanit-ring, nav .gleanit-state i")).toHaveLength(0);
     expect(ui.all('[data-role="nav-signal"]')).toHaveLength(1);
+    await ui.go("#/self");
+    expect(ui.q('.gleanit-subtabs a[data-nav="changes"] [aria-hidden="true"]').textContent).toBe("1 处");
   });
 });
 
@@ -185,7 +210,7 @@ describe("后台程序联系不上", () => {
     expect(ui.alerted()).toContain("联系不上本机的后台程序");
   });
 
-  it("导航上方出现一行琥珀色状态词与下一步", async () => {
+  it("页头上方出现一行琥珀色状态词与下一步", async () => {
     const api = new FakeApi();
     api.down = true;
     const ui = await mount({ api });
@@ -196,14 +221,12 @@ describe("后台程序联系不上", () => {
     // 它在导航栏里、导航入口之前。
     const nav = ui.q("nav");
     expect(status.compareDocumentPosition(nav) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    expect(ui.q("header.gleanit-app-nav").contains(status)).toBe(true);
+    expect(ui.q("header.gleanit-app-top").contains(status)).toBe(true);
   });
 
   it("中途断开：整页保留上一次的内容，所有写动作不可用；连上之后恢复", async () => {
     const api = new FakeApi();
     const ui = await mount({ api, hash: "#/user", retryMs: 20 });
-    ui.q<HTMLButtonElement>('[data-entry="pref-1"] .gleanit-pick').click();
-    await settle();
     const writes = (): HTMLButtonElement[] => ui.all<HTMLButtonElement>("[data-write]");
     expect(writes().length).toBeGreaterThanOrEqual(3);
     expect(writes().every((control) => !control.disabled)).toBe(true);
@@ -216,7 +239,7 @@ describe("后台程序联系不上", () => {
     await ui.go("#/user");
     await vi.waitFor(() => expect(ui.root.dataset["connection"]).toBe("unreachable"));
     // 上一次的内容还在。
-    expect(ui.all('[data-column="preferences"] .gleanit-row')).toHaveLength(2);
+    expect(ui.all('[data-section="preferences"] .gleanit-row')).toHaveLength(2);
     expect(ui.all('[data-situation="unreachable"]')).toHaveLength(0);
     expect(writes().length).toBeGreaterThanOrEqual(3);
     expect(writes().every((control) => control.disabled)).toBe(true);
@@ -245,17 +268,21 @@ describe("接口返回错误", () => {
   it("接口未就绪：握手成功但方法不被认识，每一页都进入专门的版面", async () => {
     const api = new FakeApi();
     const ui = await mount({ api });
-    for (const page of PAGES) {
+    for (const page of ALL_VIEWS.filter((view) => view.key !== "overview")) {
       const method = (
         {
           self: "sea_self",
           user: "sea_user",
           us: "sea_us",
           memories: "sea_memories",
-          baseline: "sea_baseline",
           hosts: "sea_hosts",
           devices: "sea_devices",
           audit: "sea_audit",
+          changes: "sea_self",
+          ways: "sea_self",
+          products: "sea_products",
+          sources: "sea_sources",
+          settings: "sea_private_terms",
         } as const
       )[page.key as Exclude<typeof page.key, "overview">];
       api.failNext(method, "PERMISSION_DENIED", "该方法不允许经 Web 控制台调用", 403);
@@ -263,7 +290,7 @@ describe("接口返回错误", () => {
       const situation = ui.q('[data-situation="not-ready"]');
       expect(situation.querySelector(".gleanit-state")?.textContent, page.key).toBe("接口未就绪");
       expect(situation.textContent).toContain(method);
-      expect(situation.querySelectorAll('[data-role="situation-steps"] .gleanit-cell')).toHaveLength(3);
+      expect(situation.querySelectorAll('[data-role="situation-steps"] li')).toHaveLength(3);
       expect(ui.q("main h1").textContent).toBe(page.label);
       // 守护进程是联系得上的：不出现「联系不上」那一行。
       expect(ui.root.dataset["connection"]).toBe("online");
@@ -309,10 +336,7 @@ describe("品牌名与兼容标识", () => {
     }
   });
 
-  it("保留 optics 全局名、glit 命令与同源静态资源", () => {
-    expect(read("../src/app.ts")).toContain("globalThis.GleanItOptics");
-    expect(read("../src/env.d.ts")).toContain("declare var GleanItOptics");
-    expect(read("../index.html")).toContain('src="/assets/optics.js"');
+  it("glit 命令写在联系不上与接口未就绪的版面里", () => {
     expect(read("../src/ui/situation.ts")).toContain("glit up");
     expect(read("../src/ui/situation.ts")).toContain("glit down");
   });
@@ -327,6 +351,8 @@ describe("产品不变量", () => {
     "focus-scale",
     "us-writer-text",
     "private-writer-text",
+    "source-location",
+    "source-token",
   ]);
 
   it("没有任何地方可以输入一句话发给他", async () => {
@@ -337,7 +363,7 @@ describe("产品不变量", () => {
         expect(ALLOWED_INPUTS.has(control.dataset["role"] ?? ""), `${hash}: ${control.outerHTML}`).toBe(true);
       }
       const theme = ui.q<HTMLButtonElement>('[data-role="theme-toggle"]');
-      expect(theme.matches('button[type="button"][aria-label="晨光主题"]')).toBe(true);
+      expect(theme.matches('button[type="button"][aria-label="浅色"]')).toBe(true);
       expect(theme.getAttribute("aria-pressed")).toMatch(/^(?:true|false)$/u);
       expect(theme.querySelectorAll('svg [data-role="theme-glyph"]')).toHaveLength(1);
       // 没有发送按钮，没有对话记录。

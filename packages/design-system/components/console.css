@@ -1,0 +1,1630 @@
+/* 控制台的组件：一间贴着深靛墙纸的屋子，纸放在桌上。
+   只由控制台加载（surfaces/web/build.mjs）。颜色与材质取自 tokens/site.css 与 tokens/console.css，和官网同一份。
+
+   对齐规则
+   · 页面内框 1200，左右留白 80 / 40 / 20，页头 72，与官网一致。
+   · 卡片的外边缘落在内框上；卡片里所有的字（标题、行、按钮、脚注）落在同一条线上：左右各 --gleanit-app-inset。
+   · 小页标签的纸边与卡片边对齐，标签里的字与卡片里的字对齐。
+   · 日期、数量、状态词靠右成一列，等宽数字。
+   · 卡片之间 24，卡片里行距由内容决定，行与行之间一条发丝线。 */
+
+/* ═══ 底子 ═══ */
+
+html {
+  font-size: 16px;
+}
+
+body {
+  background: var(--gleanit-void) var(--gleanit-app-grain) 0 0 / 300px;
+}
+
+.gleanit-app {
+  --gleanit-app-pad: 80px;
+  --gleanit-app-gap: 24px;
+  --gleanit-app-inset: 24px;
+  --gleanit-app-layout: wide; /* 900 以下是 narrow；脚本读它，不另写断点 */
+  --gleanit-app-full: 0 calc(50% - 50vw);
+  isolation: isolate;
+  min-height: 100vh;
+  padding: 0 var(--gleanit-app-pad) 96px;
+  overflow-x: clip;
+  line-height: 1.6;
+}
+
+.gleanit-app p,
+.gleanit-app h1,
+.gleanit-app h2,
+.gleanit-app h3,
+.gleanit-app ul,
+.gleanit-app ol,
+.gleanit-app dl,
+.gleanit-app dd {
+  margin: 0;
+}
+
+.gleanit-app ul,
+.gleanit-app ol {
+  padding: 0;
+  list-style: none;
+}
+
+.gleanit-app-boot {
+  padding: 48px 0;
+  color: var(--gleanit-ink-secondary);
+}
+
+/* 数字与说明用正文字体；等宽字体只给命令、地址和编号 */
+.gleanit-app .gleanit-meta,
+.gleanit-app .gleanit-state,
+.gleanit-dialog .gleanit-state {
+  font-family: var(--gleanit-font-sans);
+  font-size: 14px;
+  line-height: 22px;
+}
+
+.gleanit-app .gleanit-state,
+.gleanit-dialog .gleanit-state {
+  font-weight: 500;
+}
+
+/* 只陈述事实、不向人要什么的状态词 */
+.gleanit-state.is-quiet {
+  color: var(--gleanit-ink-secondary);
+  font-weight: 400;
+}
+
+/* 停用的控件点不动 */
+.gleanit-app :disabled,
+.gleanit-app [aria-disabled="true"],
+.gleanit-dialog :disabled,
+.gleanit-dialog [aria-disabled="true"] {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+/* ═══ 墙：页头与页首是同一面墙 ═══ */
+
+.gleanit-app-top,
+.gleanit-view-top {
+  --gleanit-ink: var(--gleanit-site-deep-ink);
+  --gleanit-ink-soft: var(--gleanit-site-deep-ink);
+  --gleanit-ink-secondary: var(--gleanit-site-deep-sub);
+  --gleanit-ink-support: var(--gleanit-site-deep-sub);
+  --gleanit-ice: var(--gleanit-site-mark);
+  --gleanit-amber: var(--gleanit-site-deep-accent);
+  --gleanit-focus: var(--gleanit-site-deep-accent);
+  --gleanit-inline-code: var(--gleanit-site-deep-line);
+  --gleanit-border-strong: var(--gleanit-site-deep-sub);
+  --gleanit-line-hover: var(--gleanit-site-deep-ink);
+  position: relative;
+  color: var(--gleanit-ink);
+}
+
+.gleanit-app-top::before,
+.gleanit-view-top::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset: var(--gleanit-app-full);
+  background: var(--gleanit-site-deep) var(--gleanit-app-wall) 50% 0 / 420px;
+}
+
+.gleanit-view-top::before {
+  background-position: 50% -72px;
+}
+
+.gleanit-app-bar {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  align-items: center;
+  gap: 16px;
+  max-width: 1200px;
+  height: 72px;
+  margin: 0 auto;
+}
+
+.gleanit-app-bar .gleanit-brand {
+  justify-self: start;
+  gap: 12px;
+}
+
+.gleanit-app-bar .gleanit-brand img {
+  width: 32px;
+  height: 32px;
+}
+
+.gleanit-app-bar .gleanit-wordmark {
+  font-size: 22px;
+  color: var(--gleanit-ink);
+}
+
+.gleanit-app-bar .gleanit-wordmark-accent {
+  color: var(--gleanit-site-mark);
+}
+
+.gleanit-app .gleanit-tabs-list {
+  display: flex;
+}
+
+.gleanit-tabs-list a {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  white-space: nowrap;
+  color: var(--gleanit-ink-secondary);
+  transition: color var(--gleanit-duration-fast) var(--gleanit-ease);
+}
+
+.gleanit-tabs-list a:hover,
+.gleanit-tabs-list a[aria-current] {
+  color: var(--gleanit-ink);
+}
+
+.gleanit-tabs a {
+  height: 72px;
+  padding: 0 20px;
+  border-block: 3px solid transparent;
+  font-size: 16px;
+}
+
+.gleanit-tabs a[aria-current] {
+  border-bottom-color: var(--gleanit-site-deep-accent);
+  font-weight: 500;
+}
+
+/* 入口旁的短词：那一页有事在等你 */
+.gleanit-nav-signal {
+  font-size: 13px;
+  line-height: 20px;
+  color: var(--gleanit-amber);
+}
+
+.gleanit-theme-choice {
+  display: grid;
+  place-items: center;
+  justify-self: end;
+  width: 44px;
+  height: 44px;
+  margin-inline-end: -12px; /* 图标的边与内框对齐，点按的范围往外伸 */
+  padding: 0;
+  border: 0;
+  border-radius: var(--gleanit-radius-md);
+  background: transparent;
+  color: var(--gleanit-ink-secondary);
+  cursor: pointer;
+  transition: color var(--gleanit-duration-fast) var(--gleanit-ease);
+}
+
+.gleanit-theme-choice:hover {
+  color: var(--gleanit-ink);
+}
+
+/* 联系不上后台程序时，页头上方多一行 */
+.gleanit-app-status {
+  position: relative;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 16px;
+  max-width: 1200px;
+  margin: 0 auto;
+  padding: 12px 0;
+  border-bottom: 1px solid var(--gleanit-site-deep-line);
+  font-size: 15px;
+}
+
+.gleanit-app-status[hidden] {
+  display: none;
+}
+
+.gleanit-app-status .gleanit-btn-outline {
+  margin-inline-start: auto;
+}
+
+/* ═══ 一页：页首在墙上，正文在纸上 ═══ */
+
+.gleanit-app-main:focus,
+.gleanit-view h1:focus {
+  outline: none;
+}
+
+.gleanit-view-head {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 16px 32px;
+  max-width: 1200px;
+  margin: 0 auto;
+  padding: 40px 0 36px;
+}
+
+.gleanit-view-title {
+  font-size: 40px;
+  font-weight: 500;
+  line-height: 1.25;
+  letter-spacing: -0.015em;
+}
+
+.gleanit-app .gleanit-view-lead {
+  margin-top: 8px;
+  font-size: 17px;
+  line-height: 28px;
+  color: var(--gleanit-ink-secondary);
+  text-wrap: pretty;
+}
+
+.gleanit-view-state {
+  flex: none;
+  padding-bottom: 3px;
+}
+
+/* 小页：插在桌沿上的几张标签纸，眼前这张和桌上的纸连在一起 */
+.gleanit-view-sub {
+  max-width: 1200px;
+  margin: 0 auto;
+}
+
+.gleanit-subtabs {
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.gleanit-subtabs::-webkit-scrollbar {
+  display: none;
+}
+
+.gleanit-subtabs a {
+  height: 48px;
+  padding: 0 var(--gleanit-app-inset);
+  border-radius: 8px 8px 0 0;
+  font-size: 15px;
+}
+
+.gleanit-subtabs a:focus-visible {
+  outline-offset: -3px;
+}
+
+.gleanit-subtabs a[aria-current] {
+  background: var(--gleanit-void) var(--gleanit-app-grain) 0 0 / 300px;
+  color: var(--gleanit-app-ink);
+  font-weight: 500;
+}
+
+.gleanit-subtabs a[aria-current] .gleanit-nav-signal {
+  color: var(--gleanit-site-warm);
+}
+
+.gleanit-view-columns {
+  max-width: 1200px;
+  margin: 32px auto 0;
+}
+
+[data-note] > .gleanit-view-columns {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 360px;
+  align-items: start;
+  gap: var(--gleanit-app-gap);
+}
+
+/* 一条可选的都没有：不挂空便笺 */
+[data-note] > .gleanit-view-columns:not(:has(.gleanit-pick, .gleanit-toolbar)) {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+[data-note] > .gleanit-view-columns:not(:has(.gleanit-pick, .gleanit-toolbar)) > .gleanit-note {
+  display: none;
+}
+
+.gleanit-view-body,
+.gleanit-stack {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-content: start;
+  gap: var(--gleanit-app-gap);
+  min-width: 0;
+}
+
+.gleanit-pair {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: start;
+  gap: var(--gleanit-app-gap);
+}
+
+/* ═══ 总览：墙上的名字与一幅画，桌上一宽一窄 ═══ */
+
+.gleanit-presence {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 48px;
+  width: 100%;
+}
+
+[data-view="overview"][data-state="ready"] .gleanit-view-state {
+  display: none;
+}
+
+.gleanit-app .gleanit-presence-days {
+  font-size: 17px;
+  line-height: 28px;
+  color: var(--gleanit-site-deep-accent);
+}
+
+.gleanit-presence-name {
+  font-size: 64px;
+  font-weight: 500;
+  line-height: 1.15;
+  letter-spacing: -0.02em;
+  overflow-wrap: anywhere;
+}
+
+.gleanit-app .gleanit-numbers {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 40px;
+  margin-top: 28px;
+}
+
+.gleanit-numbers a {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  min-height: 44px;
+  font-size: 15px;
+  color: var(--gleanit-ink-secondary);
+  transition: color var(--gleanit-duration-fast) var(--gleanit-ease);
+}
+
+.gleanit-numbers a:hover {
+  color: var(--gleanit-ink);
+}
+
+.gleanit-numbers strong {
+  font-size: 28px;
+  font-weight: 500;
+  line-height: 44px;
+  color: var(--gleanit-ink);
+}
+
+.gleanit-frame {
+  width: 300px;
+  padding: 12px;
+  border: 9px solid var(--gleanit-site-wood);
+  border-radius: 2px;
+  background: var(--gleanit-site-mat);
+}
+
+.gleanit-frame img {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+.gleanit-desk {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 400px;
+  align-items: start;
+  gap: var(--gleanit-app-gap);
+}
+
+/* ═══ 一张纸 ═══ */
+
+.gleanit-panel {
+  position: relative;
+  min-width: 0;
+  overflow: hidden;
+  border: 1px solid var(--gleanit-border);
+  border-radius: 10px;
+  background: var(--gleanit-surface) var(--gleanit-app-grain) 0 0 / 300px;
+}
+
+.gleanit-panel-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px 24px;
+  padding: 20px var(--gleanit-app-inset);
+}
+
+.gleanit-panel-title {
+  font-size: 18px;
+  font-weight: 500;
+  line-height: 28px;
+  color: var(--gleanit-ink);
+}
+
+.gleanit-app .gleanit-panel-note {
+  margin-top: 2px;
+  font-size: 15px;
+  line-height: 24px;
+  color: var(--gleanit-ink-secondary);
+  text-wrap: pretty;
+}
+
+.gleanit-row .gleanit-link-arrow {
+  min-height: 26px;
+}
+
+/* 右边那一列与标题同一条基线 */
+.gleanit-panel-head > :last-child:not(:first-child) {
+  flex: none;
+  min-height: 28px;
+  align-items: center;
+  line-height: 28px;
+}
+
+.gleanit-panel-aside {
+  display: flex;
+  gap: 16px;
+}
+
+.gleanit-panel-body {
+  display: grid;
+  gap: 16px;
+  padding: 4px var(--gleanit-app-inset) 24px;
+}
+
+.gleanit-panel > .gleanit-panel-body:first-child {
+  padding-top: 24px;
+}
+
+.gleanit-panel-body > .gleanit-btn-outline {
+  justify-self: start;
+}
+
+.gleanit-panel-body:empty {
+  display: none;
+}
+
+.gleanit-panel-foot {
+  padding: 16px var(--gleanit-app-inset) 20px;
+  border-top: 1px solid var(--gleanit-border);
+}
+
+/* 同一张纸上的第二件事 */
+.gleanit-panel-part {
+  border-top: 1px solid var(--gleanit-border);
+}
+
+.gleanit-panel-part.gleanit-panel-body {
+  padding-top: 20px;
+}
+
+.gleanit-panel-head.is-minor .gleanit-panel-title,
+.gleanit-panel-title.is-minor {
+  font-size: 16px;
+}
+
+.gleanit-app .gleanit-link-arrow {
+  gap: 8px;
+  min-height: 28px;
+  padding: 0;
+  font-size: 15px;
+  color: var(--gleanit-ice);
+}
+
+.gleanit-app .gleanit-link-arrow:hover {
+  color: var(--gleanit-link-hover);
+}
+
+/* ═══ 一行 ═══ */
+
+.gleanit-row {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: baseline;
+  gap: 4px 24px;
+  padding: 14px var(--gleanit-app-inset);
+  border-top: 1px solid var(--gleanit-border);
+  transition: background var(--gleanit-duration-fast) var(--gleanit-ease);
+}
+
+.gleanit-panel > .gleanit-list:first-child > .gleanit-row:first-child {
+  border-top: 0;
+}
+
+.gleanit-row:not(.is-plain):hover {
+  background: var(--gleanit-fill-hover);
+}
+
+.gleanit-row.is-current,
+.gleanit-row.is-current:hover {
+  background: var(--gleanit-fill-selected);
+}
+
+.gleanit-row-text {
+  display: block;
+  font-size: 16px;
+  line-height: 26px;
+  color: var(--gleanit-ink);
+  overflow-wrap: anywhere;
+}
+
+.gleanit-row-text.is-strong,
+.gleanit-list.is-major .gleanit-row-text {
+  font-weight: 500;
+}
+
+.gleanit-row-date {
+  font-size: 14px;
+  line-height: 22px;
+  color: var(--gleanit-ink-secondary);
+  text-align: end;
+}
+
+.gleanit-row-date.is-amber {
+  color: var(--gleanit-amber);
+}
+
+.gleanit-row-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 16px;
+}
+
+.gleanit-row > .gleanit-row-meta {
+  grid-column: 1 / -1;
+}
+
+.gleanit-row-meta .is-location {
+  overflow-wrap: anywhere;
+}
+
+.gleanit-app .gleanit-row-sub {
+  grid-column: 2;
+  font-size: 15px;
+  line-height: 24px;
+  color: var(--gleanit-ink-secondary);
+}
+
+.gleanit-row.is-numbered {
+  grid-template-columns: 28px minmax(0, 1fr);
+  column-gap: 8px;
+}
+
+.gleanit-row-no {
+  font-size: 14px;
+  color: var(--gleanit-site-warm);
+}
+
+/* 行末有按钮的行：按钮在整行上下居中 */
+.gleanit-row.has-action {
+  align-items: center;
+}
+
+.gleanit-row.has-action > .gleanit-actions {
+  position: relative;
+  z-index: 1;
+}
+
+/* 记录的一行：时间、动作、对象、谁，四列各自对齐 */
+.gleanit-row.is-ledger {
+  grid-template-columns: 44px 92px minmax(0, 1fr) auto;
+  column-gap: 16px;
+}
+
+.gleanit-ledger-time,
+.gleanit-ledger-actor {
+  font-size: 14px;
+  line-height: 22px;
+  color: var(--gleanit-ink-secondary);
+}
+
+.gleanit-ledger-kind {
+  font-size: 15px;
+  color: var(--gleanit-ink);
+}
+
+.gleanit-panel-part:first-child {
+  border-top: 0;
+}
+
+.gleanit-day {
+  padding: 10px var(--gleanit-app-inset);
+  background: var(--gleanit-void);
+  font-size: 15px;
+  font-weight: 500;
+  line-height: 24px;
+  color: var(--gleanit-ink-secondary);
+}
+
+.gleanit-list-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 12px var(--gleanit-app-inset);
+}
+
+.gleanit-panel > .gleanit-list-foot,
+.gleanit-panel > div > .gleanit-list-foot {
+  border-top: 1px solid var(--gleanit-border);
+}
+
+/* 选中一条：按钮里是它自己的字，点按的范围是整条 */
+.gleanit-pick {
+  appearance: none;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  letter-spacing: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+
+.gleanit-pick::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+}
+
+.gleanit-pick:focus-visible {
+  outline: none;
+}
+
+.gleanit-pick:focus-visible::after {
+  outline: 2px solid var(--gleanit-focus);
+  outline-offset: -2px;
+}
+
+.gleanit-panel.is-pickable:hover {
+  background-color: var(--gleanit-fill-selected);
+}
+
+.gleanit-panel.is-pickable.is-current {
+  background-color: var(--gleanit-fill-selected);
+}
+
+/* 名目与说明：左边一列名目对齐，右边是话 */
+.gleanit-pairs > div {
+  display: grid;
+  grid-template-columns: 144px minmax(0, 1fr);
+  gap: 4px 16px;
+  padding: 12px var(--gleanit-app-inset);
+  border-top: 1px solid var(--gleanit-border);
+}
+
+.gleanit-pairs dt {
+  font-size: 15px;
+  line-height: 26px;
+  color: var(--gleanit-ink-secondary);
+}
+
+.gleanit-pairs dd {
+  font-size: 16px;
+  line-height: 26px;
+}
+
+.gleanit-app .gleanit-bullets {
+  display: grid;
+  gap: 6px;
+  padding-inline-start: 20px;
+  list-style: disc;
+  font-size: 15px;
+}
+
+/* 网格里的长词不把那一列撑宽 */
+.gleanit-view-heading,
+.gleanit-note-block,
+.gleanit-timeline-item {
+  min-width: 0;
+}
+
+/* ═══ 便笺：挂在木条下面的一张纸，写着选中的那一条 ═══ */
+
+.gleanit-note {
+  position: sticky;
+  top: 24px;
+  max-height: calc(100vh - 48px);
+  overflow-y: auto;
+  border: 1px solid var(--gleanit-line-control);
+  border-top: 8px solid var(--gleanit-site-wood);
+  border-radius: 3px;
+  background: var(--gleanit-app-note) var(--gleanit-app-grain) 0 0 / 300px;
+}
+
+.gleanit-note-body {
+  display: grid;
+  gap: 16px;
+  padding: 20px var(--gleanit-app-inset) 24px;
+}
+
+.gleanit-note-title {
+  font-size: 18px;
+  line-height: 30px;
+  color: var(--gleanit-ink);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.gleanit-note-lead {
+  font-size: 15px;
+  line-height: 24px;
+  color: var(--gleanit-ink-secondary);
+  overflow-wrap: anywhere;
+}
+
+.gleanit-app .gleanit-note-label {
+  margin-bottom: 8px;
+  font-size: 14px;
+  line-height: 22px;
+  color: var(--gleanit-ink-secondary);
+}
+
+.gleanit-app .gleanit-signals {
+  display: grid;
+  gap: 8px;
+}
+
+.gleanit-signal {
+  font-size: 15px;
+  line-height: 24px;
+  color: var(--gleanit-ink);
+  overflow-wrap: anywhere;
+}
+
+.gleanit-timeline {
+  display: grid;
+  gap: 10px;
+}
+
+.gleanit-timeline-time {
+  display: block;
+  font-size: 14px;
+  line-height: 20px;
+  color: var(--gleanit-ink-secondary);
+}
+
+.gleanit-timeline-text {
+  font-size: 15px;
+  line-height: 24px;
+}
+
+/* ═══ 他的名字与自述 ═══ */
+
+.gleanit-self-name,
+.gleanit-self-about {
+  position: relative;
+}
+
+.gleanit-self-name {
+  font-size: 28px;
+  font-weight: 500;
+  line-height: 40px;
+}
+
+.gleanit-self-text {
+  display: grid;
+  gap: 10px;
+  max-width: 44em;
+  font-size: 16px;
+  line-height: 28px;
+}
+
+.gleanit-self-text strong {
+  font-weight: 500;
+}
+
+.gleanit-self-text ul {
+  display: grid;
+  gap: 6px;
+  padding-inline-start: 20px;
+  list-style: disc;
+}
+
+.gleanit-self-text .gleanit-prose-heading {
+  margin-top: 6px;
+  font-weight: 500;
+}
+
+.gleanit-self-about.is-folded .gleanit-self-text {
+  max-height: 178px;
+  overflow: hidden;
+  mask-image: linear-gradient(black 60%, transparent);
+}
+
+/* ═══ 四项检查：一排四格，字对着字 ═══ */
+
+.gleanit-checks {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  border-top: 1px solid var(--gleanit-border);
+}
+
+.gleanit-check {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  padding: 14px var(--gleanit-app-inset) 16px;
+  transition: background var(--gleanit-duration-fast) var(--gleanit-ease);
+}
+
+.gleanit-check + .gleanit-check {
+  border-inline-start: 1px solid var(--gleanit-border);
+}
+
+.gleanit-check:hover {
+  background: var(--gleanit-fill-hover);
+}
+
+.gleanit-check.is-current {
+  background: var(--gleanit-fill-selected);
+}
+
+.gleanit-check h3 {
+  font-size: 15px;
+  font-weight: 500;
+  line-height: 24px;
+}
+
+.gleanit-app .gleanit-check p {
+  margin-top: 4px;
+  font-size: 14px;
+  line-height: 22px;
+  color: var(--gleanit-ink-secondary);
+}
+
+/* ═══ 按钮、开关、单选 ═══ */
+
+.gleanit-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.gleanit-app .gleanit-btn-outline,
+.gleanit-dialog .gleanit-btn-outline,
+.gleanit-btn-solid,
+.gleanit-switch {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 40px;
+  padding: 0 18px;
+  border: 1px solid var(--gleanit-border-strong);
+  border-radius: 8px;
+  background: transparent;
+  color: var(--gleanit-ink);
+  font-family: var(--gleanit-font-sans);
+  font-size: 15px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: border-color var(--gleanit-duration-fast) var(--gleanit-ease), background var(--gleanit-duration-fast) var(--gleanit-ease), color var(--gleanit-duration-fast) var(--gleanit-ease);
+}
+
+.gleanit-app .gleanit-btn-outline.is-compact {
+  min-height: 36px;
+  padding: 0 14px;
+  font-size: 14px;
+}
+
+.gleanit-app .gleanit-btn-outline:hover,
+.gleanit-dialog .gleanit-btn-outline:hover,
+.gleanit-switch:hover {
+  border-color: var(--gleanit-line-hover);
+  background: var(--gleanit-fill-hover);
+}
+
+.gleanit-app .gleanit-btn-outline[aria-pressed="true"] {
+  border-color: var(--gleanit-ice);
+  color: var(--gleanit-ice);
+}
+
+/* 把写好的东西交出去的那一个 */
+.gleanit-btn-solid,
+.gleanit-btn-solid:hover {
+  border-color: var(--gleanit-site-btn);
+  background: var(--gleanit-site-btn);
+  color: var(--gleanit-site-on-btn);
+}
+
+.gleanit-btn-solid:hover {
+  border-color: var(--gleanit-site-btn-hover);
+  background: var(--gleanit-site-btn-hover);
+}
+
+/* 句子里的文字按钮与句子同一条左线 */
+.gleanit-app .gleanit-btn-text {
+  margin: 0;
+  padding-inline: 0;
+  font-size: 14px;
+}
+
+/* 一个可以拨的词：开着的带勾 */
+.gleanit-switch {
+  min-height: 36px;
+  padding: 0 14px;
+  border-color: var(--gleanit-line-control);
+  font-size: 14px;
+  font-weight: 400;
+  color: var(--gleanit-ink-secondary);
+}
+
+.gleanit-switch[aria-pressed="true"] {
+  border-color: var(--gleanit-ice);
+  background: var(--gleanit-app-tint);
+  color: var(--gleanit-ink);
+}
+
+.gleanit-switch[aria-pressed="true"]::before {
+  content: "✓" / "";
+  margin-inline-end: 6px;
+  color: var(--gleanit-ice);
+}
+
+.gleanit-app .gleanit-segmented {
+  display: inline-flex;
+  flex-wrap: wrap;
+  max-width: 100%;
+  gap: 4px;
+  padding: 3px;
+  border: 1px solid var(--gleanit-line-control);
+  border-radius: 8px;
+  background: transparent;
+}
+
+.gleanit-app .gleanit-segment {
+  min-height: 36px;
+  padding: 0 14px;
+  border-radius: 5px;
+  font-size: 14px;
+  white-space: nowrap;
+}
+
+.gleanit-app .gleanit-segment.is-active {
+  background: var(--gleanit-site-btn);
+  color: var(--gleanit-site-on-btn);
+}
+
+/* ═══ 看不见但读得到的 ═══ */
+
+/* Text for screen readers only */
+.gleanit-sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+  border: 0;
+}
+
+/* Skip link: invisible until it takes keyboard focus */
+.gleanit-skip-link {
+  position: absolute;
+  top: var(--gleanit-space-3);
+  inset-inline-start: var(--gleanit-space-3);
+  z-index: var(--gleanit-z-popover);
+  padding: var(--gleanit-space-2) var(--gleanit-space-4);
+  border: 1px solid var(--gleanit-line-control);
+  border-radius: var(--gleanit-radius-md);
+  background: var(--gleanit-surface);
+  color: var(--gleanit-ink);
+  font-size: var(--gleanit-text-control);
+  opacity: 0;
+  pointer-events: none;
+}
+
+.gleanit-skip-link:focus-visible {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+/* Inline code chip outside prose: a command inside a sentence */
+.gleanit-code-chip {
+  padding: 0.12em 0.4em;
+  border-radius: var(--gleanit-radius-sm);
+  background: var(--gleanit-inline-code);
+  color: var(--gleanit-ink-soft);
+  font-family: var(--gleanit-font-mono);
+  font-size: 0.88em;
+  white-space: nowrap;
+  direction: ltr;
+  unicode-bidi: isolate;
+}
+
+/* Quiet text button: cancel, back, expand */
+.gleanit-btn-text {
+  appearance: none;
+  flex-shrink: 0;
+  padding: var(--gleanit-space-2) var(--gleanit-space-1);
+  border: 0;
+  background: transparent;
+  color: var(--gleanit-ink-support);
+  font-family: var(--gleanit-font-sans);
+  font-size: var(--gleanit-text-control);
+  text-align: start;
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+  text-decoration-color: var(--gleanit-line-mark);
+  cursor: pointer;
+  transition: color var(--gleanit-duration-fast) var(--gleanit-ease), text-decoration-color var(--gleanit-duration-fast) var(--gleanit-ease);
+}
+
+.gleanit-btn-text:hover {
+  color: var(--gleanit-ink);
+  text-decoration-color: var(--gleanit-ink);
+}
+
+/* ═══ Definition list: where something came from ═══════════════════════ */
+
+.gleanit-deflist {
+  display: grid;
+  grid-template-columns: minmax(4rem, max-content) minmax(0, 1fr);
+  margin: 0;
+  border-top: 1px solid var(--gleanit-hairline);
+}
+
+.gleanit-deflist dt,
+.gleanit-deflist dd {
+  margin: 0;
+  padding: var(--gleanit-space-3) 0;
+  border-bottom: 1px solid var(--gleanit-hairline);
+  line-height: var(--gleanit-leading-ui);
+}
+
+.gleanit-deflist dt {
+  padding-inline-end: var(--gleanit-space-5);
+  font-family: var(--gleanit-font-mono);
+  font-size: var(--gleanit-text-meta);
+  color: var(--gleanit-ink-secondary);
+}
+
+.gleanit-deflist dd {
+  position: relative;
+  font-size: var(--gleanit-text-caption);
+  color: var(--gleanit-ink-soft);
+  overflow-wrap: anywhere;
+}
+
+.gleanit-deflist dd.is-mono {
+  font-family: var(--gleanit-font-mono);
+  font-size: var(--gleanit-text-meta);
+}
+
+/* ═══ Form fields ══════════════════════════════════════════════════════ */
+
+.gleanit-field {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gleanit-space-2);
+  min-width: 0;
+}
+
+.gleanit-field-label {
+  font-size: var(--gleanit-text-caption);
+  font-weight: 500;
+  color: var(--gleanit-ink-soft);
+}
+
+.gleanit-field-hint {
+  margin: 0;
+  font-size: var(--gleanit-text-meta);
+  line-height: var(--gleanit-leading-ui);
+  color: var(--gleanit-ink-secondary);
+}
+
+.gleanit-field-hint.is-amber {
+  color: var(--gleanit-amber);
+}
+
+.gleanit-field-hint[hidden] {
+  display: none;
+}
+
+/* Multi-line text in the same family as .gleanit-input */
+.gleanit-input.is-multiline {
+  align-items: stretch;
+  padding-block: var(--gleanit-space-3);
+}
+
+.gleanit-input.is-multiline textarea {
+  flex: 1;
+  min-width: 0;
+  min-height: 1.6em;
+  padding: 0;
+  border: 0;
+  outline: 0;
+  resize: none;
+  background: transparent;
+  color: var(--gleanit-ink);
+  caret-color: var(--gleanit-amber);
+  font-family: var(--gleanit-font-sans);
+  font-size: var(--gleanit-text-sm);
+  line-height: var(--gleanit-leading-ui);
+}
+
+/* Passphrase: a secret typed by its owner */
+.gleanit-input.is-secret input {
+  font-family: var(--gleanit-font-mono);
+  letter-spacing: 0.08em;
+}
+
+/* ═══ 工具条与表单 ═══ */
+
+.gleanit-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px 16px;
+  padding: 16px var(--gleanit-app-inset);
+  border-bottom: 1px solid var(--gleanit-border);
+}
+
+.gleanit-toolbar .gleanit-input {
+  flex: 1 1 200px;
+}
+
+.gleanit-app .gleanit-input {
+  gap: 10px;
+  padding: 0 14px;
+  border-radius: 8px;
+  background: var(--gleanit-app-field);
+}
+
+.gleanit-app .gleanit-input:focus-within,
+.gleanit-dialog .gleanit-input:focus-within {
+  border-color: var(--gleanit-focus);
+  outline-width: 1px;
+  outline-offset: 0;
+}
+
+.gleanit-app .gleanit-input input {
+  min-height: 42px;
+  font-size: 16px;
+}
+
+.gleanit-app .gleanit-input.is-multiline {
+  padding-block: 10px;
+}
+
+.gleanit-clause-form {
+  display: grid;
+  gap: 16px;
+}
+
+.gleanit-clause-form > .gleanit-segmented {
+  justify-self: start;
+}
+
+.gleanit-clause-form > div:empty {
+  display: none;
+}
+
+.gleanit-sentence {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 12px;
+  font-size: 15px;
+  color: var(--gleanit-ink-secondary);
+}
+
+.gleanit-access {
+  display: grid;
+  gap: 12px;
+  font-size: 15px;
+}
+
+/* 一项设置：名目在左，选项在右，几项之间名目与选项各自成列 */
+.gleanit-settings {
+  border-top: 1px solid var(--gleanit-border);
+}
+
+.gleanit-setting {
+  display: grid;
+  grid-template-columns: 144px minmax(0, 1fr);
+  align-items: center;
+  gap: 8px 16px;
+  padding: 14px var(--gleanit-app-inset);
+}
+
+.gleanit-setting + .gleanit-setting {
+  border-top: 1px solid var(--gleanit-border);
+}
+
+.gleanit-setting > .gleanit-segmented {
+  justify-self: start;
+}
+
+.gleanit-setting > .gleanit-meta {
+  grid-column: 2;
+}
+
+.gleanit-setting-name {
+  font-size: 15px;
+  color: var(--gleanit-ink-secondary);
+}
+
+.gleanit-settings > .gleanit-field-hint {
+  padding: 0 var(--gleanit-app-inset) 16px;
+}
+
+.gleanit-app .gleanit-words {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.gleanit-words li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0 8px 0 14px;
+  border: 1px solid var(--gleanit-line-control);
+  border-radius: 8px;
+  font-size: 15px;
+}
+
+.gleanit-sent {
+  max-height: 420px;
+  margin: 0;
+  padding: 14px 16px;
+  overflow: auto;
+  border-radius: 8px;
+  background: var(--gleanit-well);
+  font-family: var(--gleanit-font-sans);
+  font-size: 15px;
+  line-height: 26px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+/* 要核对的六位数 */
+.gleanit-code {
+  font-size: 32px;
+  font-weight: 500;
+  line-height: 44px;
+  letter-spacing: 0.04em;
+}
+
+.gleanit-app .gleanit-cmd {
+  margin: 0;
+}
+
+.gleanit-app .gleanit-cmd-label {
+  margin-bottom: 8px;
+  font-size: 15px;
+}
+
+.gleanit-app .gleanit-cmd-frame {
+  border-radius: 8px;
+}
+
+.gleanit-app .gleanit-cmd-body {
+  align-items: center;
+  padding: 4px 6px 4px 16px;
+}
+
+.gleanit-app .gleanit-btn-copy {
+  min-height: 36px;
+  border-radius: 6px;
+}
+
+/* ═══ 刻度：两端之间一个标记，和一段他不会去的地方 ═══ */
+
+.gleanit-scale {
+  --gleanit-scale-thumb: 24px;
+  --gleanit-scale-height: 44px;
+  --gleanit-scale-limit: 100; /* 0–100：不会去的那一段从哪里开始 */
+  --gleanit-scale-value: 0; /* 0–100：标记在哪里 */
+  display: grid;
+  gap: 4px;
+}
+
+.gleanit-scale-ends {
+  display: flex;
+  justify-content: space-between;
+  font-size: 18px;
+  font-weight: 500;
+}
+
+.gleanit-scale-track {
+  position: relative;
+  height: var(--gleanit-scale-height);
+}
+
+.gleanit-scale-track::before {
+  content: "";
+  position: absolute;
+  inset: calc(50% - 4px) 0;
+  border-radius: 4px;
+  background: linear-gradient(to right, var(--gleanit-ice) calc(var(--gleanit-scale-value) * 1%), var(--gleanit-line-control) 0);
+}
+
+.gleanit-scale-limit {
+  position: absolute;
+  inset: calc(50% - 4px) 0;
+  inset-inline-start: calc(var(--gleanit-scale-limit) * 1%);
+  border-radius: 0 4px 4px 0;
+  background: var(--gleanit-surface) repeating-linear-gradient(135deg, var(--gleanit-line-control) 0 2px, transparent 2px 6px);
+  pointer-events: none;
+}
+
+.gleanit-scale-input {
+  position: absolute;
+  top: 0;
+  inset-inline-start: calc(var(--gleanit-scale-thumb) / -2);
+  width: calc(var(--gleanit-scale-limit) * 1% + var(--gleanit-scale-thumb));
+  height: 100%;
+  margin: 0;
+  border: 0;
+  appearance: none;
+  background: transparent;
+  cursor: pointer;
+}
+
+.gleanit-scale-input::-webkit-slider-runnable-track {
+  height: var(--gleanit-scale-height);
+  background: transparent;
+}
+
+.gleanit-scale-input::-moz-range-track {
+  height: var(--gleanit-scale-height);
+  background: transparent;
+}
+
+.gleanit-scale-input::-webkit-slider-thumb {
+  appearance: none;
+  width: var(--gleanit-scale-thumb);
+  height: var(--gleanit-scale-thumb);
+  margin-top: calc((var(--gleanit-scale-height) - var(--gleanit-scale-thumb)) / 2);
+  border: 3px solid var(--gleanit-ice);
+  border-radius: var(--gleanit-radius-dot);
+  background: var(--gleanit-surface);
+}
+
+.gleanit-scale-input::-moz-range-thumb {
+  box-sizing: border-box;
+  width: var(--gleanit-scale-thumb);
+  height: var(--gleanit-scale-thumb);
+  border: 3px solid var(--gleanit-ice);
+  border-radius: var(--gleanit-radius-dot);
+  background: var(--gleanit-surface);
+}
+
+.gleanit-scale-input:focus-visible {
+  outline: none;
+}
+
+.gleanit-scale-input:focus-visible::-webkit-slider-thumb {
+  outline: 2px solid var(--gleanit-focus);
+  outline-offset: 3px;
+}
+
+.gleanit-scale-input:focus-visible::-moz-range-thumb {
+  outline: 2px solid var(--gleanit-focus);
+  outline-offset: 3px;
+}
+
+/* ═══ 再次确认 ═══ */
+
+.gleanit-dialog {
+  width: min(480px, calc(100vw - 40px));
+  padding: 28px;
+  border: 1px solid var(--gleanit-line-control);
+  border-top: 8px solid var(--gleanit-site-wood);
+  border-radius: 3px;
+  background: var(--gleanit-app-note) var(--gleanit-app-grain) 0 0 / 300px;
+  color: var(--gleanit-ink);
+  box-shadow: var(--gleanit-shadow-popover);
+}
+
+.gleanit-dialog::backdrop {
+  background: var(--gleanit-app-veil);
+}
+
+.gleanit-dialog form,
+.gleanit-dialog-body {
+  display: grid;
+  gap: 16px;
+}
+
+.gleanit-dialog p,
+.gleanit-dialog h2,
+.gleanit-dialog blockquote {
+  margin: 0;
+}
+
+.gleanit-dialog-title {
+  font-size: 22px;
+  font-weight: 500;
+  line-height: 32px;
+}
+
+.gleanit-dialog-body {
+  gap: 10px;
+  font-size: 15px;
+  line-height: 26px;
+  color: var(--gleanit-ink-secondary);
+}
+
+.gleanit-dialog-body .gleanit-prompt-quote {
+  display: block;
+  max-height: 180px;
+  padding: 10px 14px;
+  overflow: auto;
+  border: 0;
+  border-radius: 8px;
+  background: var(--gleanit-well);
+  overflow-wrap: anywhere;
+}
+
+.gleanit-dialog-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+/* ═══ 状态版面：现状与下一步 ═══ */
+
+.gleanit-situation {
+  display: grid;
+  justify-items: start;
+  gap: 12px;
+}
+
+.gleanit-situation.gleanit-panel {
+  padding: 32px var(--gleanit-app-inset);
+}
+
+.gleanit-situation > .gleanit-cmd,
+.gleanit-situation > .gleanit-deflist,
+.gleanit-situation > .gleanit-steps {
+  justify-self: stretch;
+  margin-top: 12px;
+}
+
+.gleanit-situation > .gleanit-actions {
+  margin-top: 8px;
+}
+
+.gleanit-situation-title {
+  font-size: 24px;
+  font-weight: 500;
+  line-height: 34px;
+  color: var(--gleanit-ink);
+}
+
+.gleanit-situation-body {
+  max-width: 40em;
+  font-size: 16px;
+  line-height: 28px;
+  color: var(--gleanit-ink-secondary);
+}
+
+.gleanit-steps {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 24px;
+}
+
+.gleanit-steps li {
+  padding-top: 14px;
+  border-top: 1px solid var(--gleanit-line-control);
+  font-size: 15px;
+  line-height: 24px;
+  color: var(--gleanit-ink-secondary);
+}
+
+.gleanit-steps .gleanit-steps-title {
+  font-size: 16px;
+  font-weight: 500;
+  line-height: 28px;
+  color: var(--gleanit-ink);
+}
+
+.gleanit-situation.is-compact {
+  gap: 4px;
+}
+
+.gleanit-situation.is-compact .gleanit-state {
+  display: none;
+}
+
+.gleanit-situation.is-compact .gleanit-situation-title {
+  font-size: 16px;
+  line-height: 26px;
+}
+
+.gleanit-situation.is-compact .gleanit-situation-body {
+  font-size: 15px;
+  line-height: 24px;
+}
+
+/* ═══ 窄一些的屏 ═══ */
+
+@media (max-width: 1100px) {
+  .gleanit-app { --gleanit-app-pad: 40px; }
+  [data-note] > .gleanit-view-columns { grid-template-columns: minmax(0, 1fr) 320px; }
+  .gleanit-desk { grid-template-columns: minmax(0, 1fr) 340px; }
+  .gleanit-checks { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .gleanit-check:nth-child(odd) { border-inline-start: 0; }
+  .gleanit-check:nth-child(n + 3) { border-top: 1px solid var(--gleanit-border); }
+}
+
+@media (max-width: 900px) {
+  .gleanit-app { --gleanit-app-layout: narrow; }
+  .gleanit-desk,
+  .gleanit-pair,
+  .gleanit-steps,
+  [data-note] > .gleanit-view-columns { grid-template-columns: minmax(0, 1fr); }
+
+  /* 便笺跟到选中的那一条下面；没有选中就不出现 */
+  .gleanit-note[data-selected="false"] { display: none; }
+  .gleanit-note.is-following {
+    position: relative;
+    top: 0;
+    z-index: 1;
+    grid-column: 1 / -1;
+    max-height: none;
+    margin-top: 10px;
+  }
+  .gleanit-checks { grid-auto-flow: dense; }
+  .gleanit-check:has(> .gleanit-note) { grid-column: 1 / -1; }
+  .gleanit-check > .gleanit-note.is-following { align-self: stretch; }
+  .gleanit-panel.is-pickable > .gleanit-note.is-following { margin: 0 var(--gleanit-app-inset) 20px; }
+  /* 它的字就在正上方，不说两遍 */
+  .gleanit-row > .gleanit-note.is-following .gleanit-note-title { font-size: 16px; line-height: 26px; }
+}
+
+@media (max-width: 640px) {
+  .gleanit-app {
+    --gleanit-app-pad: 20px;
+    --gleanit-app-inset: 16px;
+    --gleanit-app-gap: 16px;
+  }
+  .gleanit-app-bar {
+    grid-template-columns: minmax(0, 1fr) auto;
+    row-gap: 0;
+    height: auto;
+    padding-top: 8px;
+  }
+  .gleanit-app-bar .gleanit-tabs { grid-column: 1 / -1; order: 1; margin-inline: -12px; }
+  .gleanit-tabs .gleanit-tabs-list { justify-content: space-between; }
+  .gleanit-tabs a { height: 48px; padding: 0 12px; }
+  .gleanit-tabs .gleanit-nav-signal { display: none; }
+  .gleanit-view-top::before { background-position: 50% -108px; }
+  .gleanit-view-head { flex-direction: column; align-items: flex-start; padding: 24px 0; }
+  .gleanit-view-title { font-size: 30px; }
+  .gleanit-app .gleanit-view-lead { font-size: 16px; line-height: 26px; }
+  .gleanit-view-columns { margin-top: 20px; }
+  .gleanit-subtabs { margin-inline: calc(var(--gleanit-app-pad) * -1); padding-inline: var(--gleanit-app-pad); }
+  .gleanit-presence { grid-template-columns: minmax(0, 1fr); gap: 24px; }
+  .gleanit-presence-name { font-size: 44px; }
+  .gleanit-app .gleanit-numbers { gap: 0 24px; margin-top: 16px; }
+  .gleanit-frame { display: none; }
+  .gleanit-situation.gleanit-panel { padding: 24px 16px; }
+  .gleanit-row.has-action:has(> .gleanit-actions > :nth-child(2)) { grid-template-columns: minmax(0, 1fr); }
+  .gleanit-row.is-ledger { grid-template-columns: 44px minmax(0, 1fr) auto; }
+  .gleanit-row.is-ledger .gleanit-pick { grid-column: 2 / -1; grid-row: 2; }
+  .gleanit-pairs > div,
+  .gleanit-setting { grid-template-columns: minmax(0, 1fr); }
+  .gleanit-setting > .gleanit-meta { grid-column: 1; }
+  .gleanit-panel-head:has(> .gleanit-panel-aside) { flex-wrap: wrap; }
+}
+
+@media (forced-colors: active) {
+  .gleanit-row.is-current,
+  .gleanit-check.is-current,
+  .gleanit-tabs a[aria-current],
+  .gleanit-subtabs a[aria-current],
+  .gleanit-segment.is-active { outline: 2px solid Highlight; outline-offset: -2px; }
+}
+
+@media print {
+  .gleanit-app-top,
+  .gleanit-skip-link { display: none; }
+}

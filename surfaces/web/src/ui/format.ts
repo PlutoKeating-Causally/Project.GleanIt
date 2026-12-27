@@ -92,3 +92,12 @@ export function excerpt(text: string, max: number): string {
 export function percent(weight: number): number {
   return Math.round(Math.min(1, Math.max(0, weight)) * 100);
 }
+
+/** 地址里的主机名；读不成地址就原样。 */
+export function hubHost(url: string): string {
+  try {
+    return new URL(url).host;
+  } catch {
+    return url;
+  }
+}

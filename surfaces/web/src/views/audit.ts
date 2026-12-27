@@ -1,8 +1,9 @@
-// 记录：时间线，按天分组，每条一行等宽的时间、动作与对象；选中后出处栏显示完整内容。
+// 改动记录：按天分组，每条一行——时间、动作、对象、谁写的；选中后便笺上是完整内容。
 import { DaemonUnreachable, SeaError } from "../api/client.js";
 import type { AuditItem, AuditPage, MemoryDetail } from "../api/types.js";
+import type { Provenance } from "../shell/provenance.js";
 import { hrefFor, viewInfo } from "../shell/routes.js";
-import { byData, cls, h, redraw, type Child } from "../ui/dom.js";
+import { cls, h, redraw, type Child } from "../ui/dom.js";
 import { formatClock, formatDate, formatDateTime, formatDayHeading, isoTime } from "../ui/format.js";
 import { describeError, situation } from "../ui/situation.js";
 import { BaseView, type ViewContext } from "./base.js";
@@ -33,8 +34,6 @@ type EntryState = MemoryDetail | "loading" | "gone";
 
 export class AuditView extends BaseView<AuditPage> {
   #items: AuditItem[] = [];
-  #nextCursor: string | null = null;
-  #selectedSeq: number | null = null;
   #loadingMore = false;
   #failure: string | null = null;
   readonly #entries = new Map<string, EntryState>();
@@ -47,17 +46,12 @@ export class AuditView extends BaseView<AuditPage> {
     return this.ctx.api.audit({ limit: PAGE_SIZE });
   }
 
-  protected render(): void {
-    const page = this.data;
-    if (!page) return;
-    this.#items = [...page.items];
-    this.#nextCursor = page.next_cursor;
+  protected override arrived(): void {
+    this.#items = [...(this.data?.items ?? [])];
     this.#failure = null;
-    if (!this.#items.some((item) => item.seq === this.#selectedSeq)) this.#selectedSeq = null;
-    this.#draw();
   }
 
-  #draw(): void {
+  protected render(page: AuditPage): void {
     if (this.#items.length === 0) {
       redraw(this.body, [
         situation({
@@ -65,130 +59,114 @@ export class AuditView extends BaseView<AuditPage> {
           tone: "neutral",
           word: "还没有",
           title: "还没有任何写入",
-          body: "他记下一件事、你改了一条、他改了自己的底线、设备被吊销——每一次写入都会在这里留下一行：谁，在什么时候，写了什么。",
+          body: "他记下一件事、你改了一条、他改了自己的底线、设备被吊销，每一次写入都会在这里留下一行：谁，在什么时候，写了什么。",
           steps: [
             { title: "他写下的", text: "从相处里沉淀的往事，经过独立审查才写入。" },
-            { title: "你写下的", text: "你在这里改的、抹的、签的每一步。" },
+            { title: "你写下的", text: "你在这里改的、抹的、写的每一步。" },
             { title: "系统写下的", text: "导入、过期、设备的加入与吊销。" },
           ],
           link: { label: "看他记得的往事", href: hrefFor("memories") },
         }),
       ]);
-      this.defaultProvenance();
       return;
     }
 
     const now = this.ctx.now();
-    const groups: Child[] = [];
-    let day = "";
-    let rows: HTMLElement[] = [];
-    const flush = (): void => {
-      if (rows.length > 0) groups.push(h("ol", { class: "gleanit-timeline" }, ...rows));
-      rows = [];
-    };
+    const days = new Map<string, AuditItem[]>();
     for (const item of this.#items) {
-      const key = formatDate(item.at_ms);
-      if (key !== day) {
-        flush();
-        day = key;
-        groups.push(h("h2", { class: "gleanit-timeline-day", "data-day": key }, formatDayHeading(item.at_ms, now)));
-      }
-      rows.push(this.#row(item));
+      const day = formatDate(item.at_ms);
+      days.set(day, [...(days.get(day) ?? []), item]);
     }
-    flush();
+    const groups = Array.from(days, ([day, items]): Child => {
+      const first = items[0];
+      return h(
+        "section",
+        { class: "gleanit-panel-part", "data-day": day },
+        h("h2", { class: "gleanit-day" }, first ? formatDayHeading(first.at_ms, now) : day),
+        h("ol", { class: "gleanit-list" }, ...items.map((item) => this.#row(item))),
+      );
+    });
 
     redraw(this.body, [
-      h("div", { "data-role": "audit-timeline", "data-roving": true }, ...groups),
       h(
         "div",
-        { class: "gleanit-list-foot" },
-        h("span", { class: "gleanit-meta", "data-role": "audit-shown" }, `已显示 ${this.#items.length} 条`),
-        this.#nextCursor === null
-          ? h("span", { class: "gleanit-meta" }, "这是最早的一条")
+        { class: "gleanit-panel" },
+        h("div", { "data-role": "audit-timeline", "data-roving": true }, ...groups),
+        this.#failure === null
+          ? null
+          : h("p", { class: "gleanit-field-hint is-amber", "data-role": "audit-error" }, this.#failure),
+        page.next_cursor === null
+          ? null
           : h(
-              "button",
-              {
-                type: "button",
-                class: "gleanit-btn-outline is-compact",
-                disabled: this.#loadingMore,
-                "data-action": "load-more",
-                "data-focus-key": "load-more",
-                onclick: () => void this.#loadMore(),
-              },
-              this.#loadingMore ? "正在读取" : "更早的记录",
+              "div",
+              { class: "gleanit-list-foot" },
+              h("span", { class: "gleanit-meta", "data-role": "audit-shown" }, `已显示 ${this.#items.length} 条`),
+              h(
+                "button",
+                {
+                  type: "button",
+                  class: "gleanit-btn-outline is-compact",
+                  "aria-disabled": this.#loadingMore,
+                  "data-action": "load-more",
+                  "data-focus-key": "load-more",
+                  onclick: () => void this.#loadMore(),
+                },
+                this.#loadingMore ? "正在读取" : "更早的记录",
+              ),
             ),
       ),
-      this.#failure === null
-        ? null
-        : h("p", { class: "gleanit-field-hint is-amber", "data-role": "audit-error" }, this.#failure),
     ]);
-    this.#updateProvenance();
   }
 
   #row(item: AuditItem): HTMLElement {
-    const current = item.seq === this.#selectedSeq;
+    const key = String(item.seq);
     return h(
       "li",
-      {
-        class: cls(
-          "gleanit-timeline-item gleanit-row is-ledger",
-          item.actor === "owner" && "is-amber",
-          current && "is-current",
-        ),
-        "data-entry": String(item.seq),
-        "data-actor": item.actor,
-      },
+      { class: cls("gleanit-row is-ledger", this.currentClass(key)), "data-entry": key, "data-actor": item.actor },
       h("time", { class: "gleanit-ledger-time", datetime: isoTime(item.at_ms) }, formatClock(item.at_ms)),
       h("span", { class: "gleanit-ledger-kind" }, auditKindLabel(item.kind)),
-      h(
-        "button",
-        {
-          type: "button",
-          class: "gleanit-pick",
-          "aria-current": current ? "true" : null,
-          "data-focus-key": `audit:${item.seq}`,
-          onclick: () => this.#select(item),
-        },
-        h("span", { class: "gleanit-row-text" }, item.summary),
-      ),
-      h("span", { class: "gleanit-meta" }, actorLabel(item.actor)),
+      this.pick(key, h("span", { class: "gleanit-row-text" }, item.summary)),
+      h("span", { class: "gleanit-ledger-actor" }, actorLabel(item.actor)),
     );
   }
 
-  #select(item: AuditItem): void {
-    this.#selectedSeq = this.#selectedSeq === item.seq ? null : item.seq;
-    this.#draw();
-    if (this.#selectedSeq !== null && item.entry_id !== null) this.#loadEntry(item.entry_id);
+  /** 记录只带一句摘要；它写的那一条的完整内容另外读。 */
+  protected override first({ items }: AuditPage): string | null {
+    return items[0] ? String(items[0].seq) : null;
   }
 
-  /** 记录只带一句摘要；它写的那一条的完整内容另外读。 */
-  #loadEntry(entryId: string): void {
-    if (this.#entries.has(entryId)) return;
+  protected override opened(key: string): void {
+    const entryId = this.#find(key)?.entry_id ?? null;
+    if (entryId === null || this.#entries.has(entryId)) return;
     this.#entries.set(entryId, "loading");
-    this.#updateProvenance();
+    this.drawNote();
     this.ctx.api.memory(entryId).then(
       (detail) => {
         this.#entries.set(entryId, detail);
-        this.#updateProvenance();
+        this.drawNote();
       },
       (error: unknown) => {
         if (error instanceof SeaError) this.#entries.set(entryId, "gone");
         else this.#entries.delete(entryId);
-        this.#updateProvenance();
+        this.drawNote();
       },
     );
   }
 
+  #find(key: string): AuditItem | undefined {
+    return this.#items.find((item) => String(item.seq) === key);
+  }
+
   async #loadMore(): Promise<void> {
-    const cursor = this.#nextCursor;
+    const cursor = this.data?.next_cursor ?? null;
     if (cursor === null || this.#loadingMore) return;
     this.#loadingMore = true;
-    this.#draw();
+    this.draw();
     try {
       const page = await this.ctx.api.audit({ cursor, limit: PAGE_SIZE });
       const known = new Set(this.#items.map((item) => item.seq));
       this.#items.push(...page.items.filter((item) => !known.has(item.seq)));
-      this.#nextCursor = page.next_cursor;
+      this.data = page;
       this.#failure = null;
       this.ctx.say(`又读出 ${page.items.length} 条更早的记录。`);
     } catch (error) {
@@ -196,46 +174,36 @@ export class AuditView extends BaseView<AuditPage> {
       if (this.#failure !== null) this.ctx.alert(this.#failure);
     }
     this.#loadingMore = false;
-    this.#draw();
+    this.draw();
   }
 
-  #updateProvenance(): void {
-    const item = this.#items.find((entry) => entry.seq === this.#selectedSeq);
-    if (!item) {
-      this.defaultProvenance();
-      return;
-    }
+  protected override describe(key: string): Provenance | null {
+    const item = this.#find(key);
+    if (!item) return null;
     const entry = item.entry_id === null ? null : (this.#entries.get(item.entry_id) ?? null);
-    const facts = [
-      { term: "时间", value: formatDateTime(item.at_ms) },
-      { term: "动作", value: auditKindLabel(item.kind) },
-      { term: "由", value: actorLabel(item.actor) },
-      { term: "序号", value: String(item.seq), mono: true },
-    ];
-    let lead = "这一次写入没有落在某一条往事上。";
-    let list: { label: string; items: string[] } | undefined;
-    let link: { label: string; href: string } | undefined;
-    if (item.entry_id !== null) {
-      if (entry === null || entry === "loading") {
-        lead = "这一次写入落在一条往事上。";
-      } else if (entry === "gone") {
-        lead = "这一次写入落在一条往事上，那一条现在已经不在了。";
-      } else {
-        lead = "这一次写入落在下面这条往事上。";
-        list = { label: "它现在的内容", items: [entry.text] };
-        link = { label: "在往事里看它", href: hrefFor("memories", entry.id) };
-      }
-    }
-    this.ctx.provenance(
-      {
-        title: item.summary,
-        lead,
-        facts,
-        list,
-        link,
-        pending: entry === "loading",
-      },
-      byData(this.body, "entry", String(item.seq)),
-    );
+    const written = typeof entry === "object" ? entry : null;
+    return {
+      title: item.summary,
+      lead:
+        item.entry_id === null
+          ? "这一次写入没有落在某一条往事上。"
+          : entry === "gone"
+            ? "这一次写入落在一条往事上，那一条现在已经不在了。"
+            : written === null
+              ? "这一次写入落在一条往事上。"
+              : "这一次写入落在下面这条往事上。",
+      facts: [
+        { term: "时间", value: formatDateTime(item.at_ms) },
+        { term: "动作", value: auditKindLabel(item.kind) },
+        { term: "由", value: actorLabel(item.actor) },
+      ],
+      ...(written === null
+        ? {}
+        : {
+            list: { label: "它现在的内容", items: [written.text] },
+            link: { label: "在往事里看它", href: hrefFor("memories", written.id) },
+          }),
+      pending: entry === "loading",
+    };
   }
 }

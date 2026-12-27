@@ -23,6 +23,9 @@ import type {
   SeaSelf,
   SeaUs,
   SeaUser,
+  Source,
+  SourceKind,
+  SourcesView,
   ProductAct,
   ProductsView,
 } from "../src/api/types.js";
@@ -49,6 +52,8 @@ function memory(id: string, text: string, ageDays: number, extra: Partial<Memory
     topic: "工作",
     since_ms,
     valid_until_ms: null,
+    happens_from_ms: null,
+    happens_until_ms: null,
     muted: false,
     untrusted: false,
     by_owner: false,
@@ -67,6 +72,7 @@ export interface Fixture {
   memories: MemoryDetail[];
   us: SeaUs;
   privateTerms: string[];
+  sources: Source[];
   sent: SentView;
   baseline: Baseline;
   hosts: HostsView;
@@ -171,6 +177,10 @@ export function fullFixture(): Fixture {
     ],
     memories,
     privateTerms: ["栗子路"],
+    sources: [
+      { id: "src-1", kind: "folder", name: "读书笔记", location: "/home/you/notes", items: 12, last_read_ms: NOW - 2 * HOUR, problem: null },
+      { id: "src-2", kind: "notion", name: "项目手册", location: "https://www.notion.so/handbook", items: 0, last_read_ms: null, problem: "这个密钥看不到这一页。" },
+    ],
     sent: { last: { at_ms: NOW - 3 * HOUR, text: "用户：⟦NAME_1⟧下周搬家" } },
     us: {
       moments: [
@@ -265,6 +275,7 @@ export function freshFixture(): Fixture {
     facts: [],
     memories: [],
     privateTerms: [],
+    sources: [],
     sent: { last: null },
     us: { moments: [], relations: [], focus: { self_weight: 0.5, us_weight: 0.5, floor_self: 0.2, floor_locked: true } },
     baseline: {
@@ -471,6 +482,43 @@ export class FakeApi implements SeaApi {
     return this.#run("sea_product_act", { product, act }, () => {
       this.onProduct(act);
       return this.productRows;
+    });
+  }
+
+  sources(): Promise<SourcesView> {
+    return this.#run("sea_sources", null, () => ({ sources: this.data.sources }));
+  }
+
+  sourceAdd(kind: SourceKind, location: string, token?: string): Promise<SourcesView> {
+    return this.#run("sea_source_add", token === undefined ? { kind, location } : { kind, location, token }, () => {
+      this.data.sources.push({
+        id: `src-${this.data.sources.length + 1}`,
+        kind,
+        name: location.split("/").pop() ?? location,
+        location,
+        items: 0,
+        last_read_ms: null,
+        problem: null,
+      });
+      return { sources: this.data.sources };
+    });
+  }
+
+  sourceRead(id: string): Promise<SourcesView> {
+    return this.#run("sea_source_read", { id }, () => {
+      const source = this.data.sources.find((entry) => entry.id === id);
+      if (!source) throw new SeaError("sea_source_read", "NOT_FOUND", "没有这处来源。", 200);
+      source.items += 1;
+      source.last_read_ms = NOW;
+      source.problem = null;
+      return { sources: this.data.sources };
+    });
+  }
+
+  sourceRemove(id: string): Promise<SourcesView> {
+    return this.#run("sea_source_remove", { id }, () => {
+      this.data.sources = this.data.sources.filter((entry) => entry.id !== id);
+      return { sources: this.data.sources };
     });
   }
 

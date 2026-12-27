@@ -1,0 +1,158 @@
+// 设置：什么不送出这台机器（先抹掉哪些词、上次送出去的原样），匿名反馈，和版本。
+import type { PrivateTerms, SentView } from "../api/types.js";
+import { viewInfo } from "../shell/routes.js";
+import { h, redraw } from "../ui/dom.js";
+import { feedbackSection } from "../ui/feedback.js";
+import { formatAgo } from "../ui/format.js";
+import { panel, panelBody } from "../ui/panel.js";
+import { describeError } from "../ui/situation.js";
+import { writer } from "../ui/writer.js";
+import { BaseView, type ViewContext } from "./base.js";
+
+interface Data {
+  terms: PrivateTerms["terms"];
+  sent: SentView["last"];
+}
+
+export class SettingsView extends BaseView<Data> {
+  readonly #feedback: HTMLElement;
+  #sentOpen = false;
+  /** 一直留着：别处重绘时，写到一半的词还在。 */
+  #writer: HTMLElement;
+
+  constructor(ctx: ViewContext) {
+    super(ctx, viewInfo("settings"));
+    this.#feedback = feedbackSection(ctx, ctx.feedback);
+    this.#writer = this.#newWriter();
+  }
+
+  protected async fetch(): Promise<Data> {
+    const [{ terms }, { last }] = await Promise.all([this.ctx.api.privateTerms(), this.ctx.api.sent()]);
+    return { terms, sent: last };
+  }
+
+  #newWriter(): HTMLElement {
+    return writer({
+      ctx: this.ctx,
+      role: "private-writer",
+      label: "一个词，例如公司名、项目代号、街道名",
+      submit: "加上",
+      rows: 1,
+      whenEmpty: "写一个词再点。",
+      save: async (text) => {
+        await this.#setTerm(text, true);
+        this.#writer = this.#newWriter();
+        this.draw();
+        this.ctx.say("加上了。");
+      },
+    });
+  }
+
+  async #setTerm(text: string, keep: boolean): Promise<void> {
+    const { terms } = await this.ctx.api.privateTermSet(text, keep);
+    if (this.data) this.data = { ...this.data, terms };
+  }
+
+  protected render({ terms, sent }: Data): void {
+    const version = this.ctx.feedback.app?.() ?? null;
+    redraw(this.body, [
+      h(
+        "div",
+        { class: "gleanit-pair" },
+        h("div", { class: "gleanit-stack" }, this.#private(terms), this.#sent(sent)),
+        h(
+          "div",
+          { class: "gleanit-stack" },
+          // 同一张表单一直留着：这一页重读时，写到一半的字还在。
+          this.#feedback,
+          version === null
+            ? null
+            : panel({ key: "version", title: "版本", aside: h("span", { class: "gleanit-meta", dir: "ltr" }, version) }),
+        ),
+      ),
+    ]);
+  }
+
+  #private(terms: readonly string[]): HTMLElement {
+    return panel(
+      {
+        key: "private-terms",
+        title: "不离开这台机器的词",
+        note: "他回想和出去读的时候，你的姓名、电话、邮箱、地址、证件号和密码会先抹掉。还有别的，写在这里。",
+      },
+      panelBody(
+        terms.length === 0
+          ? null
+          : h(
+              "ul",
+              { class: "gleanit-words", "data-role": "private-terms" },
+              ...terms.map((term) =>
+                h(
+                  "li",
+                  null,
+                  h("span", null, term),
+                  this.ctx.guard(
+                    h(
+                      "button",
+                      {
+                        type: "button",
+                        class: "gleanit-btn-text",
+                        "aria-label": `去掉「${term}」`,
+                        "data-drop-term": term,
+                        "data-focus-key": `drop:${term}`,
+                        onclick: () => void this.#dropTerm(term),
+                      },
+                      "去掉",
+                    ),
+                  ),
+                ),
+              ),
+            ),
+        this.#writer,
+      ),
+    );
+  }
+
+  async #dropTerm(term: string): Promise<void> {
+    try {
+      await this.#setTerm(term, false);
+      this.ctx.say("去掉了。");
+    } catch (error) {
+      this.ctx.alert(`没有去掉：${describeError(error)}`);
+    }
+    this.draw();
+  }
+
+  /** 他回想时送给云端模型的：上一次送出去的原样。 */
+  #sent(last: SentView["last"]): HTMLElement {
+    return panel(
+      {
+        key: "sent",
+        title: "上次送出去的样子",
+        note: "他回想时要用云端模型。认得出你的部分先换成代号，回来再换回原字；你提到的别人的名字不会。密码一类始终不送。",
+      },
+      panelBody(
+        last === null
+          ? h("p", { class: "gleanit-meta" }, "还没有送出去过。")
+          : h(
+              "button",
+              {
+                type: "button",
+                class: "gleanit-btn-outline is-compact",
+                "data-role": "sent-open",
+                "data-focus-key": "sent-open",
+                "aria-expanded": this.#sentOpen,
+                onclick: () => {
+                  this.#sentOpen = !this.#sentOpen;
+                  this.draw();
+                },
+              },
+              this.#sentOpen ? "收起" : `看原文（${formatAgo(last.at_ms, this.ctx.now())}）`,
+            ),
+        last !== null && this.#sentOpen
+          ? h("pre", { class: "gleanit-sent", "data-role": "sent-text", tabindex: "0" }, last.text)
+          : null,
+      ),
+    );
+  }
+}

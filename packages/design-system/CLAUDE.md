@@ -1,6 +1,6 @@
 # GleanIt — hard rules
 
-These rules describe the default dark design. For explicit daylight use `<html data-theme="morning">` with `styles.css`: `tokens/morning.css` supplies the family light palette: ground `#F6F5F1`, ink `#1B1A17`, secondary `#5E5A52`, separator `#ECEAE4`, identity `#4950C2`. Both themes stay sans-serif. Keep those exceptions scoped; semantic signals retain their meaning.
+These rules describe the shared dark design. The website and the console sit on paper, wallpaper and picture frames instead (`tokens/site.css`, `components/console.css`, `docs/CONSOLE.md` §2): there, content goes on paper panels, so rules 1, 4 and 5 do not apply. For explicit daylight use `<html data-theme="morning">` with `styles.css`: `tokens/morning.css` supplies the family light palette: ground `#F6F5F1`, ink `#1B1A17`, secondary `#5E5A52`, separator `#ECEAE4`, identity `#4950C2`. Both themes stay sans-serif. Keep those exceptions scoped; semantic signals retain their meaning.
 
 1. **The default page is `#161827`** (eWave product-family dark ground). No automatic switch based on OS appearance.
 2. **Two signal hues only.** Identity `#9097F5` (token `--gleanit-ice`, `#4950C2` in morning) and Tungsten Amber `#E5A03D`. No green or red, including for success and error states. The wordmark (`.gleanit-wordmark`) sets "Glean" in `--gleanit-identity` and "It" in ink, Sora 500, -0.02em; it appears in the nav bar and at most once in a display headline per page.

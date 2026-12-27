@@ -3,7 +3,7 @@ import { join, relative, resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 
 // 视觉语言只有一份：packages/design-system。这里守住三件事——
-// 页面骨架按系统规范；控制台自己不带任何样式与数值；追加进设计系统的组件不破它的硬规则。
+// 页面骨架按系统规范；控制台自己不带任何样式与数值；控制台的组件（components/console.css）不破它的硬规则。
 
 const WEB = process.cwd();
 const DESIGN = resolve(WEB, "../../packages/design-system");
@@ -35,22 +35,17 @@ function surfaceSources(): Array<{ path: string; text: string }> {
 describe("页面骨架按设计系统的规范", () => {
   const page = new DOMParser().parseFromString(read(join(WEB, "index.html")), "text/html");
 
-  it("胶片颗粒是 body 的第一个元素，背景没有光效层，内容在 .gleanit-page 里", () => {
-    const [first, second] = Array.from(page.body.children);
-    expect(first?.className).toBe("gleanit-grain");
-    expect(first?.getAttribute("aria-hidden")).toBe("true");
-    expect(second?.className).toBe("gleanit-page");
-    expect(second?.querySelector("#app")?.classList.contains("gleanit-app")).toBe(true);
-    expect(page.body.children).toHaveLength(2);
-    expect(page.querySelector(".gleanit-optical-horizon, .gleanit-dusk")).toBeNull();
+  it("body 里只有 .gleanit-page，内容在 #app 里", () => {
+    expect(Array.from(page.body.children).map((child) => child.className)).toEqual(["gleanit-page"]);
+    expect(page.querySelector(".gleanit-page #app")?.classList.contains("gleanit-app")).toBe(true);
   });
 
-  it("首屏默认深色，晨光只由显式选择开启", () => {
-    expect(page.documentElement.dataset.theme).toBe("dark");
-    expect(page.querySelector('meta[name="color-scheme"]')?.getAttribute("content")).toBe("dark light");
+  it("首屏默认浅色，与官网一致；深色只由显式选择开启", () => {
+    expect(page.documentElement.dataset.theme).toBe("light");
+    expect(page.querySelector('meta[name="color-scheme"]')?.getAttribute("content")).toBe("light dark");
     const build = read(join(WEB, "build.mjs"));
     expect(build).toContain('html[data-theme="light"]');
-    expect(build).toContain('tokens/morning.css');
+    for (const source of ["morning", "product", "site", "console"]) expect(build).toContain(`tokens/${source}.css`);
     expect(build).not.toContain("prefers-color-scheme");
   });
 
@@ -80,7 +75,7 @@ describe("页面骨架按设计系统的规范", () => {
     expect(read(join(WEB, "index.html"))).not.toMatch(/https?:\/\/(?!id\.causally\.xyz;)|\/\/cdn|@import/u);
   });
 
-  it("首屏先恢复主题，只加载同源的主题、光学与应用脚本", () => {
+  it("首屏先恢复主题，只加载同源的主题与应用脚本", () => {
     const scripts = Array.from(page.querySelectorAll("script")).map((script) => ({
       src: script.getAttribute("src"),
       type: script.getAttribute("type"),
@@ -88,7 +83,6 @@ describe("页面骨架按设计系统的规范", () => {
     }));
     expect(scripts).toEqual([
       { src: "/assets/theme.js", type: null, defer: false },
-      { src: "/assets/optics.js", type: null, defer: true },
       { src: "/assets/app.js", type: "module", defer: false },
     ]);
   });
@@ -112,16 +106,18 @@ describe("控制台自己不带样式，也不重述数值", () => {
     expect(styles).toEqual([]);
   });
 
-  it("构建从 packages/design-system 取样式、字体与光学脚本", () => {
+  it("构建从 packages/design-system 取样式与字体，墙纸与画取自官网", () => {
     const build = read(join(WEB, "build.mjs"));
     expect(build).toContain("../../packages/design-system");
-    expect(build).toContain('join(design, "styles.css")');
-    expect(build).toContain('join(design, "scripts/optics.js")');
+    expect(build).toContain('@import "./styles.css"; @import "./components/console.css";');
+    expect(build).toContain("../../website/public/art");
     expect(build).toContain('join(here, "theme.js")');
     expect(build).toContain('".woff2": "file"');
     // 设计系统的入口确实在那里。
     expect(read(join(DESIGN, "styles.css"))).toContain("components/components.css");
-    expect(statSync(join(DESIGN, "scripts/optics.js")).isFile()).toBe(true);
+    for (const name of ["wall-deep.webp", "field.webp"]) {
+      expect(statSync(resolve(WEB, "../../website/public/art", name)).isFile()).toBe(true);
+    }
   });
 
   it("源码里没有颜色、尺寸和断点的字面量", () => {
@@ -145,12 +141,15 @@ describe("控制台自己不带样式，也不重述数值", () => {
         writes.push(match[1] ?? "");
       }
     }
-    expect(writes).toEqual(["--gleanit-scale-limit"]);
+    expect(writes).toEqual(["--gleanit-scale-value", "--gleanit-scale-limit", "--gleanit-scale-value"]);
   });
 
   it("用到的每一个 gleanit- 类都在设计系统里有定义；元素 id 用 sea- 前缀，不占用它", () => {
     const defined = new Set<string>();
-    for (const file of walk(join(DESIGN, "tokens")).concat(join(DESIGN, "components/components.css"))) {
+    for (const file of walk(join(DESIGN, "tokens")).concat(
+      join(DESIGN, "components/components.css"),
+      join(DESIGN, "components/console.css"),
+    )) {
       for (const match of read(file).matchAll(/\.(gleanit-[a-z0-9-]+)/gu)) defined.add(match[1] ?? "");
     }
     const used = new Set<string>();
@@ -190,21 +189,29 @@ describe("控制台自己不带样式，也不重述数值", () => {
   });
 });
 
-describe("追加进设计系统的应用组件不破它的硬规则", () => {
-  const css = read(join(DESIGN, "components/components.css"));
-  const marker = "Application components";
-  const added = css.slice(css.indexOf(marker));
+describe("控制台的组件不破设计系统的硬规则", () => {
+  const added = withoutComments(read(join(DESIGN, "components/console.css")));
 
-  it("追加的部分存在，并且在原有规则之后", () => {
-    expect(css.indexOf(marker)).toBeGreaterThan(css.indexOf(".gleanit-footer-links"));
+  it("只由控制台加载：设计系统的入口不带它，官网不受影响", () => {
     expect(added.length).toBeGreaterThan(2000);
+    expect(read(join(DESIGN, "styles.css"))).not.toContain("console.css");
   });
 
-  it("只用 token：没有颜色字面量，没有第三种颜色", () => {
+  it("只用 token：没有颜色字面量", () => {
     expect(added).not.toMatch(/#[0-9a-fA-F]{3,8}\b/u);
-    expect(added).not.toMatch(/\b(?:rgba?|hsla?)\(/u);
+    expect(added).not.toMatch(/\b(?:rgba?|hsla?|oklch|color-mix)\(/u);
     expect(added).not.toMatch(/--gleanit-spectrum/u);
-    expect(added).not.toMatch(/\b(?:red|green|blue|purple|orange|yellow)\b/u);
+    expect(added).not.toMatch(/\b(?:red|green|blue|purple|orange|yellow|white(?!-space))\b/u);
+  });
+
+  it("用到的每一个 token 都有定义", () => {
+    const defined = new Set<string>();
+    for (const file of walk(join(DESIGN, "tokens"))) {
+      for (const match of read(file).matchAll(/(--gleanit-[a-z0-9-]+)\s*:/gu)) defined.add(match[1] ?? "");
+    }
+    for (const match of added.matchAll(/(--gleanit-[a-z0-9-]+)\s*:/gu)) defined.add(match[1] ?? "");
+    const used = Array.from(added.matchAll(/var\((--gleanit-[a-z0-9-]+)/gu), (match) => match[1] ?? "");
+    expect([...new Set(used)].filter((name) => !defined.has(name)).sort()).toEqual([]);
   });
 
   it("没有加粗：字重只有 400 与 500", () => {
@@ -242,11 +249,61 @@ describe("追加进设计系统的应用组件不破它的硬规则", () => {
       expect(body, selector).not.toMatch(/--gleanit-radius-dot|999px|--gleanit-amber/u);
     }
   });
+});
 
-  it("只追加新的规则：原有的部分一个字没动", () => {
-    // 原有规则以这一条 print 规则收尾；它之后才是追加的部分。
-    const original = css.slice(0, css.indexOf(marker));
-    expect(original).toContain(".gleanit-prose h2::after,\n  .gleanit-seam {\n    display: none;\n  }\n}");
-    expect(original.match(/^\.gleanit-[a-z-]+ \{$/gmu)?.length).toBeGreaterThan(60);
+describe("明暗两套的对比度", () => {
+  /** 构建时的先后：后面的盖过前面的。浅色取自 morning、product、site，再加控制台自己的。 */
+  function palette(theme: "light" | "dark"): Map<string, string> {
+    const values = new Map<string, string>();
+    const take = (css: string): void => {
+      for (const match of withoutComments(css).matchAll(/(--gleanit-[a-z0-9-]+)\s*:\s*([^;]+);/gu)) {
+        values.set(match[1] ?? "", (match[2] ?? "").trim());
+      }
+    };
+    const token = (name: string): string => read(join(DESIGN, "tokens", name));
+    if (theme === "light") for (const name of ["morning.css", "product.css", "site.css"]) take(token(name));
+    for (const block of token("console.css").matchAll(/html(?:\[data-theme="(\w+)"\])?\s*\{([^}]*)\}/gu)) {
+      if (block[1] === undefined || block[1] === theme) take(block[2] ?? "");
+    }
+    return values;
+  }
+
+  function luminance(hex: string): number {
+    const digits = hex.length === 4 ? hex.replace(/[^#]/gu, "$&$&") : hex;
+    const [r = 0, g = 0, b = 0] = [1, 3, 5].map((at) => {
+      const channel = Number.parseInt(digits.slice(at, at + 2), 16) / 255;
+      return channel <= 0.04045 ? channel / 12.92 : ((channel + 0.055) / 1.055) ** 2.4;
+    });
+    return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+  }
+
+  const TEXT = ["ink", "ink-soft", "ink-support", "ink-subtle", "ink-secondary", "ice", "amber"];
+  const PAPER = ["void", "surface", "well", "app-note", "app-field", "app-tint", "fill-selected"];
+  const PAIRS: ReadonlyArray<[string, string]> = [
+    ...TEXT.flatMap((ink) => PAPER.map((paper): [string, string] => [ink, paper])),
+    ["site-warm", "surface"],
+    ["site-on-btn", "site-btn"],
+    ["site-on-btn", "site-btn-hover"],
+    ["site-deep-ink", "site-deep"],
+    ["site-deep-sub", "site-deep"],
+    ["site-deep-accent", "site-deep"],
+    ["site-mark", "site-deep"],
+  ];
+
+  it.each(["light", "dark"] as const)("%s：正文、次要字、信号字在每一种纸上都到 4.5:1", (theme) => {
+    const values = palette(theme);
+    const color = (name: string): string => {
+      let value = values.get(`--gleanit-${name}`) ?? "";
+      for (let depth = 0; depth < 5 && value.startsWith("var("); depth += 1) {
+        value = values.get(value.slice(4, -1).trim()) ?? "";
+      }
+      expect(value, name).toMatch(/^#[0-9a-f]{3,6}$/iu);
+      return value;
+    };
+    const low = PAIRS.map(([ink, paper]) => {
+      const [light = 0, dark = 0] = [luminance(color(ink)), luminance(color(paper))].sort((x, y) => y - x);
+      return { pair: `${ink} / ${paper}`, ratio: Math.round(((light + 0.05) / (dark + 0.05)) * 100) / 100 };
+    }).filter(({ ratio }) => ratio < 4.5);
+    expect(low).toEqual([]);
   });
 });

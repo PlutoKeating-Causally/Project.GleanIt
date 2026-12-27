@@ -1,14 +1,16 @@
-// 条目（偏好、事实、往事）共用的部分：来历怎么写，三个固定动作怎么做。
+// 条目（偏好、事实、往事、约定）共用的部分：一行怎么画，便笺上写什么，三个固定动作怎么做。
+import { SeaError } from "../api/client.js";
 import type {
   MemoryDetail,
   MemoryHistoryAction,
   MemoryItem,
 } from "../api/types.js";
 import type { Provenance, ProvenanceEvent, ProvenanceFact } from "../shell/provenance.js";
-import { h, redraw, uniqueId, type Child } from "../ui/dom.js";
-import { formatDate } from "../ui/format.js";
+import { cls, h, redraw, uniqueId, type Child } from "../ui/dom.js";
+import { excerpt, formatDate } from "../ui/format.js";
+import { mutedMark, ownerMark, stateWord } from "../ui/marks.js";
 import { describeError } from "../ui/situation.js";
-import type { ViewContext } from "./base.js";
+import { BaseView, type ViewContext } from "./base.js";
 
 const HISTORY_ACTION: Record<MemoryHistoryAction, string> = {
   created: "记下",
@@ -48,6 +50,14 @@ export function isExpired(item: Pick<MemoryItem, "valid_until_ms">, now: number)
   return item.valid_until_ms !== null && item.valid_until_ms <= now;
 }
 
+/** 事情本身发生在什么时候；和它被记下的时间是两回事。 */
+export function happensText(item: Pick<MemoryItem, "happens_from_ms" | "happens_until_ms">): string | null {
+  const { happens_from_ms: from, happens_until_ms: until } = item;
+  if (from === null) return until === null ? null : `${formatDate(until)} 之前`;
+  if (until === null) return formatDate(from);
+  return formatDate(from) === formatDate(until) ? formatDate(from) : `${formatDate(from)} 到 ${formatDate(until)}`;
+}
+
 /** 一条来历读取的四种状态。 */
 export type DetailState = MemoryDetail | "loading" | "missing" | null;
 
@@ -70,7 +80,8 @@ export function entryProvenance(input: EntryProvenanceInput): Provenance {
   if (known) {
     facts.push({ term: "来历", value: sourceLabel(known) });
     facts.push({ term: "生效", value: validityText(known, input.now) });
-    facts.push({ term: "层", value: known.layer, mono: true });
+    const happens = happensText(known);
+    if (happens !== null) facts.push({ term: "发生", value: happens });
     if (known.untrusted) facts.push({ term: "核实", value: "来自外部，没有经过核实" });
   } else {
     facts.push({ term: "记下", value: `自 ${formatDate(input.since_ms)} 起` });
@@ -81,9 +92,6 @@ export function entryProvenance(input: EntryProvenanceInput): Provenance {
       term: "纠正",
       value: corrections === 0 ? "没有被纠正过" : `被纠正过 ${corrections} 次`,
     });
-    if (detail.supersedes !== null) {
-      facts.push({ term: "取代", value: detail.supersedes, mono: true });
-    }
   }
   const events: ProvenanceEvent[] = detail
     ? detail.history.map((entry) => ({
@@ -115,8 +123,8 @@ export interface EntryActionsOptions {
   id: string;
   text: string;
   muted: boolean;
-  /** 改好之后：新的原文。 */
-  onUpdated(text: string): void;
+  /** 改好之后：它换了编号，原来那一条留在记录里。 */
+  onUpdated(id: string): void;
   onMuted(muted: boolean): void;
   onErased(): void;
 }
@@ -283,7 +291,7 @@ export function entryActions(options: EntryActionsOptions): HTMLElement {
             "button",
             {
               type: "submit",
-              class: "gleanit-btn-outline is-compact",
+              class: "gleanit-btn-solid",
               "data-action": "save",
               "data-focus-key": `save:${id}`,
             },
@@ -311,10 +319,10 @@ export function entryActions(options: EntryActionsOptions): HTMLElement {
         return;
       }
       void run("没有改成", async () => {
-        await ctx.api.entryUpdate(id, next);
+        const written = await ctx.api.entryUpdate(id, next);
         ctx.say("已改好这一条。");
         editing = false;
-        options.onUpdated(next);
+        options.onUpdated(written.id);
       });
     });
     return [form];
@@ -326,4 +334,159 @@ export function entryActions(options: EntryActionsOptions): HTMLElement {
 
   draw();
   return container;
+}
+
+/** 列表里的一条：左边是原文，右边是日期；下面是来历与标记。 */
+export interface EntryRow {
+  id: string;
+  text: string;
+  since_ms: number;
+  by_owner: boolean;
+  muted: boolean;
+  item: MemoryItem | null;
+}
+
+export function rowOf(item: MemoryItem): EntryRow {
+  return { id: item.id, text: item.text, since_ms: item.since_ms, by_owner: item.by_owner, muted: item.muted, item };
+}
+
+const ROW_EXCERPT = 96;
+
+/** 有条目列表的几页：选中一条，便笺上是全文、动作与来历。 */
+export abstract class EntryView<T> extends BaseView<T> {
+  readonly #details = new Map<string, DetailState>();
+  /** 便笺重画时动作还是同一组：写到一半的字不会丢。 */
+  #actions: { key: string; element: HTMLElement } | null = null;
+
+  /** 眼前读到的条目里的一条。 */
+  protected abstract find(id: string): EntryRow | null;
+
+  /** 写过之后重读这一页；`id` 是接下来选中的那一条。 */
+  protected abstract reread(id: string | null): Promise<void>;
+
+  /** 被抹除那一条的邻居：焦点交给它。 */
+  protected abstract neighbour(id: string): string | undefined;
+
+  protected override arrived(): void {
+    this.#details.clear();
+  }
+
+  protected override opened(id: string): void {
+    this.loadDetail(id);
+  }
+
+  protected detailOf(id: string): MemoryDetail | null {
+    const state = this.#details.get(id);
+    return typeof state === "object" ? state : null;
+  }
+
+  protected loadDetail(id: string): void {
+    if (this.#details.has(id)) return;
+    this.#details.set(id, "loading");
+    this.drawNote();
+    this.ctx.api.memory(id).then(
+      (detail) => this.#settle(id, detail),
+      // 这一条的来历读不出来不影响它本身：便笺照常显示已经知道的部分。
+      (error: unknown) => this.#settle(id, error instanceof SeaError ? "missing" : null),
+    );
+  }
+
+  #settle(id: string, state: DetailState): void {
+    if (state === null) this.#details.delete(id);
+    else this.#details.set(id, state);
+    if (this.selected === id) this.drawNote();
+  }
+
+  protected override describe(id: string): Provenance | null {
+    const state = this.#details.get(id) ?? null;
+    const detail = this.detailOf(id);
+    const known = this.find(id) ?? (detail ? rowOf(detail) : null);
+    if (known === null) return state === "loading" ? { title: "正在读取这一条", lead: "" } : null;
+    const muted = detail?.muted ?? known.muted;
+    const item = detail ?? known.item;
+    const expired = item !== null && isExpired(item, this.ctx.now());
+    return {
+      ...entryProvenance({
+        text: known.text,
+        since_ms: known.since_ms,
+        by_owner: detail?.by_owner ?? known.by_owner,
+        item: known.item,
+        detail: state,
+        recent: this.recent,
+        now: this.ctx.now(),
+      }),
+      marks: [
+        ...(known.by_owner ? [ownerMark()] : []),
+        ...(muted ? [mutedMark()] : []),
+        ...(expired ? [stateWord("neutral", "已过期")] : []),
+      ],
+      actions: this.#actionsFor(known, muted),
+    };
+  }
+
+  #actionsFor(entry: EntryRow, muted: boolean): HTMLElement {
+    const key = `${entry.id}\n${muted}\n${entry.text}`;
+    if (this.#actions?.key === key) return this.#actions.element;
+    const element = entryActions({
+      ctx: this.ctx,
+      id: entry.id,
+      text: entry.text,
+      muted,
+      onUpdated: (id) => void this.#wrote("刚刚由你修改", id, "edit"),
+      onMuted: () => void this.#wrote("刚刚由你修改", entry.id, "mute"),
+      onErased: () => {
+        const next = this.neighbour(entry.id);
+        void this.#wrote("刚刚由你抹除", null).then(() => this.focusPick(next));
+      },
+    });
+    this.#actions = { key, element };
+    return element;
+  }
+
+  async #wrote(recent: string, id: string | null, action?: "edit" | "mute"): Promise<void> {
+    this.recent = recent;
+    this.#details.clear();
+    this.selected = id;
+    this.ctx.overviewChanged();
+    await this.reread(id);
+    if (id === null) return;
+    this.loadDetail(id);
+    if (action !== undefined) this.#focusAction(id, action);
+  }
+
+  #focusAction(id: string, action: string): void {
+    const target = Array.from(document.querySelectorAll<HTMLElement>("[data-focus-key]")).find(
+      (element) => element.dataset["focusKey"] === `${action}:${id}`,
+    );
+    target?.focus();
+  }
+
+  protected entryList(label: string, entries: readonly EntryRow[]): HTMLElement {
+    return h(
+      "ul",
+      { class: "gleanit-list", "data-roving": true, "aria-label": label },
+      ...entries.map((entry) => this.#row(entry)),
+    );
+  }
+
+  #row(entry: EntryRow): HTMLElement {
+    const { item } = entry;
+    const muted = this.detailOf(entry.id)?.muted ?? entry.muted;
+    const happens = item === null ? null : happensText(item);
+    return h(
+      "li",
+      { class: cls("gleanit-row", this.currentClass(entry.id)), "data-entry": entry.id },
+      this.pick(entry.id, h("span", { class: "gleanit-row-text" }, excerpt(entry.text, ROW_EXCERPT))),
+      h("time", { class: "gleanit-row-date" }, formatDate(entry.since_ms)),
+      h(
+        "div",
+        { class: "gleanit-row-meta" },
+        item === null ? null : h("span", { class: "gleanit-meta" }, sourceLabel(item)),
+        happens === null ? null : h("span", { class: "gleanit-meta" }, `发生在 ${happens}`),
+        entry.by_owner ? ownerMark() : null,
+        muted ? mutedMark() : null,
+        item !== null && isExpired(item, this.ctx.now()) ? stateWord("neutral", "已过期") : null,
+      ),
+    );
+  }
 }

@@ -231,9 +231,9 @@ describe("状态版面：现状和下一步", () => {
     expect(view.dataset["situation"]).toBe("example");
     expect(view.querySelector(".gleanit-state.is-amber")?.textContent).toBe("待处理");
     expect(view.querySelector("h2")?.textContent).toBe("标题");
-    const steps = view.querySelectorAll('[data-role="situation-steps"] .gleanit-cell');
+    const steps = view.querySelectorAll('[data-role="situation-steps"] li');
     expect(steps).toHaveLength(2);
-    expect(steps[1]?.querySelector(".gleanit-cell-num")?.textContent).toBe("02");
+    expect(steps[1]?.querySelector(".gleanit-row-no")?.textContent).toBe("02");
     view.querySelector<HTMLButtonElement>('[data-role="situation-action"]')?.click();
     expect(run).toHaveBeenCalledOnce();
   });

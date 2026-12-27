@@ -88,6 +88,25 @@ const PLAN: Step[] = [
     call: (client) => client.productAct("jellit", "connect"),
     reply: (api) => api.productAct("jellit", "connect"),
   },
+  { method: "sea_sources", call: (client) => client.sources(), reply: (api) => api.sources() },
+  {
+    method: "sea_source_add",
+    params: { kind: "notion", location: "https://www.notion.so/page", token: "synthetic-token" },
+    call: (client) => client.sourceAdd("notion", "https://www.notion.so/page", "synthetic-token"),
+    reply: (api) => api.sourceAdd("notion", "https://www.notion.so/page", "synthetic-token"),
+  },
+  {
+    method: "sea_source_read",
+    params: { id: "src-1" },
+    call: (client) => client.sourceRead("src-1"),
+    reply: (api) => api.sourceRead("src-1"),
+  },
+  {
+    method: "sea_source_remove",
+    params: { id: "src-1" },
+    call: (client) => client.sourceRemove("src-1"),
+    reply: (api) => api.sourceRemove("src-1"),
+  },
   { method: "sea_sent", call: (client) => client.sent(), reply: (api) => api.sent() },
   { method: "sea_private_terms", call: (client) => client.privateTerms(), reply: (api) => api.privateTerms() },
   {
@@ -153,10 +172,10 @@ const PLAN: Step[] = [
 ];
 
 describe("类型化客户端：每个方法的请求体与答复", () => {
-  it("契约恰好是十三个读方法和十一个写方法", () => {
-    expect(SEA_READ_METHODS).toHaveLength(13);
-    expect(SEA_WRITE_METHODS).toHaveLength(11);
-    expect(new Set([...SEA_READ_METHODS, ...SEA_WRITE_METHODS]).size).toBe(24);
+  it("契约恰好是十四个读方法和十四个写方法", () => {
+    expect(SEA_READ_METHODS).toHaveLength(14);
+    expect(SEA_WRITE_METHODS).toHaveLength(14);
+    expect(new Set([...SEA_READ_METHODS, ...SEA_WRITE_METHODS]).size).toBe(28);
   });
 
   it("每个方法都发出契约里的 method 与 params，并把 data 解码成类型化的结果", async () => {
@@ -177,7 +196,7 @@ describe("类型化客户端：每个方法的请求体与答复", () => {
     }
 
     const sent = net.rpc();
-    expect(sent).toHaveLength(24);
+    expect(sent).toHaveLength(28);
     sent.forEach((request, index) => {
       const step = PLAN[index];
       expect(request.method).toBe("POST");
@@ -188,7 +207,7 @@ describe("类型化客户端：每个方法的请求体与答复", () => {
         step?.params === undefined ? { method: step?.method } : { method: step.method, params: step.params },
       );
     });
-    // 十六次调用共用一次本机握手。
+    // 所有调用共用一次本机握手。
     expect(net.handshakes()).toBe(1);
   });
 
@@ -209,6 +228,13 @@ describe("类型化客户端：每个方法的请求体与答复", () => {
     const events = await client.audit();
     expect(page.items[0]?.source.kind).toBe("owner_evidence");
     expect(events.items[0]?.actor).toBe("owner_evidence");
+  });
+
+  it("后台程序没有给出事情发生的时间时，当作不知道", async () => {
+    const { happens_from_ms: _from, happens_until_ms: _until, ...older } = fullFixture().memories[0] ?? {};
+    const net = scripted((body) => ok(body.method, { items: [older], next_cursor: null, total: 1 }));
+    const page = await new SeaClient({ fetcher: net.fetcher, origin: ORIGIN }).memories();
+    expect(page.items[0]).toMatchObject({ happens_from_ms: null, happens_until_ms: null });
   });
 
   it("可选参数缺省时不出现在请求体里", async () => {

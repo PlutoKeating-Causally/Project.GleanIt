@@ -1,0 +1,61 @@
+/* 控制台的取值。浅色就是官网那一组（tokens/site.css）；这里补两样：
+   控制台自己要用的几层纸，和灯关掉以后的同一间屋子。由 surfaces/web/build.mjs 在最后加载。 */
+html {
+  --gleanit-app-wall: url("/assets/art/wall-deep.webp");
+  --gleanit-app-grain: url("/assets/art/grain.webp"); /* 半透明的纸纹，铺在哪种颜色上都行 */
+  --gleanit-app-ink: var(--gleanit-ink);
+}
+
+html[data-theme="light"] {
+  --gleanit-app-note: #fbf4de;   /* 便笺：比卡片黄一点的纸 */
+  --gleanit-app-field: #fffefa;  /* 输入框里 */
+  --gleanit-app-tint: #e9e8f3;   /* 开着的开关 */
+  --gleanit-app-veil: rgb(38 42 69 / 55%);
+  --gleanit-amber: var(--gleanit-site-warm);
+  --gleanit-fill-hover: rgb(64 71 143 / 5%);
+  --gleanit-fill-selected: var(--gleanit-app-tint);
+  --gleanit-well: #f1ebdc;
+  --gleanit-shadow-popover: 0 18px 40px rgb(38 42 69 / 32%);
+}
+
+html[data-theme="dark"] {
+  --gleanit-site-deep: #252b4a;
+  --gleanit-site-deep-ink: #f3efe2;
+  --gleanit-site-deep-sub: #c5c6d3;
+  --gleanit-site-deep-line: #474e78;
+  --gleanit-site-deep-accent: #e3c67f;
+  --gleanit-site-mark: #b3b8ff;
+  --gleanit-site-wood: #8a6238;
+  --gleanit-site-mat: #ece6d7;
+  --gleanit-site-warm: #e3c67f;
+  --gleanit-site-btn: #e9e4d4;
+  --gleanit-site-btn-hover: #ffffff;
+  --gleanit-site-on-btn: #1b2040;
+
+  --gleanit-void: #171b33;
+  --gleanit-surface: #20264a;
+  --gleanit-well: #151930;
+  --gleanit-inline-code: #2f3661;
+  --gleanit-ink: #f3efe2;
+  --gleanit-ink-soft: #f3efe2;
+  --gleanit-ink-support: #c5c6d3;
+  --gleanit-ink-subtle: #b9bbcd;
+  --gleanit-ink-secondary: #b9bbcd;
+  --gleanit-border: #343b66;
+  --gleanit-hairline: #343b66;
+  --gleanit-line-frame: #343b66;
+  --gleanit-line-control: #525a88;
+  --gleanit-border-strong: #6a72a0;
+  --gleanit-line-mark: #6a72a0;
+  --gleanit-line-hover: #b9bbcd;
+  --gleanit-ice: #b3b8ff;
+  --gleanit-amber: #e3c67f;
+  --gleanit-focus: #b3b8ff;
+  --gleanit-link-hover: #d3d6ff;
+  --gleanit-fill-hover: rgb(179 184 255 / 6%);
+  --gleanit-fill-selected: #2d3462;
+  --gleanit-app-note: #2a2f52;
+  --gleanit-app-field: #181d38;
+  --gleanit-app-tint: #2d3462;
+  --gleanit-app-veil: rgb(10 12 26 / 70%);
+}

@@ -25,6 +25,7 @@ import type {
   SeaUs,
   SeaUser,
   ProductsView,
+  SourcesView,
 } from "./types.js";
 
 export class DecodeError extends Error {
@@ -138,6 +139,8 @@ const memoryShape = {
   topic: nullable(str),
   since_ms: num,
   valid_until_ms: nullable(num),
+  happens_from_ms: nullable(num),
+  happens_until_ms: nullable(num),
   muted: bool,
   untrusted: bool,
   by_owner: bool,
@@ -254,6 +257,20 @@ const products: Decoder<ProductsView> = obj<ProductsView>({
   open: nullable(str),
 });
 
+const sources: Decoder<SourcesView> = obj<SourcesView>({
+  sources: arr(
+    obj({
+      id: str,
+      kind: oneOf(["folder", "feed", "notion"]),
+      name: str,
+      location: str,
+      items: num,
+      last_read_ms: nullable(num),
+      problem: nullable(str),
+    }),
+  ),
+});
+
 const device: Decoder<Device> = obj<Device>({
   id: str,
   name: str,
@@ -303,6 +320,10 @@ export const RESULT_DECODERS: { [M in SeaMethod]: Decoder<SeaMethods[M]["result"
   sea_private_terms: privateTerms,
   sea_products: products,
   sea_product_act: products,
+  sea_sources: sources,
+  sea_source_add: sources,
+  sea_source_read: sources,
+  sea_source_remove: sources,
   sea_sent: sentView,
   sea_entry_add: entryWrite,
   sea_self_write: self,
