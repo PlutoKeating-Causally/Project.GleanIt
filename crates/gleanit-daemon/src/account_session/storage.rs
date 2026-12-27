@@ -241,7 +241,7 @@ fn private_file(path: &Path) -> SessionResult<File> {
     Ok(file)
 }
 
-/// 4.4.0 之前官方服务的地址。那个服务已经不在了，登录凭证和设备名册都要在新地址上重新办。
+/// 4.4.1 之前官方服务的地址。那个服务已经不在了，登录凭证和设备名册都要在新地址上重新办。
 const RETIRED_ORIGIN: &str = "https://gleanit.plutokeating.beer";
 
 /// 登录还指着已经不在的官方地址时，把它收掉，这样下一次 `glit login` 去的是新地址。

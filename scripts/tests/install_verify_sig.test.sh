@@ -142,12 +142,12 @@ if [ "\${1:-}" = "--version" ]; then printf 'glit $version: unusable\n'; exit 3;
 exit 0
 STUB
   fi
-  printf '#!/bin/sh\nexit 0\n' >"$stage/bin/gleanitd"
-  printf '#!/bin/sh\nexit 0\n' >"$stage/bin/gleanit-sandbox-exec"
+  # 与 releases/linux.sh 相同：其余三个名字都是指向 glit 的链接。
+  local name
+  for name in gleanitd gleanit-sandbox-exec gleanit-tray; do ln -sf glit "$stage/bin/$name"; done
   mkdir -p "$stage/bin/web"
   printf '<!doctype html><meta charset="utf-8"><title>GleanIt console</title>\n' >"$stage/bin/web/index.html"
-  printf '#!/bin/sh\nexit 0\n' >"$stage/bin/gleanit-tray"
-  chmod 0755 "$stage/bin/glit" "$stage/bin/gleanitd" "$stage/bin/gleanit-sandbox-exec" "$stage/bin/gleanit-tray"
+  chmod 0755 "$stage/bin/glit"
   if [ "$version" != 0.9.0 ]; then
     cp "$ROOT/LICENSE" "$stage/LICENSE" || exit 1
   fi
@@ -367,6 +367,7 @@ check "good signature + sha256 installs" run_installer "$C1" good "$BASE/v1.0.0"
 check "installed glit reports the requested version" bash -c \
   "'$C1/prefix/bin/glit' --version | grep -q '1.0.0'"
 check "tray lands alongside the daemon" test -x "$C1/prefix/bin/gleanit-tray"
+check "the daemon is a link to glit, not a second copy" test "$(readlink "$C1/prefix/bin/gleanitd")" = glit
 check "license survives a headless install" cmp "$ROOT/LICENSE" "$C1/prefix/share/licenses/gleanit/LICENSE"
 check "web console lands in bin/web next to the daemon" test -f "$C1/prefix/bin/web/index.html"
 check "systemd user unit written (not enabled)" bash -c \

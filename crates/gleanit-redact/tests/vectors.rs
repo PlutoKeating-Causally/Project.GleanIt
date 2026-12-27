@@ -269,7 +269,7 @@ fn case_and_wide_spaces_do_not_hide_anything() {
     let mut redactor = Redactor::new([Term::name("José")]);
     assert_eq!(
         redactor.redact("找 JOSÉ 和 josé"),
-        "找 ⟦NAME_1⟧ 和 ⟦NAME_1⟧"
+        "找 ⟦NAME_1⟧ 和 ⟦NAME_2⟧"
     );
     let hidden = redactor.redact("密码\u{3000}：\u{3000}hunter2xyz");
     assert!(!hidden.contains("hunter2xyz"), "{hidden}");

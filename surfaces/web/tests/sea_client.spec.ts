@@ -89,6 +89,7 @@ const PLAN: Step[] = [
     reply: (api) => api.productAct("jellit", "connect"),
   },
   { method: "sea_sent", call: (client) => client.sent(), reply: (api) => api.sent() },
+  { method: "sea_private_terms", call: (client) => client.privateTerms(), reply: (api) => api.privateTerms() },
   {
     method: "sea_private_term_set",
     params: { text: "栗子路", keep: false },

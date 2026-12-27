@@ -385,7 +385,8 @@ export class HostsView extends BaseView<Page> {
     label: string,
   ): Promise<void> {
     try {
-      this.data = await this.ctx.api.hostAccessSet(host.host, category, allowed);
+      const hosts = await this.ctx.api.hostAccessSet(host.host, category, allowed);
+      if (this.data) this.data = { ...this.data, ...hosts };
       this.#failure = null;
       this.ctx.say(
         category === null
