@@ -1106,3 +1106,12 @@ fn regression_important_2_sayit_ledger_and_pending_reembed_survive_json_v2_round
 
     Ok(())
 }
+
+/// 两个词元落在同一格又正负相抵的文字，也要有方向：否则这条往事写不进索引，后台程序起不来。
+#[test]
+fn cancelling_tokens_still_embed() -> Result<(), Box<dyn Error>> {
+    let vector = hash_embed_64("doesn't trazodone?")?;
+    let norm: f64 = vector.iter().map(|v| v * v).sum();
+    assert!((norm - 1.0).abs() < 1e-9);
+    Ok(())
+}

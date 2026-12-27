@@ -872,6 +872,11 @@ pub fn hash_embed(text: &str, dimensions: usize) -> Result<Vec<f64>> {
         let sign = if ((hash >> 17) & 1) != 0 { 1.0 } else { -1.0 };
         vector[index] += sign * weight;
     }
+    // 词元落在同一格又正负相抵时会得到全零向量；改用整句的哈希，任何文字都有方向。
+    if vector.iter().all(|&v| v == 0.0) {
+        let hash = fnv1a_utf16(&format!("s:{text}"));
+        vector[(hash as usize) % dimensions] = 1.0;
+    }
     normalize_vector(&vector)
 }
 
