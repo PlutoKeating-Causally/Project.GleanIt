@@ -1632,6 +1632,10 @@ fn run_connect(args: &[String]) -> Result<()> {
     let opencode = locate_opencode_target(&glit_home)?;
     let dsh = locate_dsh_target(&glit_home, &profile)?;
     if claude.is_none() && codex.is_none() && opencode.is_none() && dsh.is_none() {
+        if undo {
+            println!("本机没有编程工具，没有要撤的。");
+            return Ok(());
+        }
         return Err(GleanItError::StorageError {
             detail: String::from(
                 "本机没有找到 Claude Code、Codex、OpenCode 或 DeepSeek Harness。装好并登录其中一个之后，再执行 `glit connect`。",

@@ -156,7 +156,12 @@ enum Glit {
     static func register() -> String {
         let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? ""
         let mark = "\(version) \(Bundle.main.bundlePath)"
-        if UserDefaults.standard.string(forKey: registeredKey) == mark {
+        // 自启也可能在别处被撤掉（命令行停用、删掉了那份文件），所以两样都要对得上。
+        let agent = FileManager.default.homeDirectoryForCurrentUser
+            .appending(path: "Library/LaunchAgents/org.gleanit.daemon.plist")
+        if UserDefaults.standard.string(forKey: registeredKey) == mark,
+            FileManager.default.fileExists(atPath: agent.path)
+        {
             return "他在这台 Mac 上，打开你的编程工具就能说话。"
         }
         do {
