@@ -41,6 +41,17 @@ gleanit-sense = { opt-level = 3 }
 ndarray = { opt-level = 3 }
 matrixmultiply = { opt-level = 3 }
 
+[profile.release]
+opt-level = "z"
+lto = "fat"
+codegen-units = 1
+strip = true
+
+[profile.release.package]
+gleanit-sense = { opt-level = 3 }
+ndarray = { opt-level = 3 }
+matrixmultiply = { opt-level = 3 }
+
 [workspace.dependencies]
 aes-gcm = { version = "0.11.1", default-features = false, features = ["aes", "alloc", "zeroize"] }
 aho-corasick = "1.1"
