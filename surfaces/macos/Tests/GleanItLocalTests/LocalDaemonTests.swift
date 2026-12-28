@@ -14,14 +14,6 @@ func talksToARealDaemon() async throws {
     let products = try await daemon.products()
     #expect(products.products.map(\.product) == ["jellit", "sayit"])
     await #expect(throws: LocalDaemon.Failure.self) { try await daemon.productAct("tasteit", "link") }
-
-    let word = "合成代号甲"
-    #expect(try await daemon.setPrivateTerm(word, keep: true).contains(word))
-    #expect(try await daemon.privateTerms().contains(word))
-    #expect(try await !daemon.setPrivateTerm(word, keep: false).contains(word))
-    await #expect(throws: LocalDaemon.Failure(text: "至少写两个字：单个字会把别的话也抹掉。")) {
-        try await daemon.setPrivateTerm("甲", keep: true)
-    }
 }
 
 @Test func saysSoWhenNothingIsRunning() async {

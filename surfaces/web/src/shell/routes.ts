@@ -148,7 +148,7 @@ export const TABS: readonly Tab[] = [
         key: "settings",
         path: "settings",
         label: "设置",
-        lead: "什么不送出这台机器，和跟我们说说用得怎么样。",
+        lead: "上次送出去了什么，和跟我们说说用得怎么样。",
         sentence: "",
       },
     ],

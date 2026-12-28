@@ -13,7 +13,7 @@ var targets: [Target] = [
 var products: [Product] = []
 
 #if os(macOS)
-// 一个窗口：登记自启、接上编程工具、打开控制台、停用、送出去之前抹什么。没有对话。
+// 一个窗口：登记自启、接上编程工具、打开控制台、停用、看上次送出去的原样。没有对话。
 targets += [
         .executableTarget(
             name: "GleanItMac",

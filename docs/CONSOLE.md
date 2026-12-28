@@ -20,7 +20,7 @@
 | | 你的产品 | SayIt、JellIt 接没接上，交回去什么 | 接上、核对六位数、停用、断开；拨交回的范围 |
 | | 外部来源 | 他在读哪些文件夹、订阅和 Notion | 加一处、现在读一遍、不再读 |
 | | 设备 | 哪些设备上有他，丢了怎么办 | 吊销 |
-| 设置 | 设置 | 什么不送出这台机器 | 写下不离开这台机器的词；看上次送出去的样子；匿名反馈 |
+| 设置 | 设置 | 上次送出去了什么 | 看上次送出去的样子；匿名反馈 |
 
 分类的依据是人来时心里想的那件事：看记得什么、看他是谁、接东西、调设置。一件事只出现在一页；总览只摘要，点过去才能改。
 
@@ -58,7 +58,7 @@
 - 一张纸上最多一个实心按钮，用在把写好的东西交出去的时候；其余是描边按钮或文字链接。
 - 条目上的三个动作固定为：**改**、**不主动提**、**抹除**，都在便笺上。「抹除」必须二次确认，并说明它会从所有设备上消失且不可恢复。
 - 写操作成功后，那一条就地更新，便笺上多一行「刚刚由你修改」。不弹提示条，不跳转。
-- 文本输入只有这几处：往事搜索、改一条时的文本、写一条「你们之间」、改自述、外部来源的地址与密钥、不离开这台机器的词、口令、匿名反馈。没有一处是对他说话。
+- 文本输入只有这几处：往事搜索、改一条时的文本、写一条「你们之间」、改自述、外部来源的地址与密钥、口令、匿名反馈。没有一处是对他说话。
 
 ### 2.4 状态与颜色
 
@@ -74,7 +74,7 @@
 
 ## 3. 接口
 
-控制台经本机认证通道调用后台程序，不另开端口。共二十八个方法：十四个读，十四个写。
+控制台经本机认证通道调用后台程序，不另开端口。共二十六个方法：十三个读，十三个写。
 
 请求体形如 `{"method": "<方法名>", "params": {…}}`，响应体形如 `{"kind": "<方法名>", "data": {…}}`，失败时是 `{"kind": "error", "data": {"code": "…", "detail": "…"}}`。时间一律是毫秒时间戳。
 
@@ -92,7 +92,6 @@
 | `sea_hosts` | 无 | `{hosts: HostView[]}` |
 | `sea_devices` | 无 | `DevicesView` |
 | `sea_audit` | `{cursor?, limit?}` | `{items: AuditItem[], next_cursor: string \| null}` |
-| `sea_private_terms` | 无 | `{terms: string[]}` |
 | `sea_products` | 无 | `ProductsView` |
 | `sea_sources` | 无 | `{sources: SourceView[]}`：接上的外部资料 |
 | `sea_sent` | 无 | `{last: {at_ms, text} \| null}`：上次送出去的样子 |
@@ -110,7 +109,6 @@
 | `sea_self_write` | `{about}` | `SeaSelf` |
 | `sea_host_access_set` | `{host, category?, allowed}` | `{hosts: HostView[]}` |
 | `sea_product_act` | `{product: "jellit" \| "sayit", act, code?}` | `ProductsView` |
-| `sea_private_term_set` | `{text, keep}` | `{terms: string[]}` |
 | `sea_focus_set` | `{self_weight}` | `SeaUs` |
 | `sea_rhythm_set` | `{speak_first, quiet_hours: [开始, 结束] \| null}` | `SeaSelf` |
 | `sea_device_revoke` | `{device_id, passphrase}` | `DevicesView` |
@@ -118,7 +116,7 @@
 | `sea_source_read` | `{id}` | `{sources: SourceView[]}` |
 | `sea_source_remove` | `{id}` | `{sources: SourceView[]}` |
 
-`sea_host_access_set` 不给 `category` 表示看过了、就这样。`sea_private_term_set` 的 `keep` 为假是去掉这个词。
+`sea_host_access_set` 不给 `category` 表示看过了、就这样。
 
 `ProductsView` 是 `{products: ProductRow[], open: string | null}`。每款产品一行：状态、一句说明、要核对的六位数、上一步没成的原因，以及此刻能按的按钮，都由后台程序写好，网页与各个桌面端照着画。`act` 取按钮上写的那个：`login`、`open`、`connect`、`renew`、`link`、`same`、`different`、`pause`、`resume`、`disconnect`、`cancel`、`forget`。`open` 不为空时，界面在浏览器里打开它：这是后台程序在本机开的一次性地址，用户在账号服务上同意之后回到这里，授权码和令牌都不经过界面。答 `same` 与 `different` 时把行里看着的六位数作为 `code` 带上，那一次已经过去的不收。`waiting` 为真时隔两秒再读一次。`sea_product_act` 的答复以 `sea_products` 为 `kind`。
 
@@ -240,6 +238,6 @@ AuditItem { seq, at_ms, kind, summary, actor: "self" | "owner" | "owner_evidence
 ## 4. 各端落地
 
 - **网页版**（`surfaces/web`）：随安装包提供，由后台程序托管，`glit open` 打开。直接引用 `packages/design-system` 的 tokens 与组件。
-- **Linux 桌面版**（`surfaces/linux`）：GTK4 + libadwaita，侧栏导航，分组、页名与动作同网页版；底线单独一页，你的产品、外部来源和匿名反馈在网页版里，「设置」页前两段并在「关于你」里。需要从源码构建，不在安装包里。
-- **macOS**（`surfaces/macos`）：一个窗口，第一次打开时登记登录自启并接上编程工具，之后用来打开控制台、重新接上或停用；下半是「送出去之前」，与「设置」页那两段一致。
+- **Linux 桌面版**（`surfaces/linux`）：GTK4 + libadwaita，侧栏导航，分组、页名与动作同网页版；底线单独一页，你的产品、外部来源和匿名反馈在网页版里，「设置」页的「上次送出去的样子」并在「关于你」里。需要从源码构建，不在安装包里。
+- **macOS**（`surfaces/macos`）：一个窗口，第一次打开时登记登录自启并接上编程工具，之后用来打开控制台、重新接上或停用；下半是「上次送出去的样子」，与「设置」页那一段一致。
 - **Windows**：安装包带托盘与窗口。托盘打开网页控制台，菜单里也能打开窗口；开始菜单打开窗口，窗口能打开控制台，也有「接你的产品」与「送给编程工具的」。

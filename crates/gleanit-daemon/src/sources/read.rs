@@ -63,9 +63,7 @@ impl Gathered {
         if text.trim().is_empty() && title.trim().is_empty() {
             return;
         }
-        // 先抹掉密码与密钥再切段：切开之后，后半截就认不出来了。
-        let title = super::without_secrets(title);
-        for text in passages_of(&super::without_secrets(text)) {
+        for text in passages_of(text) {
             if self.full() {
                 self.note = Some(String::from(PARTLY));
                 return;
@@ -488,27 +486,8 @@ pub(super) fn notion_page_id(location: &str) -> Option<String> {
 
 #[cfg(test)]
 mod tests {
-    use super::{Gathered, PASSAGE_CHARS, folder, notion_page_id, passages_of};
+    use super::{PASSAGE_CHARS, folder, notion_page_id, passages_of};
     use std::sync::atomic::AtomicBool;
-
-    #[test]
-    fn secrets_are_gone_before_the_text_is_cut() {
-        let line = "Zx9synthetic".repeat(5);
-        let key = format!(
-            "-----BEGIN PRIVATE KEY-----\n{}-----END PRIVATE KEY-----",
-            format!("{line}\n").repeat(28)
-        );
-        let across = format!(
-            "{}密码是 Zx9-synthetic-long-password",
-            "土".repeat(PASSAGE_CHARS - 12)
-        );
-        for text in [key, across] {
-            let mut got = Gathered::default();
-            got.add("服务器", "服务器.md", &text);
-            let kept: String = got.passages.iter().map(|one| one.text.as_str()).collect();
-            assert!(!kept.contains("ynthetic"), "{kept}");
-        }
-    }
 
     #[test]
     fn page_ids_are_found_in_every_kind_of_notion_address() {

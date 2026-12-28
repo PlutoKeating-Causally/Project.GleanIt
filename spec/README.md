@@ -6,7 +6,6 @@
 |---|---|---|
 | 让一个 agent 挂上来 | 本文第 1 到 6 节 | 第 7 节的自查表 |
 | 读回导出的全部内容 | [export.md](export.md) | `node spec/conformance/check.mjs export` |
-| 送云端模型之前抹掉身份 | [redaction.md](redaction.md) | `node spec/conformance/check.mjs redaction` |
 | 从产品交进来、交回去 | [产品连接](../docs/contracts/product-connections.md) | `node spec/conformance/check.mjs envelope` |
 | 设备之间同步 | [协议](../docs/PROTOCOL.md) | [hpke_xwing](vectors/hpke_xwing.json)、[roster_v2](vectors/roster_v2.json)、[spine_pack_aad](vectors/spine_pack_aad.json) |
 

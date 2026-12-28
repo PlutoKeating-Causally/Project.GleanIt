@@ -1573,7 +1573,7 @@ fn probe_write(out: &Path) -> serde_json::Value {
     steps.insert(
         "sent_shown".into(),
         find_named(&user, "sent-text")
-            .is_some_and(|sent| visible_text(&sent).contains("⟦NAME_1⟧"))
+            .is_some_and(|sent| visible_text(&sent).contains("林小满下周搬家"))
             .into(),
     );
     if let Some(dir) = shots_dir() {
@@ -1610,19 +1610,6 @@ fn probe_write(out: &Path) -> serde_json::Value {
         visible_text(&shell.ctx.aside.root)
             .contains("刚刚由你抹除")
             .into(),
-    );
-
-    // 我页：加一个不离开这台机器的词。
-    shell.navigate(PageKey::User);
-    wait_for_any(&user, &["private-writer-text"], 4_000);
-    set_text_view(&user, "private-writer-text", "合成项目代号");
-    click_named(&user, "private-writer-save");
-    steps.insert(
-        "private_term".into(),
-        app::pump_until(5_000, || {
-            find_named(&user, "private-drop-合成项目代号").is_some()
-        })
-        .into(),
     );
 
     // 他页：改自述。
@@ -2300,12 +2287,11 @@ fn page_text<'a>(report: &'a serde_json::Value, slug: &str) -> &'a str {
 
 /// 控制台里唯一允许存在的可编辑控件，以及它们各自的用途。
 /// 其中没有任何一个是「对他说一句话」。
-const ALLOWED_EDITABLES: [&str; 5] = [
+const ALLOWED_EDITABLES: [&str; 4] = [
     "memory-search",
     "sign-passphrase",
     "sign-passphrase-repeat",
     "us-writer-text",
-    "private-writer-text",
 ];
 
 fn assert_governance_read(report: &serde_json::Value, narrow: bool) {
@@ -2546,7 +2532,7 @@ fn every_write_in_the_governance_surface_reaches_the_daemon() {
     fs::create_dir_all(&reflection).expect("建回想目录");
     fs::write(
         reflection.join("last_sent.json"),
-        r#"{"at_ms":1,"counts":{"NAME":1},"text":"用户：⟦NAME_1⟧下周搬家"}"#,
+        r#"{"at_ms":1,"text":"用户：林小满下周搬家"}"#,
     )
     .expect("写上次送出去的样子");
     let (report, output) = run_gov_child("write", 1440, &home.path().join("h"), None);
@@ -2574,7 +2560,6 @@ fn every_write_in_the_governance_surface_reaches_the_daemon() {
         "erase_confirmed",
         "erase_notice",
         "sent_shown",
-        "private_term",
         "about_written",
         "us_written",
         "scale_present",

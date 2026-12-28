@@ -24,7 +24,6 @@
 | `episode` | 哪一次相处，只有编号、时间、渠道 | `id` `channel` `session_id` `started_at_ms` |
 | `focus` | 自己与关系各占多少分量 | `weights` |
 | `grant_given` `grant_received` | 授权，由原来的钥匙签名。读回时不带，要重新授权 | `grantee_peer` `fields` `scope` `expires_at_ms` |
-| `private_term` | 送往云端模型前要抹掉的词 | `text` |
 
 `memory` 的取值：
 

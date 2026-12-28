@@ -1147,13 +1147,9 @@ fn export_sea(
 ) -> Result<bool> {
     let (spine, conscience, graph, persisted) = parts;
     let mut extra = crate::sea_archive::readable_sea_files(conscience);
-    let own_terms = crate::owner_identity::own_terms(glit_home)?
-        .into_iter()
-        .map(|term| term.text)
-        .collect();
     extra.push((
         String::from(crate::open_archive::OPEN_PATH),
-        crate::open_archive::write(conscience, own_terms, now_unix_ms())?,
+        crate::open_archive::write(conscience, now_unix_ms())?,
     ));
     extra.push((
         String::from(crate::open_archive::OPEN_GRAPH_PATH),
@@ -2220,7 +2216,6 @@ impl SharedDaemonCore {
                 products_reply(self.product_act(&product, act, code.as_deref())),
                 false,
             ),
-            IpcRequest::SeaPrivateTerms => (self.sea_private_terms(), false),
             IpcRequest::SeaSent => (self.sea_sent(), false),
             IpcRequest::SeaSources => (self.sea_sources(), false),
             IpcRequest::SeaSourceAdd {
@@ -2230,9 +2225,6 @@ impl SharedDaemonCore {
             } => (self.sea_source_add(kind, &location, token.as_ref()), false),
             IpcRequest::SeaSourceRead { id } => (self.sea_source_read(&id), false),
             IpcRequest::SeaSourceRemove { id } => (self.sea_source_remove(&id), false),
-            IpcRequest::SeaPrivateTermSet { text, keep } => {
-                (self.sea_private_term_set(&text, keep), false)
-            }
             IpcRequest::SeaFocusSet { self_weight } => (self.sea_focus_set(self_weight), false),
             IpcRequest::SeaRhythmSet {
                 speak_first,

@@ -14,7 +14,7 @@ struct GleanItMacApp: App {
 }
 
 /// 唯一的窗口：第一次打开时在后台登记并接上编程工具，之后用来打开控制台、重新接上或停用，
-/// 也看得到、改得了送出去之前抹什么。
+/// 也看得到上次送出去的原样。
 struct HomeView: View {
     @State private var status = "正在准备…"
     @State private var busy = true
@@ -28,7 +28,7 @@ struct HomeView: View {
             VStack(alignment: .leading, spacing: 28) {
                 controls
                 YourProducts(palette: palette, ready: !busy)
-                BeforeSending(palette: palette, ready: !busy)
+                LastSent(palette: palette, ready: !busy)
             }
             .padding(32)
             .frame(maxWidth: .infinity, alignment: .topLeading)

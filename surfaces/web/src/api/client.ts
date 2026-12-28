@@ -13,7 +13,6 @@ import type {
   MemoriesPage,
   MemoriesQuery,
   MemoryDetail,
-  PrivateTerms,
   SentView,
   SeaMethod,
   SeaMethods,
@@ -77,7 +76,6 @@ export interface SeaApi {
   hosts(): Promise<HostsView>;
   devices(): Promise<DevicesView>;
   audit(query?: AuditQuery): Promise<AuditPage>;
-  privateTerms(): Promise<PrivateTerms>;
   products(): Promise<ProductsView>;
   /** `code` 是回答「一样」「不一样」时看着的六位数。 */
   productAct(product: string, act: ProductAct, code?: string | null): Promise<ProductsView>;
@@ -90,7 +88,6 @@ export interface SeaApi {
   selfWrite(about: string): Promise<SeaSelf>;
   /** 拨一个开关；`category` 为空表示看过了、就这样。 */
   hostAccessSet(host: string, category: AccessCategory | null, allowed: boolean): Promise<HostsView>;
-  privateTermSet(text: string, keep: boolean): Promise<PrivateTerms>;
   entryUpdate(id: string, text: string): Promise<EntryWrite>;
   entryMute(id: string, muted: boolean): Promise<EntryWrite>;
   entryErase(id: string): Promise<EntryWrite>;
@@ -197,10 +194,6 @@ export class SeaClient implements SeaApi {
     return this.call("sea_sent", null);
   }
 
-  privateTerms(): Promise<PrivateTerms> {
-    return this.call("sea_private_terms", null);
-  }
-
   products(): Promise<ProductsView> {
     return this.call("sea_products", null);
   }
@@ -235,10 +228,6 @@ export class SeaClient implements SeaApi {
 
   hostAccessSet(host: string, category: AccessCategory | null, allowed: boolean): Promise<HostsView> {
     return this.call("sea_host_access_set", category === null ? { host, allowed } : { host, category, allowed });
-  }
-
-  privateTermSet(text: string, keep: boolean): Promise<PrivateTerms> {
-    return this.call("sea_private_term_set", { text, keep });
   }
 
   entryUpdate(id: string, text: string): Promise<EntryWrite> {

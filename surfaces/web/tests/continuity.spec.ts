@@ -90,25 +90,15 @@ describe("离开再回来", () => {
 });
 
 describe("一处失败，不连累别处", () => {
-  it("设置：上次送出去的读不出来，词、反馈与版本照常", async () => {
+  it("设置：上次送出去的读不出来，反馈照常，能重试", async () => {
     const api = new FakeApi();
     api.failNext("sea_sent", "STORAGE_ERROR", "暂时读不了。");
     const ui = await mount({ api, hash: "#/settings" });
     expect(text(ui.q('[data-role="sent-failed"]'))).toContain("没有读出来");
-    expect(ui.all('[data-role="private-writer"]')).toHaveLength(1);
+    expect(ui.all('[data-section="feedback"]')).toHaveLength(1);
     press(ui.q('[data-role="sent-failed"] button'));
     await settle();
     expect(ui.all('[data-role="sent-failed"]')).toHaveLength(0);
-  });
-
-  it("设置：词没有去掉时，原因写在页面上", async () => {
-    const api = new FakeApi();
-    await api.privateTermSet("栗子路", true);
-    const ui = await mount({ api, hash: "#/settings" });
-    api.failNext("sea_private_term_set", "STORAGE_ERROR", "暂时写不进去。");
-    press(ui.q('[data-drop-term="栗子路"]'));
-    await settle();
-    expect(text(ui.q('[data-role="drop-error"]'))).toContain("没有去掉「栗子路」");
   });
 
   it("你们之间：写成了但重读失败，不说没有写成", async () => {

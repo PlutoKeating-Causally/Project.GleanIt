@@ -716,19 +716,6 @@ fn the_owner_can_write_into_us_and_into_his_about() -> TestResult {
     for value in me["data"]["core_values"].as_array().ok_or("核心")? {
         assert!(value["source"]["label"].is_string(), "问得到来历: {value}");
     }
-
-    let set = |keep| IpcRequest::SeaPrivateTermSet {
-        text: String::from("栗子路 8 号"),
-        keep,
-    };
-    assert_eq!(
-        call(&client, &set(true))?["data"]["terms"],
-        serde_json::json!(["栗子路 8 号"])
-    );
-    assert_eq!(
-        call(&client, &set(false))?["data"]["terms"],
-        serde_json::json!([])
-    );
     daemon.shutdown()?;
     Ok(())
 }

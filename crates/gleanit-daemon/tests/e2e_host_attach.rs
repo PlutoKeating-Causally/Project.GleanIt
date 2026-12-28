@@ -2310,14 +2310,14 @@ fn what_an_agent_sees_follows_the_switches() -> TestResult {
     Ok(())
 }
 
-/// 自动送出去的一律抹过：开场、随一句话带入的、回想时的；占位能换回来，换不回的不收；词表坏了就停。
+/// 带进会话的、回想时送出去的都是原话；用户说别再提的、不让这个工具看的那一类不送。
 #[cfg(unix)]
 #[test]
-fn whatever_leaves_on_its_own_carries_no_identity() -> TestResult {
+fn what_he_brings_is_the_plain_words_and_only_what_the_tool_may_see() -> TestResult {
     use gleanit_daemon::access::Category;
     use gleanit_daemon::{IpcRequest, IpcResponse};
     use std::os::unix::fs::PermissionsExt;
-    let rig = Rig::new("mask")?;
+    let rig = Rig::new("plain")?;
     let sent = rig.root.join("sent.txt");
     let fake_host = rig.fake_claude_dir.join("claude-headless");
     fs::write(
@@ -2374,39 +2374,11 @@ fn whatever_leaves_on_its_own_carries_no_identity() -> TestResult {
         )
         .map(|out| injected_context(&out))??;
     let brought = second.say("沈书宁的工作电话还在用吗")?;
-    for text in [&opening, &brought] {
-        assert!(!text.contains("沈书宁"), "{text}");
-        assert!(!text.contains("13705718866"), "{text}");
-    }
-    assert!(opening.contains("⟦NAME_"), "{opening}");
-    let phone = brought
-        .split("⟦PHONE_")
-        .filter_map(|rest| rest.split('⟧').next())
-        // 说明文字里举的例子是 1；真的从一个随机的大数编起。
-        .find(|number| number.parse::<u32>().is_ok_and(|n| n > 100))
-        .ok_or_else(|| format!("没有带入抹过的电话: {brought}"))?
-        .to_owned();
-
-    // 换得回的记成原文，换不回的不收。
-    second.say("记住，这个工作电话周末关机")?;
-    let (reply, refused) = second.tool(
-        "remember",
-        json!({"text": format!("工作电话 [phone {phone}] 周末关机")}),
-    )?;
-    assert!(!refused, "{reply}");
-    let (found, _) = second.tool("recall", json!({"query": "电话 周末关机"}))?;
-    assert!(found.contains("工作电话 13705718866 周末关机"), "{found}");
-    for text in [
-        "⟦PHONE_9999⟧ 是新号码",
-        "密码是 ⟦SECRET_1⟧",
-        "NAME_7 是新同事",
-    ] {
-        let (reply, refused) = second.tool("remember", json!({"text": text}))?;
-        assert!(refused, "{text}: {reply}");
-    }
+    assert!(opening.contains("沈书宁"), "{opening}");
+    assert!(brought.contains("13705718866"), "{brought}");
     second.end_turn()?;
 
-    // 回想：抹过、不带静音的；关掉「关于你」以后也不带那一类。
+    // 回想：不带静音的；关掉「关于你」以后也不带那一类。
     let reflect = || -> Result<String, Box<dyn Error>> {
         let out = rig.glit(&["reflect"], None, &[])?;
         assert!(
@@ -2417,9 +2389,11 @@ fn whatever_leaves_on_its_own_carries_no_identity() -> TestResult {
         Ok(fs::read_to_string(&sent)?)
     };
     let asked = reflect()?;
-    for private in ["沈书宁", "13705718866", "偏高"] {
-        assert!(!asked.contains(private), "{private}: {asked}");
-    }
+    assert!(
+        asked.contains("沈书宁") && asked.contains("13705718866"),
+        "{asked}"
+    );
+    assert!(!asked.contains("偏高"), "{asked}");
     let third = Session::start(&rig, "m-3")?;
     third.say("绿植计划的发布日还没变")?;
     third.end_turn()?;
@@ -2441,18 +2415,6 @@ fn whatever_leaves_on_its_own_carries_no_identity() -> TestResult {
         .find(|asked| asked.contains("还没变"))
         .ok_or("没有回想到第三段")?;
     assert!(!about_plan.contains("发布日是周四"), "{about_plan}");
-
-    // 词表坏了：不知道该抹什么，就什么都不送。
-    fs::create_dir_all(rig.glit_home.join("privacy"))?;
-    fs::write(rig.glit_home.join("privacy/terms.json"), "[{")?;
-    let fourth = Session::start(&rig, "m-4")?;
-    let brought = fourth.say("绿植计划怎么样了")?;
-    assert!(brought.contains("没有带入任何记忆"), "{brought}");
-    assert!(!brought.contains("周四"), "{brought}");
-    fourth.end_turn()?;
-    fs::write(&sent, "")?;
-    assert!(!rig.glit(&["reflect"], None, &[])?.status.success());
-    assert_eq!(fs::read_to_string(&sent)?, "", "词表坏了不该送出去");
     Ok(())
 }
 

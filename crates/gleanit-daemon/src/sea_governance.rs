@@ -1325,28 +1325,9 @@ impl SharedDaemonCore {
         }
     }
 
-    /// 送往云端模型前会抹掉的、你自己加的词。
-    pub(crate) fn sea_private_terms(&self) -> IpcResponse {
-        match crate::owner_identity::own_terms(&self.config.gleanit_home) {
-            Ok(terms) => IpcResponse::SeaPrivateTerms {
-                terms: terms.into_iter().map(|term| term.text).collect(),
-            },
-            Err(err) => from_error(&err),
-        }
-    }
-
     /// 他上一次回想时送出去的样子。
     pub(crate) fn sea_sent(&self) -> IpcResponse {
         IpcResponse::SeaSent(crate::reflection::sent_view(&self.config.gleanit_home))
-    }
-
-    pub(crate) fn sea_private_term_set(&self, text: &str, keep: bool) -> IpcResponse {
-        match crate::owner_identity::change_own_terms(&self.config.gleanit_home, text, keep) {
-            Ok(terms) => IpcResponse::SeaPrivateTermSet {
-                terms: terms.into_iter().map(|term| term.text).collect(),
-            },
-            Err(err) => from_error(&err),
-        }
     }
 
     fn root_needs_passphrase(&self) -> bool {

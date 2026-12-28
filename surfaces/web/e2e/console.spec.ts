@@ -358,16 +358,11 @@ test.describe("每一页的主路径", () => {
     await expect(page.locator('[data-role="source-token"]')).toHaveAttribute("type", "password");
   });
 
-  test("设置：不离开这台机器的词能加能去；上次送出去的原样点开才看", async ({ page }) => {
+  test("设置：上次送出去的原样点开才看", async ({ page }) => {
     await open(page, "settings");
-    await page.locator('[data-role="private-writer-text"]').fill("青鸟计划");
-    await page.getByRole("button", { name: "加上" }).click();
-    await expect(page.locator('[data-role="private-terms"] li')).toHaveCount(2);
-    await page.getByRole("button", { name: "去掉「栗子路」" }).click();
-    await expect(page.locator('[data-role="private-terms"] li')).toHaveCount(1);
     await expect(page.locator('[data-role="sent-text"]')).toHaveCount(0);
     await page.locator('[data-role="sent-open"]').click();
-    await expect(page.locator('[data-role="sent-text"]')).toContainText("⟦NAME_1⟧");
+    await expect(page.locator('[data-role="sent-text"]')).toContainText("林小满下周搬到");
     await expect(page.locator('[data-section="version"]')).toContainText("0.0.0-mock");
   });
 
@@ -866,7 +861,6 @@ test.describe("产品不变量与设计系统的硬规则", () => {
     "entry-edit-text",
     "dialog-passphrase",
     "us-writer-text",
-    "private-writer-text",
     "source-location",
     "source-token",
   ];

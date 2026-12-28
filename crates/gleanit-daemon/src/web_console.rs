@@ -53,8 +53,6 @@ const WEB_ALLOWED_METHODS: &[&str] = &[
     "sea_host_access_set",
     "sea_products",
     "sea_product_act",
-    "sea_private_terms",
-    "sea_private_term_set",
     "sea_sent",
     "sea_sources",
     "sea_source_add",

@@ -178,8 +178,8 @@ describe("page shell", () => {
       if (["/", "/download", "/about"].includes(page.bare)) expect(page.text, page.path).toContain(zh ? "免费" : page.bare === "/about" ? "free" : "ree");
       if (page.bare !== "/privacy") continue;
       for (const said of zh
-        ? ["默认不上报任何东西", "180 天", "90 天", "30 天", "Cloudflare", "随机编号", "给的是原文", "没有加密", "4.3.0 起", "更早的版本送出去的是原文"]
-        : ["reports nothing by default", "180 days", "90", "30 more days", "Cloudflare", "random number", "original text is given", "not encrypted", "From 4.3.0", "Earlier versions send the original text"])
+        ? ["默认不上报任何东西", "180 天", "90 天", "30 天", "Cloudflare", "随机编号", "照原样交给它和它用的模型", "对话原文照原样交给那个工具", "没有加密", "4.3.0 起"]
+        : ["reports nothing by default", "180 days", "90", "30 more days", "Cloudflare", "random number", "go, unchanged, to that tool and the model it uses", "The original text of those conversations", "not encrypted", "From 4.3.0"])
         expect(page.text, page.path).toContain(said);
     }
   });

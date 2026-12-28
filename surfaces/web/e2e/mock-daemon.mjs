@@ -484,14 +484,13 @@ function buildFull(now) {
       quiet_hours: [23, 8],
     },
     entries,
-    privateTerms: ["栗子路"],
     sources: [
       { id: "src-1", kind: "folder", name: "读书笔记", location: "/home/you/notes/reading", items: 128, last_read_ms: Date.now() - 2 * 3_600_000, problem: null },
       { id: "src-2", kind: "feed", name: "编译器周报", location: "https://example.org/weekly.xml", items: 34, last_read_ms: Date.now() - 26 * 3_600_000, problem: null },
       { id: "src-3", kind: "notion", name: "项目手册", location: "https://www.notion.so/handbook", items: 0, last_read_ms: null, problem: "Notion 说这个密钥看不到这一页。把页面分享给那个集成，再读一遍。" },
     ],
     sent: {
-      last: { at_ms: Date.now() - 3 * 3_600_000, text: "用户：⟦NAME_1⟧下周搬到⟦ADDRESS_1⟧，提醒我请半天假\n你：记下了。" },
+      last: { at_ms: Date.now() - 3 * 3_600_000, text: "用户：林小满下周搬到栗子路 12 号，提醒我请半天假\n你：记下了。" },
     },
     relations: [
       {
@@ -629,7 +628,6 @@ function buildFresh(now) {
       quiet_hours: null,
     },
     entries: new Map(),
-    privateTerms: [],
     sources: [],
     sent: { last: null },
     relations: [],
@@ -898,18 +896,6 @@ const METHODS = {
 
   sea_sent() {
     return structuredClone(state.sent);
-  },
-
-  sea_private_terms() {
-    return { terms: [...state.privateTerms] };
-  },
-
-  sea_private_term_set(params) {
-    const text = typeof params?.text === "string" ? params.text.trim() : "";
-    if (text === "") throw new RpcError("INVALID_PARAMS", "这个词不能是空的。");
-    state.privateTerms = state.privateTerms.filter((term) => term !== text);
-    if (params.keep) state.privateTerms.push(text);
-    return this.sea_private_terms();
   },
 
   sea_entry_add(params) {

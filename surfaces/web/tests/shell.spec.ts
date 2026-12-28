@@ -282,7 +282,7 @@ describe("接口返回错误", () => {
           ways: "sea_self",
           products: "sea_products",
           sources: "sea_sources",
-          settings: "sea_private_terms",
+          settings: "sea_sent",
         } as const
       )[page.key as Exclude<typeof page.key, "overview">];
       api.failNext(method, "PERMISSION_DENIED", "该方法不允许经 Web 控制台调用", 403);
@@ -350,7 +350,6 @@ describe("产品不变量", () => {
     "dialog-passphrase",
     "focus-scale",
     "us-writer-text",
-    "private-writer-text",
     "source-location",
     "source-token",
   ]);

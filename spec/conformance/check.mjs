@@ -3,7 +3,6 @@
 import { readFileSync } from "node:fs";
 import * as sealed from "./envelope.mjs";
 import * as exported from "./export.mjs";
-import { hasPlaceholder, Redactor, VERSION, withoutPlaceholders } from "./redaction.mjs";
 
 const vectors = (name) => JSON.parse(readFileSync(new URL(`../vectors/${name}.json`, import.meta.url), "utf8"));
 let failed = 0;
@@ -18,54 +17,6 @@ function same(id, actual, expected) {
 }
 
 const checks = {
-  redaction() {
-    const { cases, restore, secrets, table, digits, leftover } = vectors("redaction_v1");
-    same("redaction/version", VERSION, JSON.parse(readFileSync(new URL("./package.json", import.meta.url), "utf8")).version);
-    for (const c of cases) {
-      const redactor = new Redactor(c.terms);
-      const times = (text) => text.repeat(c.repeat ?? 1);
-      const redacted = redactor.redact(times(c.input));
-      same(`redaction/${c.id}`, redacted, times(c.redacted));
-      same(`redaction/${c.id}/restore`, redactor.restore(redacted), times(c.restored ?? c.input));
-    }
-    for (const c of [...restore, ...secrets]) {
-      const redactor = new Redactor(c.terms);
-      redactor.redact(c.input);
-      same(`redaction/${c.id}`, redactor.restore(c.answer), c.restored);
-      if (c.restored_with_secrets) {
-        same(`redaction/${c.id}/secrets`, redactor.restore(c.answer, { secrets: true }), c.restored_with_secrets);
-      }
-    }
-    for (const c of table) {
-      const redactor = new Redactor(c.terms);
-      redactor.redact(c.input);
-      same(`redaction/${c.id}`, redactor.toJSON(), c.table);
-      same(`redaction/${c.id}/then`, new Redactor([], c.table).redact(c.then_input), c.then_redacted);
-    }
-    for (const c of digits) {
-      const plain = withoutPlaceholders(c.input);
-      same(`redaction/${c.id}`, plain, c.without_placeholders);
-      same(`redaction/${c.id}/numbers`, plain.match(/[0-9]+/g), c.numbers);
-    }
-    for (const c of leftover) same(`redaction/leftover/${c.input}`, hasPlaceholder(c.input), c.has_placeholder);
-    // 固定语料：漏了几项、误抹了几句，两份实现都要与写下的数字一致。
-    const { measured, ...groups } = vectors("redaction_corpus_v1");
-    for (const [name, expected] of Object.entries(measured)) {
-      const result = { sentences: 0, items: 0, missed: 0, overdone: 0 };
-      for (const { text, hide } of groups[name]) {
-        const redactor = new Redactor();
-        const redacted = redactor.redact(text);
-        const { values, secrets: kept } = redactor.toJSON();
-        const taken = [...Object.values(values), ...Object.values(kept)];
-        result.sentences += 1;
-        result.items += hide.length;
-        result.missed += hide.filter((h) => redacted.includes(h) || !taken.some((t) => t.includes(h))).length;
-        result.overdone += Number(taken.some((t) => !hide.some((h) => h.includes(t))));
-      }
-      same(`redaction/corpus/${name}`, result, expected);
-    }
-  },
-
   async envelope() {
     const { open, reject, link } = vectors("product_envelope_v1");
     const bytes = (text) => new TextEncoder().encode(text);

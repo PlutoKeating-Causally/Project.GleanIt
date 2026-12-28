@@ -129,29 +129,7 @@ fn recalled(history: &History, question: &Question, home: &Path) -> Outcome<Stri
     let carried = sea.say("qa", &question.text)?;
     let looked_up = sea.recall("qa", &question.text, 8)?;
     sea.close()?;
-    Ok(renumbered(&format!("{carried}\n\n{looked_up}")))
-}
-
-/// 打码的代号（`⟦CARD_5411⟧`）每个会话随机起号。按出现的先后重新编号，重跑才认得出是同一句提示词。
-fn renumbered(text: &str) -> String {
-    let mut seen: Vec<&str> = Vec::new();
-    let mut out = String::new();
-    let mut rest = text;
-    while let Some((before, after)) = rest.split_once('⟦')
-        && let Some((code, tail)) = after.split_once('⟧')
-    {
-        let at = seen
-            .iter()
-            .position(|known| *known == code)
-            .unwrap_or_else(|| {
-                seen.push(code);
-                seen.len() - 1
-            });
-        let kind = code.trim_end_matches(|c: char| c.is_ascii_digit());
-        out.push_str(&format!("{before}⟦{kind}{}⟧", at + 1));
-        rest = tail;
-    }
-    out + rest
+    Ok(format!("{carried}\n\n{looked_up}"))
 }
 
 /// 从最新的一句往回取，取到同样的字数为止。

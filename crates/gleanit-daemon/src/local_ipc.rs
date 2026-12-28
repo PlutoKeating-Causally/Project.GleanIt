@@ -255,8 +255,6 @@ pub enum IpcRequest {
         #[serde(default, skip_serializing_if = "Option::is_none")]
         code: Option<String>,
     },
-    /// 送往云端模型前要抹掉的、本人自己加的词。
-    SeaPrivateTerms,
     /// 他上一次回想时送出去的样子。
     SeaSent,
     /// 接上的外部资料。
@@ -273,10 +271,6 @@ pub enum IpcRequest {
     },
     SeaSourceRemove {
         id: String,
-    },
-    SeaPrivateTermSet {
-        text: String,
-        keep: bool,
     },
     SeaFocusSet {
         self_weight: f64,
@@ -361,12 +355,6 @@ pub enum IpcResponse {
     SeaSelfWrite(crate::sea_governance::SeaSelf),
     SeaHostAccessSet(crate::sea_governance::HostsView),
     SeaProducts(crate::product_desk::ProductsView),
-    SeaPrivateTerms {
-        terms: Vec<String>,
-    },
-    SeaPrivateTermSet {
-        terms: Vec<String>,
-    },
     SeaSent(crate::reflection::SentView),
     SeaSources(crate::sources::SourcesView),
     SeaFocusSet(crate::sea_governance::SeaUs),

@@ -1,4 +1,4 @@
-// 归你的几处：每个工具的开关、亲手写的一条、他的自述、外部来源、不离开这台机器的词。
+// 归你的几处：每个工具的开关、亲手写的一条、他的自述、外部来源、上次送出去的原样。
 import { describe, expect, it, vi } from "vitest";
 import { FakeApi } from "./fake_api.js";
 import { mount, press, settle, submit, type } from "./harness.js";
@@ -286,28 +286,11 @@ describe("外部来源：加、读、不再读", () => {
   });
 });
 
-describe("设置：送出去之前", () => {
+describe("设置", () => {
   it("看得到上次送出去的样子", async () => {
     const ui = await mount({ hash: "#/settings" });
     expect(ui.all('[data-role="sent-text"]')).toHaveLength(0);
     press(ui.q('[data-role="sent-open"]'));
-    expect(ui.q('[data-role="sent-text"]').textContent).toContain("⟦NAME_1⟧下周搬家");
-  });
-});
-
-describe("设置：不离开这台机器的词", () => {
-  it("能加能去", async () => {
-    const ui = await mount({ hash: "#/settings" });
-    press(ui.q('[data-drop-term="栗子路"]'));
-    await settle();
-    expect(ui.all("[data-drop-term]")).toHaveLength(0);
-    type(ui.q<HTMLTextAreaElement>('[data-role="private-writer-text"]'), "青鸟计划");
-    submit(ui.q<HTMLFormElement>('[data-role="private-writer"]'));
-    await settle();
-    expect(ui.api.callsTo("sea_private_term_set").map((call) => call.params)).toEqual([
-      { text: "栗子路", keep: false },
-      { text: "青鸟计划", keep: true },
-    ]);
-    expect(ui.q("[data-drop-term]").dataset["dropTerm"]).toBe("青鸟计划");
+    expect(ui.q('[data-role="sent-text"]').textContent).toContain("林小满下周搬家");
   });
 });

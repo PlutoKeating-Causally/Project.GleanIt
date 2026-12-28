@@ -180,7 +180,6 @@ test("辅助控制台只经回环 sea 接口读取且没有对话输入", async 
     "sea_hosts",
     "sea_devices",
     "sea_audit",
-    "sea_private_terms",
     "sea_products",
     "sea_sent",
     "sea_sources",

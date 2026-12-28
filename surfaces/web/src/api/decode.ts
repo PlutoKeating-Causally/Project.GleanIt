@@ -16,7 +16,6 @@ import type {
   MemoryDetail,
   MemoryItem,
   MemorySource,
-  PrivateTerms,
   SentView,
   SeaMethod,
   SeaMethods,
@@ -304,7 +303,6 @@ const entryWrite: Decoder<EntryWrite> = obj<EntryWrite>({ id: str, audit_seq: nu
 const sentView: Decoder<SentView> = obj<SentView>({
   last: nullable(obj({ at_ms: num, text: str })),
 });
-const privateTerms: Decoder<PrivateTerms> = obj<PrivateTerms>({ terms: arr(str) });
 
 export const RESULT_DECODERS: { [M in SeaMethod]: Decoder<SeaMethods[M]["result"]> } = {
   sea_overview: overview,
@@ -317,7 +315,6 @@ export const RESULT_DECODERS: { [M in SeaMethod]: Decoder<SeaMethods[M]["result"
   sea_hosts: hosts,
   sea_devices: devices,
   sea_audit: audit,
-  sea_private_terms: privateTerms,
   sea_products: products,
   sea_product_act: products,
   sea_sources: sources,
@@ -328,7 +325,6 @@ export const RESULT_DECODERS: { [M in SeaMethod]: Decoder<SeaMethods[M]["result"
   sea_entry_add: entryWrite,
   sea_self_write: self,
   sea_host_access_set: hosts,
-  sea_private_term_set: privateTerms,
   sea_entry_update: entryWrite,
   sea_entry_mute: entryWrite,
   sea_entry_erase: entryWrite,

@@ -409,33 +409,6 @@ impl Api {
         );
     }
 
-    pub fn private_terms(&self, done: impl FnOnce(Result<Vec<String>, ApiError>) + 'static) {
-        self.call(
-            IpcRequest::SeaPrivateTerms,
-            |r| match r {
-                IpcResponse::SeaPrivateTerms { terms } => Some(terms),
-                _ => None,
-            },
-            done,
-        );
-    }
-
-    pub fn private_term_set(
-        &self,
-        text: String,
-        keep: bool,
-        done: impl FnOnce(Result<Vec<String>, ApiError>) + 'static,
-    ) {
-        self.call(
-            IpcRequest::SeaPrivateTermSet { text, keep },
-            |r| match r {
-                IpcResponse::SeaPrivateTermSet { terms } => Some(terms),
-                _ => None,
-            },
-            done,
-        );
-    }
-
     pub fn rhythm_set(
         &self,
         speak_first: bool,

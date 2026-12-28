@@ -45,10 +45,8 @@ enum Record {
     /// 他给出去的、收到的授权。由原来的钥匙签名，读回时不带。
     GrantGiven(PersonaGrant),
     GrantReceived(PersonaGrant),
-    /// 送往云端模型之前要抹掉的词。
-    PrivateTerm {
-        text: String,
-    },
+    /// 4.6.1 及更早的导出里有这一类，读回时略过。
+    PrivateTerm {},
 }
 
 impl Record {
@@ -65,7 +63,7 @@ impl Record {
             Self::Focus(_) => "focus",
             Self::GrantGiven(_) => "grant_given",
             Self::GrantReceived(_) => "grant_received",
-            Self::PrivateTerm { .. } => "private_term",
+            Self::PrivateTerm {} => "private_term",
         }
     }
 }
@@ -86,11 +84,7 @@ fn damaged(detail: impl std::fmt::Display) -> GleanItError {
 }
 
 /// 写成一行一条。
-pub(crate) fn write(
-    conscience: &Conscience,
-    private_terms: Vec<String>,
-    now_ms: u64,
-) -> Result<Vec<u8>> {
+pub(crate) fn write(conscience: &Conscience, now_ms: u64) -> Result<Vec<u8>> {
     let c = conscience.clone();
     let mut records: Vec<Record> = Vec::new();
     records.extend(c.identity.into_iter().map(Record::Identity));
@@ -103,11 +97,6 @@ pub(crate) fn write(
     records.push(Record::Focus(c.focus));
     records.extend(c.grants_given.into_iter().map(Record::GrantGiven));
     records.extend(c.grants_received.into_iter().map(Record::GrantReceived));
-    records.extend(
-        private_terms
-            .into_iter()
-            .map(|text| Record::PrivateTerm { text }),
-    );
     let mut counts = BTreeMap::new();
     for record in &records {
         *counts.entry(String::from(record.kind())).or_insert(0) += 1;
@@ -137,7 +126,6 @@ struct Opened {
     memories: Vec<MemoryEntry>,
     episodes: Vec<Episode>,
     focus: FocusConfig,
-    private_terms: Vec<String>,
 }
 
 fn read(raw: &[u8]) -> Result<Opened> {
@@ -164,7 +152,6 @@ fn read(raw: &[u8]) -> Result<Opened> {
         memories: Vec::new(),
         episodes: Vec::new(),
         focus: FocusConfig::default(),
-        private_terms: Vec::new(),
     };
     let mut counts = BTreeMap::new();
     for record in lines {
@@ -179,8 +166,10 @@ fn read(raw: &[u8]) -> Result<Opened> {
             Record::Memory(it) => opened.memories.push(it),
             Record::Episode(it) => opened.episodes.push(it),
             Record::Focus(it) => opened.focus = it,
-            Record::PrivateTerm { text } => opened.private_terms.push(text),
-            Record::Constraint(_) | Record::GrantGiven(_) | Record::GrantReceived(_) => {}
+            Record::PrivateTerm {}
+            | Record::Constraint(_)
+            | Record::GrantGiven(_)
+            | Record::GrantReceived(_) => {}
         }
     }
     if counts != header.counts {
@@ -257,9 +246,6 @@ fn start_again(
         return Err(damaged("写进去的往事少了"));
     }
     drop(spine);
-    for text in &opened.private_terms {
-        crate::owner_identity::change_own_terms(home, text, true)?;
-    }
     Ok(RestoreReport {
         agent_name: agent_name_of(&after),
         events_imported: entries(&after),
@@ -307,7 +293,7 @@ mod tests {
             focus: opened.focus,
             ..crate::daemon::default_seed_conscience(0).unwrap()
         };
-        let again = write(&conscience, opened.private_terms, 1_798_265_381_277).unwrap();
+        let again = write(&conscience, 1_798_265_381_277).unwrap();
         assert_eq!(String::from_utf8(again).unwrap(), SAMPLE);
     }
 

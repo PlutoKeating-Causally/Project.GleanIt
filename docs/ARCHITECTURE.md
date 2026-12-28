@@ -73,8 +73,7 @@ sequenceDiagram
 `forget` 要求用户亲口说过，并在对话记录里核对到原话。无痕期间不写入。
 
 用户离开一段时间后，后台程序以非交互方式启动用户自己的编程工具回想最近的对话，模型给出的提议交给自动判断。
-送出去之前，姓名、电话、邮箱、证件号、地址和凭据先在本机换成占位，回答回来再还原，规格见 `spec/redaction.md`；
-认得出你的部分会先抹掉，你提到的别人的名字不会。用户词表读不懂就不送。
+送出去的是对话原文，照原样交给那个编程工具和它用的模型。
 上次送出去的原样留在本机，`glit reflect --show-sent` 或控制台「设置」里能看。
 一次回想只看得到一段相处，所以看法先记成「正在成形」（`leanings.rs`，只在本机），在几段相处里都看到以后才交给自动判断。
 `glit reflect` 可以立即运行一次。
@@ -238,9 +237,8 @@ debug 构建设置 `GLEANIT_SYNC_DIAGNOSTIC=stages` 后，把同步阶段、计�
 - `glit sayit pull` 从 SayIt 拉取授权范围内的结构，合进图，并让每条记录成为一条往事（`sayit_memory.rs`）。
 - `glit jellit connect` 接上 JellIt，`glit jellit link` 核对六位数。之后把他记得的、关于用户的几类封好交过去（`product_giving.rs`），
   并把用户在 JellIt 里做完或放下的事各记成一条往事（`jellit_pull.rs`）。用户在 JellIt 里删掉的卡片不再送。
-- 账号加密之后（快照 `meta.sealed` 为 `causally.vault.v1`），本机作为用户的一台设备加入，自己打开（`sayit_vault.rs`，协议见 SayIt 的 `docs/READ_API.md` §3.8）。
+- 账号加密之后（快照 `meta.sealed` 为 `causally.vault.v1`），本机作为用户的一台设备加入，自己打开（`sayit_vault.rs`，协议见 SayIt 的 READ_API 文档 §3.8）。
   核对过六位数、用户在自己的设备上放行之前不收加密的内容，游标也不推进；删除不用读内容，照样先处理。设备钥匙与产品令牌同样封存，目录只读。
-  信封的 `r` 是代号的对照表（`gleanit.redaction.table.v1`）：只认用户自己的设备写的，连凭据一起换回原文；打不开时代号留着，这一条照收。
   密码学实现在 `vendor/causally-vault`，几款产品共用一份，来源提交记在它的 `SOURCE`。
 - SayIt 只读，不往回送：交回的实现与 JellIt 共用，正式版里 SayIt 那一侧的入口关着。
   产品连接的字段与失败处理见 [Product connections](contracts/product-connections.md)。

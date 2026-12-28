@@ -23,7 +23,7 @@ glit jellit disconnect   # 加 --local 只清掉这台机器上的，不联系 J
 ## 交过去
 
 - `PUT /v1/context` 每次送全部，至多 40 条；每条封给 JellIt 的库公钥，位置是 `jellit/card/<id>/context`，JellIt 的服务看不到内容。
-- 挑哪几类由工具页的开关定，不含静音的、凭据、证件号、银行卡号。
+- 挑哪几类由工具页的开关定，不含静音的。
 - 用户在 JellIt 里删掉的，随 `GET /v1/behavior/events` 的 `context` 告知，记下以后不再送。
 - `409 context_paused` 是用户在那边停用了：不送，下次再问。`412` 是换了钥匙：跟着作证换代，对不上就停写，等用户重新核对。
 

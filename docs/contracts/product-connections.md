@@ -214,7 +214,7 @@ cargo test -p gleanit-fabric --features product-test-support --test sayit_read_c
 - 某个接口答 `403 product_operation_forbidden` 表示它还没开放，不影响拉取，也不算授权失效。
 - 交付（`product_giving.rs`，正式版只对 JellIt 开）按读者配对的协议做：先只亮出承诺，用户在两边核对同一个六位数，才钉住库公钥；
   之后每次写之前核对代次，跟着作证换代，对不上就停写并落盘。断开时先送一份空清单，再删读者钥匙、口信秘密与库公钥，重新接要全部重来。
-  挑哪几类由工具页的开关定，不含静音的、凭据、证件号、银行卡号。
+  挑哪几类由工具页的开关定，不含静音的。
 
 CLI `glit sayit pull [--home DIR]` 只向选定的已运行 后台程序 发送 SayItPull，不接收 token、origin 或项目参数。
 成功输出 connected/added/updated/erased/cursor/rebuilt/needs_confirmation 计数摘要；错误映射 IPC code，

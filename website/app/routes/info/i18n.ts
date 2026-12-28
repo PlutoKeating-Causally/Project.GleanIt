@@ -36,7 +36,7 @@ export const messages: Record<(typeof INFO_PAGES)[number], Record<Lang, Info>> =
       description: "GleanIt 的记忆存在你自己的设备上。这里写明什么时候会有东西离开设备、是什么、交给谁、留多久、怎样删除。",
       intro: [
         "本政策适用于 GleanIt 网站（gleanit.causally.xyz）、装在你设备上的 GleanIt，以及账号与设备目录服务。Causally Inc.（以下简称「我们」）提供它们。记忆的正文在你的设备上，我们的服务器没有能读的一份。",
-        "最近更新 2026-12-27 · 版本 1.0",
+        "最近更新 2026-12-28 · 版本 1.1",
       ],
       sections: [
         { title: "1. 网站", text: [
@@ -54,8 +54,8 @@ export const messages: Record<(typeof INFO_PAGES)[number], Record<Lang, Info>> =
           "记忆正文通过端到端加密的设备直连传输，不经过也不存放在我们的服务器。服务不保留每次请求的调用日志；出错时只记错误本身，不记 IP。",
         ] },
         { title: "4. 模型处理与第三方", text: [
-          `你接上的编程工具：你在里面说话时，相关的记忆会一起交给它和它用的模型。${NEXT} 起，开场交代的和自动带进去的，先在本机把认得出的姓名、电话、邮箱、证件号、卡号、地址、密码换成代号；更早的版本交出去的是原文。你或它主动查一条往事时，给的是原文。${NEXT} 起，每个工具看得到哪几类，由你在[控制台](/docs/guide/console)里拨。工具和模型怎么处理收到的内容，看你的配置和它们自己的隐私政策。`,
-          `回想与探索：你离开一阵之后，后台会用你自己装好的编程工具回想最近的相处。${NEXT} 起，送出去的文字先在本机抹掉认得出的姓名、电话、邮箱、地址和密码，回来再还原；密码只抹掉，不还原。靠写法认，总有认不出的。更早的版本送出去的是原文。你可以写下另外不想送出的词。这项开销记在你自己的工具账号上。`,
+          `你接上的编程工具：你在里面说话时，相关的记忆会照原样交给它和它用的模型，包括开场交代的、自动带进去的，和你或它主动查到的。里面有姓名、电话、地址或密码时，也一起交过去。${NEXT} 起，每个工具看得到哪几类，由你在[控制台](/docs/guide/console)里拨。工具和模型怎么处理收到的内容，看你的配置和它们自己的隐私政策。`,
+          `回想与探索：你离开一阵之后，后台会用你自己装好的编程工具回想最近的相处。对话原文照原样交给那个工具和它用的模型，里面的姓名、电话、地址或密码也在内。上次回想送出去的原样留在你的设备上，在控制台「设置」里能看。这项开销记在你自己的工具账号上。`,
           "公共地址发现服务：设备要直接连上彼此，会先向 Cloudflare、小米和哔哩哔哩的公共 STUN 服务问自己的公网地址。它们看得到公网 IP 和端口，看不到你的账号和记忆。",
           "SayIt：你点过同意之后才读 SayIt 里的记录，只读不写，随时可以断开。",
         ] },
@@ -84,7 +84,7 @@ export const messages: Record<(typeof INFO_PAGES)[number], Record<Lang, Info>> =
       description: "GleanIt keeps memories on your own devices. When something leaves a device, what it is, who receives it, how long it is kept and how to delete it.",
       intro: [
         "This policy covers the GleanIt website (gleanit.causally.xyz), GleanIt as installed on your devices, and the account and device directory services. Causally Inc. (“we”) provides them. The content of your memories stays on your devices, and our servers hold no copy they can read.",
-        "Last updated 2026-12-27 · Version 1.0",
+        "Last updated 2026-12-28 · Version 1.1",
       ],
       sections: [
         { title: "1. The website", text: [
@@ -102,8 +102,8 @@ export const messages: Record<(typeof INFO_PAGES)[number], Record<Lang, Info>> =
           "Memory content travels directly between devices with end-to-end encryption. It neither passes through nor rests on our servers. The service keeps no per-request invocation logs. When something fails it records the error itself, not your IP address.",
         ] },
         { title: "4. Model processing and third parties", text: [
-          `The coding tools you connect: when you talk in one, relevant memories go to that tool and the model it uses. From ${NEXT}, the names, phone numbers, email addresses, ID and card numbers, street addresses and passwords it can recognize are first replaced with placeholders on your device, both in the opening introduction and in memories brought in automatically. Earlier versions send the original text. When you or the agent looks a memory up on purpose, the original text is given. From ${NEXT} you choose which kinds of memory each tool may see on the [console](/docs/guide/console). Your settings and the privacy policies of those tools and their model providers govern how they handle what they receive.`,
-          `Reflection and exploration: after you have been away for a while, the background service uses the coding tool you already installed to look back on recent sessions. From ${NEXT}, the names, phone numbers, email addresses, street addresses and passwords it can recognize are removed on your device before anything is sent and restored when the answer returns, except passwords, which are never put back. It works by patterns, so some will be missed. Earlier versions send the original text. You can list other words to keep back. Usage counts against your own account with that tool.`,
+          `The coding tools you connect: when you talk in one, relevant memories go, unchanged, to that tool and the model it uses. This covers the opening introduction, memories brought in automatically, and memories you or the agent look up. Any names, phone numbers, addresses or passwords in them are sent too. From ${NEXT} you choose which kinds of memory each tool may see on the [console](/docs/guide/console). Your settings and the privacy policies of those tools and their model providers govern how they handle what they receive.`,
+          `Reflection and exploration: after you have been away for a while, the background service uses the coding tool you already installed to look back on recent sessions. The original text of those conversations goes, unchanged, to that tool and the model it uses, including any names, phone numbers, addresses or passwords in it. What the last reflection sent stays on your device, and you can read it under Settings on the console. Usage counts against your own account with that tool.`,
           "Public address discovery services: to connect directly, a device first asks the public STUN services of Cloudflare, Xiaomi and Bilibili for its own public address. They can see the public IP address and port, but not your account or your memories.",
           "SayIt: your SayIt records are read only after you approve it. Nothing is written there, and you can disconnect at any time.",
         ] },

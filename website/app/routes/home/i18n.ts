@@ -81,7 +81,7 @@ const zh: HomeMessages = {
     items: [
       ["要花钱吗？", "GleanIt 免费，源码公开，由 Causally Inc. 开发和运营。它借用你已经装好的 AI 工具，模型的费用由你和它的服务商结算。"],
       ["记忆存在哪里？你们看得到吗？", "存在你自己的设备上。我们的服务器只有账号、设备和连接需要的信息，没有记忆正文，见[隐私政策](/privacy)。"],
-      ["哪些内容会交给 AI 工具？", "和你当前这句话相关的那几条。认得出的姓名、电话、邮箱、地址和密码会先在本机换成代号；你主动查一条往事时，给的是原文。"],
+      ["哪些内容会交给 AI 工具？", "和你当前这句话相关的那几条。内容照原样交给你接上的工具和它用的模型。他回想时，最近的对话也会照原样交过去。"],
       ["需要注册账号吗？", "只在一台电脑上用，不需要。要在几台设备之间同步，再用 Causally 账号登录。"],
       ["能在哪些系统上用？", "macOS 14 以上、Windows 10 与 11、Linux（x64 和 arm64）都有安装包。"],
     ],
@@ -152,7 +152,7 @@ const en: HomeMessages = {
     items: [
       ["Does it cost anything?", "GleanIt is free and its source is public. Causally Inc. develops and runs it. It works through the AI tools you already installed, and you settle the cost of the model with its provider."],
       ["Where are my memories? Can you see them?", "They live on your own devices. Our servers hold only what accounts, devices and connections need, never the content of a memory. See the [Privacy Policy](/privacy)."],
-      ["What is shared with my AI tool?", "The few memories that relate to what you just said. Names, phone numbers, email addresses, street addresses and passwords it can recognize are first replaced with placeholders on your device. When you look a memory up on purpose, the original text is given."],
+      ["What is shared with my AI tool?", "The few memories that relate to what you just said. They go, unchanged, to the tool you connected and the model it uses. When your agent reflects, recent conversations are sent the same way."],
       ["Do I need an account?", "Not on a single computer. To sync between devices, sign in with a Causally account."],
       ["Which systems does it run on?", "There are packages for macOS 14 and later, Windows 10 and 11, and Linux on x64 and arm64."],
     ],

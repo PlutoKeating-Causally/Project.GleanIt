@@ -11,10 +11,9 @@ use std::time::{Duration, Instant};
 
 use causally_vault::{
     Condition, Error as VaultError, Fault, Key, Kind, Past, Remote, Served, Session, State, Store,
-    Vault, read_past,
+    read_past,
 };
 use gleanit_fabric::sayit::{KeyJoin, SayItClient};
-use gleanit_redact::{Redactor, TABLE_VERSION, Table};
 use gleanit_spine::{AtomicPrivateBlobStore, MaterializedStore};
 use gleanit_types::{AgentId, GleanItError, Result};
 use serde::{Deserialize, Serialize};
@@ -39,8 +38,6 @@ const PAUSE: Duration = Duration::from_millis(1500);
 /// 等人的时候网络断几下不算数。
 const MISSES: u32 = 5;
 const MARK: &str = "vlt1:";
-/// 代号的对照表封在这个位置：用户的设备写的，带作者标记。
-const MAP: &str = "sayit/redaction/account/map";
 const UUID_LEN: usize = 36;
 
 fn denied(detail: &str) -> GleanItError {
@@ -286,36 +283,14 @@ impl<'a> Reading<'a> {
     }
 }
 
-/// 字里的代号按这张表换回来。只认用户自己的设备写的表；打不开就是 `None`。
-fn open_map(vault: &Vault, envelope: &Value) -> Option<Redactor> {
-    let content = vault.read(MAP, envelope).ok().filter(|map| map.author)?;
-    let table: Table = serde_json::from_value(content.d).ok()?;
-    (table.v == TABLE_VERSION).then(|| Redactor::resume([], table))
-}
-
 /// 每个信封打开成几段字；有一个打不开就是 `None`。
-///
-/// 文字离开用户的设备之前，认得出本人的部分换成了代号：在这里换回原文，连凭据一起，只存在本机。
-/// 对照表打不开时代号原样留着，这一条照收。
 fn open_words(door: &Door<'_>, words: &Map<String, Value>) -> Option<HashMap<String, Vec<String>>> {
     let vault = door.vault().ok()?;
-    let mut maps: HashMap<String, Option<Redactor>> = HashMap::new();
     words
         .iter()
         .map(|(id, envelope)| {
             let content = vault.read(&format!("sayit/words/{id}"), envelope).ok()?;
-            let mut texts: Vec<String> = serde_json::from_value(content.d).ok()?;
-            if !content.r.is_null() {
-                let map = maps
-                    .entry(content.r.to_string())
-                    .or_insert_with(|| open_map(&vault, &content.r));
-                if let Some(map) = map {
-                    for text in &mut texts {
-                        *text = map.restore_with_secrets(text);
-                    }
-                }
-            }
-            Some((id.clone(), texts))
+            Some((id.clone(), serde_json::from_value(content.d).ok()?))
         })
         .collect()
 }

@@ -230,10 +230,7 @@ fn a_folder_is_looked_up_with_its_place_and_follows_changes_and_the_switch() -> 
         "{found}"
     );
 
-    fs::write(
-        vault.join("土/盐碱地.md"),
-        "石膏改成每亩一百五十公斤。水泵后台的密码是 Zx9-synthetic-pw。",
-    )?;
+    fs::write(vault.join("土/盐碱地.md"), "石膏改成每亩一百五十公斤。")?;
     rig.ask(&IpcRequest::SeaSourceRead {
         id: source.id.clone(),
     })?;
@@ -241,16 +238,6 @@ fn a_folder_is_looked_up_with_its_place_and_follows_changes_and_the_switch() -> 
     assert!(
         found.contains("一百五十") && !found.contains("两百"),
         "{found}"
-    );
-    assert!(!found.contains("Zx9-synthetic-pw"), "密码不送出去: {found}");
-    fs::write(vault.join("路由器密码.md"), "Zx9-synthetic-pw")?;
-    rig.ask(&IpcRequest::SeaSourceRead {
-        id: source.id.clone(),
-    })?;
-    let found = rig.recall("路由器密码")?;
-    assert!(
-        found.contains("路由器密码.md") && !found.contains("Zx9-synthetic-pw"),
-        "标题是密码、正文只有密码的也不送出去: {found}"
     );
 
     // 这个工具看不到往事时，外部资料也查不到。

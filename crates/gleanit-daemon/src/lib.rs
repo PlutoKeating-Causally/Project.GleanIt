@@ -25,7 +25,6 @@ pub mod network_account;
 pub mod notes_import;
 mod open_archive;
 mod origin;
-pub mod owner_identity;
 pub mod pair_adopt;
 pub mod peer_key_material;
 pub mod product_connections;

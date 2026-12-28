@@ -106,66 +106,6 @@ fn files() -> MutexGuard<'static, ()> {
     FILES.lock().unwrap_or_else(PoisonError::into_inner)
 }
 
-/// 抹掉认得出的密码与密钥，别的原样留着。
-fn without_secrets(text: &str) -> String {
-    let mut redactor = gleanit_redact::Redactor::default();
-    let hidden = redactor.redact(&without_listed_secrets(text));
-    redactor.restore(&hidden)
-}
-
-const SECRET_WORDS: &[&str] = &[
-    "密码", "口令", "密钥", "令牌", "password", "passwd", "secret", "token", "api key", "apikey",
-];
-const GONE: &str = "（密码已抹掉）";
-
-/// 笔记里常把密码写成表格、列表或另起一行，单看那一行认不出来。
-/// 说到密码的那一行、它下面紧挨着的几行、以及它做标题的那一节，里面像密码的一串都抹掉。
-fn without_listed_secrets(text: &str) -> String {
-    // 标题那一节管到下一个标题，别的管到空行；紧跟在后面的一个空行不算完。
-    let (mut in_section, mut near, mut fresh) = (false, false, false);
-    let mut out = String::with_capacity(text.len());
-    for line in text.split_inclusive('\n') {
-        let lower = line.to_lowercase();
-        let names_one = SECRET_WORDS.iter().any(|word| lower.contains(word));
-        if line.trim_start().starts_with('#') {
-            in_section = names_one;
-            near = false;
-        } else if line.trim().is_empty() {
-            near &= fresh;
-            fresh = false;
-        }
-        if names_one {
-            (near, fresh) = (true, true);
-        } else if !line.trim().is_empty() {
-            fresh = false;
-        }
-        if in_section || near {
-            hide_secret_like(line, &mut out);
-        } else {
-            out.push_str(line);
-        }
-    }
-    out
-}
-
-/// 一串连着的 ASCII 字符里，又有字母又有数字且满 6 位的，或满 6 位的纯数字，当作密码。网址、日期、版本号留着。
-fn hide_secret_like(line: &str, out: &mut String) {
-    let ends = |c: char| !c.is_ascii() || c.is_ascii_whitespace() || "|`\"',;()[]<>".contains(c);
-    for piece in line.split_inclusive(ends) {
-        let word = piece.trim_end_matches(ends);
-        let has = |wanted: fn(&char) -> bool| word.chars().any(|c| wanted(&c));
-        let dated = has(char::is_ascii_punctuation) && !has(char::is_ascii_alphabetic);
-        let secret =
-            word.len() >= 6 && has(char::is_ascii_digit) && !dated && !word.contains("://");
-        if secret {
-            out.push_str(GONE);
-            out.push_str(&piece[word.len()..]);
-        } else {
-            out.push_str(piece);
-        }
-    }
-}
-
 fn failed(detail: impl Into<String>) -> GleanItError {
     GleanItError::StorageError {
         detail: detail.into(),
@@ -346,11 +286,7 @@ pub(crate) fn recall_lines(home: &Path, phrasings: &[&str], limit: usize) -> Vec
     }
     found.sort_by(|a, b| b.0.total_cmp(&a.0));
     found.truncate(limit.min(MAX_FOUND));
-    // 标题与正文合起来再抹一次：标题写着「密码」、正文只有密码的，分开就认不出。
-    let one_line = |text: &str| {
-        let kept = without_secrets(text);
-        kept.split_whitespace().collect::<Vec<_>>().join(" ")
-    };
+    let one_line = |text: &str| text.split_whitespace().collect::<Vec<_>>().join(" ");
     found
         .into_iter()
         .map(|(_, name, Passage { title, place, text })| {
@@ -570,25 +506,5 @@ impl SharedDaemonCore {
             save(home, &sources)
         };
         self.sources_reply(remove())
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    #[test]
-    fn passwords_in_tables_lists_and_the_next_line_are_gone() {
-        for text in [
-            "| 账号 | 密码 |\n| --- | --- |\n| root | Zx9abcdefQ1 |",
-            "密码\nZx9abcdefQ1",
-            "密码：\n\nZx9abcdefQ1",
-            "## 密码\n\n- 路由器 admin Zx9abcdefQ1\n\n- 门锁 Zx9abcdefQ1",
-            "密码：github Zx9abcdefQ1",
-            "Password for the router: admin / Zx9abcdefQ1",
-        ] {
-            let kept = super::without_secrets(text);
-            assert!(!kept.contains("Zx9abc"), "{kept}");
-        }
-        let plain = "2026-12-27 起换新的密码策略，见 https://example.org/policy2\n\n## 菜谱\n\n面粉 500g123";
-        assert_eq!(super::without_secrets(plain), plain);
     }
 }

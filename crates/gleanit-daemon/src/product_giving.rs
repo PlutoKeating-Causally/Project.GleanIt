@@ -16,7 +16,6 @@ use gleanit_crypto::product_envelope::{
 };
 use gleanit_ewave::{Conscience, MemoryEntry};
 use gleanit_fabric::product_client::{ContextItem, ContextOutcome, ProductClient};
-use gleanit_redact::Kind;
 use gleanit_types::{AgentId, GleanItError, Result};
 use hmac::{Hmac, Mac};
 use rand_core::{OsRng, RngCore};
@@ -330,16 +329,6 @@ fn kind_of(memory: &MemoryEntry) -> &'static str {
     }
 }
 
-/// 含凭据、证件号、银行卡号的不交出去。
-fn carries_secret(text: &str) -> bool {
-    let mut redactor = gleanit_redact::Redactor::new([]);
-    redactor.redact(text);
-    let counts = redactor.counts();
-    [Kind::Secret, Kind::Id, Kind::Card]
-        .iter()
-        .any(|kind| counts.contains_key(kind))
-}
-
 /// 挑出要交回的：称呼与关系在前，新的在前，最多 40 条。
 fn choose(product: &str, conscience: &Conscience, access: &HostAccess) -> Vec<(String, CardItem)> {
     let mut chosen: Vec<(String, CardItem)> = conscience
@@ -349,9 +338,7 @@ fn choose(product: &str, conscience: &Conscience, access: &HostAccess) -> Vec<(S
         .filter(|m| product_of(m) != Some(product) && access.sees(m))
         // 你们之间的约定单独有开关，不混进「关于你的」。
         .filter(|m| !is_about_us(m) || access.us)
-        .filter(|m| {
-            (1..=MAX_TEXT_CHARS).contains(&m.content.chars().count()) && !carries_secret(&m.content)
-        })
+        .filter(|m| (1..=MAX_TEXT_CHARS).contains(&m.content.chars().count()))
         .map(|m| {
             let said = [SEA_ACTOR_OWNER, SEA_ACTOR_OWNER_EVIDENCE]
                 .contains(&m.provenance.written_by.as_str());

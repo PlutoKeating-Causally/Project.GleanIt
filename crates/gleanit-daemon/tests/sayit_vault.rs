@@ -45,8 +45,6 @@ struct Cloud {
     rev: u64,
     snapshots: BTreeMap<String, Vec<u8>>,
     words: Map<String, Value>,
-    /// 代号的对照表，封好的。
-    masks: Value,
     cursors: Vec<u64>,
 }
 
@@ -233,7 +231,7 @@ fn publish_in(
         }
         raw["meta"] = json!({"emb_model_id": null, "emb_dim": 0, "handoff_version": "2.1", "sealed": "causally.vault.v1"});
         // 服务端封字时不带作者标记。
-        let plain = json!({"d": texts, "r": lock(cloud)?.masks}).to_string();
+        let plain = json!({"d": texts, "r": null}).to_string();
         let vault = phone.vault()?;
         let library = vault.library(causally_vault::Product::Sayit);
         let sealed =
@@ -500,65 +498,6 @@ fn different_digits_or_walking_away_opens_nothing() -> TestResult {
     }
     assert_eq!(pull(&client)?["kind"], "error");
     assert!(lock(&cloud)?.cursors.is_empty());
-    drop(client);
-    daemon.shutdown()?;
-    Ok(())
-}
-
-#[test]
-fn codes_turn_back_into_words_only_with_the_table_the_owner_wrote() -> TestResult {
-    const MAP: &str = "sayit/redaction/account/map";
-    let home = common::temp_root("sayit-vault-masks")?;
-    let cloud: Shared<Cloud> = Arc::default();
-    let server = serve(cloud.clone())?;
-    let mut mine = phone(&cloud)?;
-    let (mut daemon, client) = product::start(&home, &server)?;
-    product::connect(&home, &client, json!({"project_ids": null}));
-
-    let table = json!({
-        "v": "gleanit.redaction.table.v1",
-        "values": {"NAME_1": "林晚", "ADDRESS_1": "中山路 88 号"},
-        "secrets": {"SECRET_1": "sunny-day-2026"},
-    });
-    let written = mine.vault()?.write(MAP, &table, 1)?;
-    lock(&cloud)?.masks = written.clone();
-    publish(
-        &cloud,
-        Some(&mine),
-        "⟦NAME_1⟧周六去[address_1]，门口的密码是⟦SECRET_1⟧",
-    )?;
-    assert_eq!(pull(&client)?["kind"], "error");
-    open_it(&cloud, &mut mine, &client)?;
-    read_up_to(&cloud, 1)?;
-    let graph = everything(&home)?;
-    assert!(graph.contains("林晚周六去中山路 88 号，门口的密码是sunny-day-2026"));
-    assert!(!graph.contains("NAME_1"));
-
-    // 表不是用户的设备写的、位置不对、版本不认识：代号留着，这一条照收。
-    let plain = json!({"d": table, "r": null}).to_string();
-    let forged = {
-        let vault = mine.vault()?;
-        let library = vault.library(causally_vault::Product::Sayit);
-        causally_vault::seal(MAP, plain.as_bytes(), &[*library])?
-    };
-    let elsewhere = mine
-        .vault()?
-        .write("sayit/redaction/other/map", &table, 2)?;
-    let newer = mine.vault()?.write(
-        MAP,
-        &json!({"v": "gleanit.redaction.table.v9", "values": {"NAME_1": "林晚"}, "secrets": {}}),
-        2,
-    )?;
-    for (day, masks) in [serde_json::from_slice(&forged)?, elsewhere, newer]
-        .into_iter()
-        .enumerate()
-    {
-        lock(&cloud)?.masks = masks;
-        let said = format!("⟦NAME_1⟧第 {day} 天又说了一句");
-        publish(&cloud, Some(&mine), &said)?;
-        assert_eq!(pull(&client)?["data"]["updated"], 1);
-        assert!(everything(&home)?.contains(&said));
-    }
     drop(client);
     daemon.shutdown()?;
     Ok(())

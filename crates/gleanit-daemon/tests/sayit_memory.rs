@@ -329,7 +329,6 @@ fn what_he_knows_goes_back_sealed_only_after_the_owner_agrees() -> TestResult {
     for (about, text) in [
         ("user", "用户说的「薛哥」指的是陈雪"),
         ("user", "用户喜欢手冲咖啡"),
-        ("user", "用户家里的 wifi 密码是 Riverside-88x"),
         ("user", "用户怕冷，冬天常咳嗽"),
         ("us", "约好每周五复盘"),
         ("world", "仓库的部署在周三"),
@@ -450,10 +449,10 @@ fn what_he_knows_goes_back_sealed_only_after_the_owner_agrees() -> TestResult {
     assert_eq!(
         open(&given)?,
         ["用户说的「薛哥」指的是陈雪", "用户喜欢手冲咖啡"],
-        "密码、你们之间的约定和别的事都不交"
+        "你们之间的约定和别的事都不交"
     );
     let on_the_wire = serde_json::to_string(&given)?;
-    for word in ["薛哥", "陈雪", "咖啡", "Riverside"] {
+    for word in ["薛哥", "陈雪", "咖啡"] {
         assert!(!on_the_wire.contains(word));
     }
     pull(&client)?;

@@ -3,7 +3,7 @@ import Foundation
 import FoundationNetworking
 #endif
 
-/// 他回想时送给云端模型的一次，原样。
+/// 他回想时送给编程工具和它的模型的一次，原样。
 public struct Sent: Decodable, Equatable, Sendable {
     public let atMs: UInt64
     public let text: String
@@ -44,18 +44,6 @@ public struct LocalDaemon: Sendable {
         try await call("sea_sent")
     }
 
-    public func privateTerms() async throws -> [String] {
-        let reply: Terms = try await call("sea_private_terms")
-        return reply.terms
-    }
-
-    /// 加上或去掉一个不离开这台机器的词。
-    public func setPrivateTerm(_ text: String, keep: Bool) async throws -> [String] {
-        let reply: Terms = try await call("sea_private_term_set", ["text": text, "keep": keep])
-        return reply.terms
-    }
-
-    private struct Terms: Decodable { let terms: [String] }
     private struct RuntimeInfo: Decodable { let ipc_http_addr: String }
     private struct Kind: Decodable { let kind: String }
     private struct Reply<T: Decodable>: Decodable { let data: T }

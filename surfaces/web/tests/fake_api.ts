@@ -16,7 +16,6 @@ import type {
   MemoryDetail,
   MemoryItem,
   MemorySource,
-  PrivateTerms,
   SentView,
   SeaMethod,
   SeaOverview,
@@ -71,7 +70,6 @@ export interface Fixture {
   facts: MemoryDetail[];
   memories: MemoryDetail[];
   us: SeaUs;
-  privateTerms: string[];
   sources: Source[];
   sent: SentView;
   baseline: Baseline;
@@ -176,12 +174,11 @@ export function fullFixture(): Fixture {
       }),
     ],
     memories,
-    privateTerms: ["栗子路"],
     sources: [
       { id: "src-1", kind: "folder", name: "读书笔记", location: "/home/you/notes", items: 12, last_read_ms: NOW - 2 * HOUR, problem: null },
       { id: "src-2", kind: "notion", name: "项目手册", location: "https://www.notion.so/handbook", items: 0, last_read_ms: null, problem: "这个密钥看不到这一页。" },
     ],
-    sent: { last: { at_ms: NOW - 3 * HOUR, text: "用户：⟦NAME_1⟧下周搬家" } },
+    sent: { last: { at_ms: NOW - 3 * HOUR, text: "用户：林小满下周搬家" } },
     us: {
       moments: [
         memory("us-1", "约好每次发版之前先一起看一遍变更说明。", 40, { topic: "你们", source: GREW }),
@@ -274,7 +271,6 @@ export function freshFixture(): Fixture {
     preferences: [],
     facts: [],
     memories: [],
-    privateTerms: [],
     sources: [],
     sent: { last: null },
     us: { moments: [], relations: [], focus: { self_weight: 0.5, us_weight: 0.5, floor_self: 0.2, floor_locked: true } },
@@ -526,18 +522,6 @@ export class FakeApi implements SeaApi {
 
   sent(): Promise<SentView> {
     return this.#run("sea_sent", null, () => ({ ...this.data.sent }));
-  }
-
-  privateTerms(): Promise<PrivateTerms> {
-    return this.#run("sea_private_terms", null, () => ({ terms: this.data.privateTerms }));
-  }
-
-  privateTermSet(text: string, keep: boolean): Promise<PrivateTerms> {
-    return this.#run("sea_private_term_set", { text, keep }, () => {
-      this.data.privateTerms = this.data.privateTerms.filter((term) => term !== text);
-      if (keep) this.data.privateTerms.push(text);
-      return { terms: this.data.privateTerms };
-    });
   }
 
   entryAdd(about: EntryAbout, text: string): Promise<EntryWrite> {
