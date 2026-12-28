@@ -67,7 +67,11 @@ codesign --verify --strict "$app"
 ln -s /Applications "$stage/Applications"
 dmg=$root/target/release-kit/gleanit-$version-macos.dmg
 rm -f "$dmg"
-hdiutil create -volname GleanIt -srcfolder "$stage" -format ULMO -fs HFS+ -ov "$dmg" >/dev/null
+# Two steps: compressing while creating leaves up to 1 MB of unused gaps in the image, a different amount each time.
+plain=$root/target/macos-plain.dmg
+hdiutil create -volname GleanIt -srcfolder "$stage" -format UDRO -fs HFS+ -ov "$plain" >/dev/null
+hdiutil convert "$plain" -format ULMO -o "$dmg" >/dev/null
+rm -f "$plain"
 rm -rf "$stage"
 ls -l "$dmg"
 [ "$(stat -f %z "$dmg")" -le 10000000 ] || { echo "the image is larger than 10,000,000 bytes" >&2; exit 1; }
