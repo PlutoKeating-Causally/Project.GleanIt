@@ -2,7 +2,7 @@
 // 没有依赖，只用语言自带的东西：浏览器、Service Worker、Cloudflare Workers、Node 都能直接用。
 
 /** 这份实现的版本，与同目录 package.json 一致。 */
-export const VERSION = "1.1.1";
+export const VERSION = "1.2.0";
 /** 对照表的版本标记。 */
 export const TABLE_VERSION = "gleanit.redaction.table.v1";
 
@@ -13,6 +13,10 @@ const ADDRESS_LEADS = /让胡路|从化|离石|住宅|看丹|(路过|经过|穿�
 const ADDRESS_BEFORE = /^(?:(?:上|下|这|本)?个?(?:周|星期|礼拜)[一二三四五六日天末]|[上下]个?(?:周|月)|月[底初]|[今明昨前后][天晚早年]|早上|上午|中午|下午|傍晚|晚上|夜里|凌晨|刚才|刚刚|现在|以后|之前|平时|每天|每周|[0-9]{1,2}月(?:[0-9]{1,2}[日号])?|(?:[0-9]{1,2}|[一二两三四五六七八九十]{1,3})点(?:半|钟|[0-9]{1,2}分?)?|约|见|看|帮|请)/;
 const ADDRESS_WHOLE = /(?:路|街|道|巷|胡同|弄|小区|花园|公寓|家园|新村|苑|大厦|校区|宿舍|公馆|山庄|村) ?[0-9A-Za-z].*(?:弄|号|室|房|户|单元|栋|幢|座|层|楼|期|[0-9])/;
 const ROAD_NAME = /^[东南西北中]?[一二三四五0-9]?(?:路|街|大街|道|大道|巷)/;
+const TIME_WORD = /^(?:[明今昨后前当][早晚晨午天日夜年儿][上间里]?|(?:周|星期|礼拜)[一二三四五六日天末]|[大小]?[高初][一二三]|元旦|高铁|高中|高考|常客|方便|包车|安检|[早晚夜]班)$/;
+const PLACE_AND_DAY = /^[^0-9]*(?:小区|花园|公寓|家园|新村|苑|大厦|校区|宿舍|公馆|山庄|村) ?(?:[1-9]|[12][0-9]|3[01]) ?号 ?$/;
+const DAY_AND_DOCTOR = /^(?:[1-9]|[12][0-9]|3[01]) [A-Z][A-Za-z']+ Dr$/;
+const AFTER_MONTH = /(?:^|[^a-z])(?:jan|feb|mar|apr|may|jun|jul|aug|sep|sept|oct|nov|dec|january|february|march|april|june|july|august|september|october|november|december)\.? $/i;
 const REGIONS = "北京 上海 天津 重庆 河北 山西 辽宁 吉林 黑龙江 江苏 浙江 安徽 福建 江西 山东 河南 湖北 湖南 广东 海南 四川 贵州 云南 陕西 甘肃 青海 台湾 内蒙古 广西 西藏 宁夏 新疆 香港 澳门 石家庄 太原 沈阳 大连 长春 哈尔滨 南京 苏州 无锡 常州 南通 徐州 扬州 杭州 宁波 温州 嘉兴 绍兴 金华 合肥 福州 厦门 泉州 南昌 济南 青岛 烟台 郑州 洛阳 武汉 长沙 广州 深圳 珠海 佛山 东莞 惠州 中山 南宁 桂林 海口 三亚 成都 贵阳 昆明 西安 兰州 西宁 银川 乌鲁木齐".split(" ");
 const NAME_STOPS = "的是在今住来和也就从了吗呢吧啊呀不很说给跟与及或把被让这那你我他她它个";
 const NAME_FOLLOWS = (
@@ -168,9 +172,16 @@ function mobile(found) {
   const usual = ["11", "3,8", "7,4", "3,4,4"].includes(groups.join(","));
   return keepIf(found, usual || (groups.length === 2 && body.includes("\n")));
 }
+/** 八位数字写成的年月日，后面至多再跟四位钟点。 */
+function compactDate(value) {
+  const [, year, month, day, rest] = /^([0-9]{4})([0-9]{2})([0-9]{2})(?: (.*))?$/.exec(value) ?? [];
+  return (
+    year >= 1900 && year <= 2099 && month >= 1 && month <= 12 && day >= 1 && day <= 31 && digitsOf(rest ?? "").length <= 4
+  );
+}
 function toldPhone(found) {
   const count = digitsOf(found.value).length;
-  return keepIf(found, count >= 7 && count <= 12 && !/^(?:19|20)..-/.test(found.value));
+  return keepIf(found, count >= 7 && count <= 12 && !/^(?:19|20)..-/.test(found.value) && !compactDate(found.value));
 }
 const plate = (found) => keepIf(found, digitsOf(found.value).length >= 2);
 const withDigit = (found) => keepIf(found, /[0-9]/.test(found.value));
@@ -188,6 +199,8 @@ function secretLoose(found) {
   const end = secretValue(found);
   return /[0-9]/.test(found.value.slice(0, end)) ? end : 0;
 }
+/** 「密码学作业 chap3」说的是一门课。 */
+const secretAfterWord = (found) => (/密码学(?!.*(?:密码|口令))/s.test(found.before) ? 0 : secretLoose(found));
 function mail(found) {
   const lower = found.value.toLowerCase();
   return keepIf(found, !NOT_MAIL_ENDINGS.includes(lower.split(".").pop()) && !lower.startsWith("git@"));
@@ -203,6 +216,17 @@ function publicIp(found) {
 const postcode = (found) => keepIf(found, !/(?:GB|TB|ND|RD|ST|TH)$/.test(found.value));
 const chineseAddress = (found) =>
   keepIf(found, !NOT_ROADS.some((w) => found.value.split(w).slice(1).some((rest) => /^ *[0-9]/.test(rest))));
+
+/** 「我们小区20号停电」说的是哪一天；前面写着住、寄、到这些字的才是门牌。 */
+const compoundAddress = (found) =>
+  keepIf(found, /[住址寄送到去在家搬放收]/.test([...found.before].slice(-6).join("")) || !PLACE_AND_DAY.test(found.value));
+const streetAddress = (found) => keepIf(found, !(DAY_AND_DOCTOR.test(found.value) && AFTER_MONTH.test(found.before)));
+
+/** 单看这个值，说的是哪一天、哪一门课，认不出人。早先记进对照表的这种值，不再拿去找。 */
+const isPlain = (kind, value) =>
+  (kind === "NAME" && TIME_WORD.test(value)) ||
+  (kind === "PHONE" && compactDate(value)) ||
+  (kind === "ADDRESS" && (PLACE_AND_DAY.test(value) || DAY_AND_DOCTOR.test(value)));
 
 /** 规则找到的一段里，住址本身从哪里到哪里。 */
 function addressSpan(found) {
@@ -236,13 +260,15 @@ function chineseName(name) {
   }
   return [name.length, false];
 }
-const toldName = ({ value }) => (startsWithAny(value, NOT_NAMES) ? 0 : chineseName(value)[0]);
+/** 整个是时间或别的常用词的，不是名字。 */
+const notTime = (value, end) => (TIME_WORD.test(value.slice(0, end)) ? 0 : end);
+const toldName = ({ value }) => (startsWithAny(value, NOT_NAMES) ? 0 : notTime(value, chineseName(value)[0]));
 const calledName = ({ value }) =>
-  CALLED_OTHERS.includes(value[0]) || startsWithAny(value, CALLED_THINGS) ? 0 : chineseName(value)[0];
+  CALLED_OTHERS.includes(value[0]) || startsWithAny(value, CALLED_THINGS) ? 0 : notTime(value, chineseName(value)[0]);
 function iAmName({ value, after }) {
   if (surnameChars(value) === 0 || startsWithAny(value, NOT_NAMES)) return 0;
   const [end, cut] = chineseName(value);
-  return cut || (end === value.length && !(after && isHan(after[0]))) ? end : 0;
+  return cut || (end === value.length && !(after && isHan(after[0]))) ? notTime(value, end) : 0;
 }
 const nickname = (found) => keepIf(found, !NOT_NICKNAMES.includes(found.value));
 
@@ -302,7 +328,7 @@ const SECRETS = [
   rule("SECRET", String.raw`://[^\s:/@]+:([^\s@/]+)(@)`, 1, free, whole),
   rule("SECRET", String.raw`(?i:password|passwd|passphrase|passcode|pwd|secret|token|api[_ -]?key|access[_ -]?key|密码|口令|密钥)[A-Za-z_-]{0,20}["'\x60]?\s*(?:[:=：]|=>|是|为)\s*["'\x60]?([!-~]{4,})`, 1, free, secretValue),
   rule("SECRET", String.raw`(?i:password|passphrase|passcode|token|secret|api key)(?i: is| was)? +([!-~]{4,})`, 1, free, secretLoose),
-  rule("SECRET", String.raw`(?:密码|口令)[^!-~，。；！？\n]{0,4}([!-~]{4,})`, 1, free, secretLoose),
+  rule("SECRET", String.raw`(?:密码|口令)[^!-~，。；！？\n]{0,4}([!-~]{4,})`, 1, free, secretAfterWord),
   rule("SECRET", String.raw`(?i:验证码|动态码|取件码|verification code|one-time code|security code)[^0-9A-Za-z，。；\n]{0,4}(?i:is )?([0-9]{4,8})`, 1, digit, whole),
 ];
 
@@ -330,8 +356,8 @@ const PATTERNS = [
   rule("PHONE", String.raw`07[0-9]{3}[ -]?[0-9]{3}[ -]?[0-9]{3}`, 0, digit, whole),
   rule("PHONE", String.raw`(?i:电话|手机|座机|联系方式|号码|phone|mobile|cell|tel)(?i:号码|号| number| no\.?)?[^0-9A-Za-z，。；\n]{0,4}(?i:is )?([0-9][0-9 -]{5,14}[0-9])`, 1, digit, toldPhone),
   rule("ADDRESS", String.raw`[\x{4e00}-\x{9fff}0-9]{2,30}(?:路|街|道|巷|胡同|弄) ?[0-9]{1,5}(?:[-之][0-9]{1,4})? ?(?:弄|号)(?: ?[0-9]{1,5} ?号)?(?: ?[\x{4e00}-\x{9fff}0-9A-Za-z-]{0,20}? ?[0-9]{1,5} ?(?:室|房|户|单元|号楼|栋|幢|座|层|楼))*(?: ?[0-9]{3,5})?`, 0, digit, chineseAddress),
-  rule("ADDRESS", String.raw`[\x{4e00}-\x{9fff}]{2,16}(?:小区|花园|公寓|家园|新村|苑|大厦|校区|宿舍|公馆|山庄|村) ?(?:[0-9]{1,3}-[0-9]{1,3}(?:-[0-9]{2,5})?|(?:[A-Za-z0-9]{1,4} ?(?:号楼|栋|幢|座|单元|号院|号|楼|期) ?){1,3}(?:[0-9]{2,5} ?(?:室|房|户)?)?)`, 0, digit, whole),
-  rule("ADDRESS", String.raw`(?:(?:Flat|Apt|Unit) [0-9A-Z]{1,4}, )?[0-9]{1,5}[A-Za-z]? (?:(?:N|S|E|W)\.? )?(?:[A-Z][A-Za-z']+ ){1,3}(?:Street|St|Road|Rd|Avenue|Ave|Lane|Ln|Drive|Dr|Boulevard|Blvd|Court|Ct|Square|Sq|Way|Close|Terrace|Place|Pl)(?:\.?,? (?:Apt|Apartment|Unit|Suite|Ste|Flat|Room)\.? ?[A-Za-z0-9-]{1,6})?`, 0, word, whole),
+  rule("ADDRESS", String.raw`[\x{4e00}-\x{9fff}]{2,16}(?:小区|花园|公寓|家园|新村|苑|大厦|校区|宿舍|公馆|山庄|村) ?(?:[0-9]{1,3}-[0-9]{1,3}(?:-[0-9]{2,5})?|(?:[A-Za-z0-9]{1,4} ?(?:号楼|栋|幢|座|单元|号院|号|楼|期) ?){1,3}(?:[0-9]{2,5} ?(?:室|房|户)?)?)`, 0, digit, compoundAddress),
+  rule("ADDRESS", String.raw`(?:(?:Flat|Apt|Unit) [0-9A-Z]{1,4}, )?[0-9]{1,5}[A-Za-z]? (?:(?:N|S|E|W)\.? )?(?:[A-Z][A-Za-z']+ ){1,3}(?:Street|St|Road|Rd|Avenue|Ave|Lane|Ln|Drive|Dr|Boulevard|Blvd|Court|Ct|Square|Sq|Way|Close|Terrace|Place|Pl)(?:\.?,? (?:Apt|Apartment|Unit|Suite|Ste|Flat|Room)\.? ?[A-Za-z0-9-]{1,6})?`, 0, word, streetAddress),
   rule("ADDRESS", String.raw`[0-9]{1,5}[a-z]? [a-z]{3,} (?:street|avenue|boulevard)`, 0, word, whole),
   rule("ADDRESS", String.raw`[A-PR-UWYZ]{1,2}[0-9][A-Z0-9]? [0-9][ABD-HJLNP-UW-Z]{2}`, 0, word, postcode),
   rule("ADDRESS", String.raw`, ((?:A[KLRZ]|C[AOT]|D[CE]|FL|GA|HI|I[ADLN]|K[SY]|LA|M[ADEINOST]|N[CDEHJMVY]|O[HKR]|PA|RI|S[CD]|T[NX]|UT|V[AT]|W[AIVY]) [0-9]{5}(?:-[0-9]{4})?)`, 1, word, whole),
@@ -397,6 +423,10 @@ const byCodePoint = (a, b) => {
   return x.length - y.length;
 };
 
+/** 长的在前：「张伟明」先于「张伟」。 */
+const longestFirst = (a, b) =>
+  [...b.text].length - [...a.text].length || KINDS.indexOf(a.kind) - KINDS.indexOf(b.kind) || byCodePoint(a.text, b.text);
+
 /** 把占位换成空格。逐个核对数字有没有丢之前先过一遍：占位里的序号不是原文的数字。 */
 export const withoutPlaceholders = (text) => text.replace(PLACEHOLDER, " ");
 
@@ -442,12 +472,7 @@ export class Redactor {
         this.#terms.push({ kind, text: clean });
       }
     }
-    this.#terms.sort(
-      (a, b) =>
-        [...b.text].length - [...a.text].length ||
-        KINDS.indexOf(a.kind) - KINDS.indexOf(b.kind) ||
-        byCodePoint(a.text, b.text),
-    );
+    this.#terms.sort(longestFirst);
   }
 
   /** 先从这几段里认出名字，再逐段去抹：名字在后一段才自我介绍，前一段也要抹掉。 */
@@ -497,6 +522,24 @@ export class Redactor {
       }
     }
     run(PATTERNS);
+    // 抹过的值，在规则认不出的地方再出现，也是同一个。
+    const known = new Map();
+    const remember = (kind, value) => {
+      const least = kind === "SECRET" ? 6 : 2;
+      if ([...value].length >= least && !isPlain(kind, value)) known.set(`${kind}\u0000${value}`, { kind, text: value });
+    };
+    for (const slot of this.#keys.keys()) {
+      const at = slot.indexOf("\u0000");
+      remember(slot.slice(0, at), fold(slot.slice(at + 1)));
+    }
+    for (const { start, end, kind } of spans) remember(kind, folded.slice(start, end));
+    for (const { kind, text: value } of [...known.values()].sort(longestFirst)) {
+      const boundary = isAscii(value) ? word : free;
+      for (let from = folded.indexOf(value); from >= 0; from = folded.indexOf(value, from + value.length)) {
+        const end = from + value.length;
+        if (!(from > 0 && boundary(folded[from - 1])) && !(end < folded.length && boundary(folded[end]))) claim(from, end, kind);
+      }
+    }
 
     // 原文里本来就写着的占位不能占用，否则还原时会认错。
     const literal = new Set([...text.matchAll(PLACEHOLDER)].map(([, kind, number]) => keyOf(kind, number)));

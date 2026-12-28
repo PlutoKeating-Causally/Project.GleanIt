@@ -17,7 +17,7 @@ use serde::{Deserialize, Serialize};
 
 mod rules;
 
-use rules::{Boundary, Found, NAME_FINDERS, PATTERNS, Rule, SECRETS, address_span};
+use rules::{Boundary, Found, NAME_FINDERS, PATTERNS, Rule, SECRETS, address_span, is_plain};
 pub use rules::{is_generic_user, name_at_start};
 
 /// 被抹去的是哪一类。
@@ -107,6 +107,9 @@ struct Span {
     end: usize,
     kind: Kind,
 }
+
+/// 凭据至少这么长，才在没写明是凭据的地方也去找它。
+const MIN_KNOWN_SECRET_CHARS: usize = 6;
 
 /// 只为匹配而折一遍：全角数字、字母与几个符号写成半角，长短不一的连字符写成同一个。
 struct Folded {
@@ -284,6 +287,33 @@ fn apply_terms(text: &str, terms: &[Term], spans: &mut Vec<Span>) {
     }
 }
 
+/// 抹过的值，在规则认不出的地方再出现，也是同一个。
+fn apply_known(text: &str, known: BTreeSet<(Kind, String)>, spans: &mut Vec<Span>) {
+    let mut known: Vec<(usize, Kind, String)> = known
+        .into_iter()
+        .map(|(kind, value)| (value.chars().count(), kind, value))
+        .filter(|(chars, kind, value)| {
+            let least = if *kind == Kind::Secret {
+                MIN_KNOWN_SECRET_CHARS
+            } else {
+                MIN_TERM_CHARS
+            };
+            *chars >= least && !is_plain(*kind, value)
+        })
+        .collect();
+    // 长的在前，与词表一样。
+    known.sort_by(|a, b| b.0.cmp(&a.0).then_with(|| (a.1, &a.2).cmp(&(b.1, &b.2))));
+    for (_, kind, value) in known {
+        let ascii = value.is_ascii();
+        for (start, _) in text.match_indices(&value) {
+            let end = start + value.len();
+            if !(ascii && blocked(text, start, end, Boundary::Word)) {
+                claim(spans, Span { start, end, kind });
+            }
+        }
+    }
+}
+
 fn found_names(text: &str) -> Vec<Term> {
     NAME_FINDERS
         .iter()
@@ -406,6 +436,17 @@ impl Redactor {
         apply_rules(&folded.text, &SECRETS, &mut spans);
         apply_terms(&folded.text, &self.terms, &mut spans);
         apply_rules(&folded.text, &PATTERNS, &mut spans);
+        let known = self
+            .keys
+            .keys()
+            .map(|(kind, value)| (*kind, value.chars().map(fold).collect()))
+            .chain(
+                spans
+                    .iter()
+                    .map(|span| (span.kind, String::from(&folded.text[span.start..span.end]))),
+            )
+            .collect();
+        apply_known(&folded.text, known, &mut spans);
         // 原文里本来就写着的占位不能占用，否则还原时会认错。
         let literal: BTreeSet<String> = PLACEHOLDER
             .as_ref()

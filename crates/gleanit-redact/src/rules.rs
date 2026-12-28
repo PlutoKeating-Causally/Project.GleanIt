@@ -66,6 +66,27 @@ static ADDRESS_WHOLE: LazyLock<Option<Regex>> = LazyLock::new(|| {
 /// 「北京东路」「中山北路」里的地名是路名，不是住址的开头。
 static ROAD_NAME: LazyLock<Option<Regex>> =
     LazyLock::new(|| compile(r"^[东南西北中]?[一二三四五0-9]?(?:路|街|大街|道|大道|巷)"));
+/// 整个是时间或别的常用词，不是名字。
+static TIME_WORD: LazyLock<Option<Regex>> = LazyLock::new(|| {
+    compile(
+        r"^(?:[明今昨后前当][早晚晨午天日夜年儿][上间里]?|(?:周|星期|礼拜)[一二三四五六日天末]|[大小]?[高初][一二三]|元旦|高铁|高中|高考|常客|方便|包车|安检|[早晚夜]班)$",
+    )
+});
+/// 「小区20号」：说的是哪一天。
+static PLACE_AND_DAY: LazyLock<Option<Regex>> = LazyLock::new(|| {
+    compile(
+        r"^[^0-9]*(?:小区|花园|公寓|家园|新村|苑|大厦|校区|宿舍|公馆|山庄|村) ?(?:[1-9]|[12][0-9]|3[01]) ?号 ?$",
+    )
+});
+/// 「5 Call Dr」：日期后面接着一位医生。
+static DAY_AND_DOCTOR: LazyLock<Option<Regex>> =
+    LazyLock::new(|| compile(r"^(?:[1-9]|[12][0-9]|3[01]) [A-Z][A-Za-z']+ Dr$"));
+/// 前面紧挨着英文月份。
+static AFTER_MONTH: LazyLock<Option<Regex>> = LazyLock::new(|| {
+    compile(
+        r"(?i)(?:^|[^a-z])(?:jan|feb|mar|apr|may|jun|jul|aug|sep|sept|oct|nov|dec|january|february|march|april|june|july|august|september|october|november|december)\.? $",
+    )
+});
 /// 省与常见的城市：前面紧挨着人名时，靠它看出住址从哪里开始。
 const REGIONS: &[&str] = &[
     "北京",
@@ -460,12 +481,29 @@ fn mobile(found: &Found<'_>) -> Option<usize> {
     keep_if(found, usual || (groups.len() == 2 && body.contains('\n')))
 }
 
+/// 八位数字写成的年月日，后面至多再跟四位钟点。
+fn compact_date(value: &str) -> bool {
+    let Some((date, rest)) = value.split_at_checked(8) else {
+        return false;
+    };
+    let number = |from: usize, to: usize| {
+        date.get(from..to)
+            .and_then(|part| part.parse::<u32>().ok())
+            .unwrap_or_default()
+    };
+    date.chars().all(|c| c.is_ascii_digit())
+        && (1900..=2099).contains(&number(0, 4))
+        && (1..=12).contains(&number(4, 6))
+        && (1..=31).contains(&number(6, 8))
+        && (rest.is_empty() || (rest.starts_with(' ') && digits_of(rest).len() <= 4))
+}
+
 fn told_phone(found: &Found<'_>) -> Option<usize> {
     let date = ["19", "20"].iter().any(|c| found.value.starts_with(c))
         && found.value.as_bytes().get(4) == Some(&b'-');
     keep_if(
         found,
-        (7..=12).contains(&digits_of(found.value).len()) && !date,
+        (7..=12).contains(&digits_of(found.value).len()) && !date && !compact_date(found.value),
     )
 }
 
@@ -508,6 +546,14 @@ fn secret_value(found: &Found<'_>) -> Option<usize> {
 /// 没写冒号：要有数字才当成凭据。
 fn secret_loose(found: &Found<'_>) -> Option<usize> {
     secret_value(found).filter(|end| found.value[..*end].contains(|c: char| c.is_ascii_digit()))
+}
+
+/// 「密码学作业 chap3」说的是一门课。
+fn secret_after_word(found: &Found<'_>) -> Option<usize> {
+    let subject = found.before.rsplit("密码").next().is_some_and(|rest| {
+        rest.len() < found.before.len() && rest.starts_with('学') && !rest.contains("口令")
+    });
+    secret_loose(found).filter(|_| !subject)
 }
 
 fn mail(found: &Found<'_>) -> Option<usize> {
@@ -554,6 +600,40 @@ fn chinese_address(found: &Found<'_>) -> Option<usize> {
         })
     });
     keep_if(found, !not_road)
+}
+
+/// 「我们小区20号停电」说的是哪一天；前面写着住、寄、到这些字的才是门牌。
+fn compound_address(found: &Found<'_>) -> Option<usize> {
+    let told = found
+        .before
+        .chars()
+        .rev()
+        .take(6)
+        .any(|c| "住址寄送到去在家搬放收".contains(c));
+    keep_if(found, told || !is(&PLACE_AND_DAY, found.value))
+}
+
+fn street_address(found: &Found<'_>) -> Option<usize> {
+    keep_if(
+        found,
+        !(is(&DAY_AND_DOCTOR, found.value) && is(&AFTER_MONTH, found.before)),
+    )
+}
+
+fn is(pattern: &Option<Regex>, text: &str) -> bool {
+    pattern
+        .as_ref()
+        .is_some_and(|pattern| pattern.is_match(text))
+}
+
+/// 单看这个值，说的是哪一天、哪一门课，认不出人。早先记进对照表的这种值，不再拿去找。
+pub(crate) fn is_plain(kind: Kind, value: &str) -> bool {
+    match kind {
+        Kind::Name => is(&TIME_WORD, value),
+        Kind::Phone => compact_date(value),
+        Kind::Address => is(&PLACE_AND_DAY, value) || is(&DAY_AND_DOCTOR, value),
+        _ => false,
+    }
 }
 
 /// 规则找到的一段里，住址本身从哪里到哪里：前面的时间、动作与人名不算，后面另起的话也不算。
@@ -632,13 +712,17 @@ fn starts_with_any(text: &str, words: &[&str]) -> bool {
 
 /// 写明了「名字是」「姓名：」。
 fn told_name(found: &Found<'_>) -> Option<usize> {
-    (!starts_with_any(found.value, NOT_NAMES)).then(|| chinese_name(found.value).0)
+    (!starts_with_any(found.value, NOT_NAMES))
+        .then(|| chinese_name(found.value).0)
+        .filter(|end| !is(&TIME_WORD, &found.value[..*end]))
 }
 
 fn called_name(found: &Found<'_>) -> Option<usize> {
     let other = found.value.starts_with(|c| CALLED_OTHERS.contains(c))
         || starts_with_any(found.value, CALLED_THINGS);
-    (!other).then(|| chinese_name(found.value).0)
+    (!other)
+        .then(|| chinese_name(found.value).0)
+        .filter(|end| !is(&TIME_WORD, &found.value[..*end]))
 }
 
 /// 「我是」后面要像姓名，而且到此为止，才算。
@@ -648,7 +732,7 @@ fn i_am_name(found: &Found<'_>) -> Option<usize> {
     }
     let (end, cut) = chinese_name(found.value);
     let ends_here = end == found.value.len() && !found.after.chars().next().is_some_and(is_han);
-    (cut || ends_here).then_some(end)
+    ((cut || ends_here) && !is(&TIME_WORD, &found.value[..end])).then_some(end)
 }
 
 fn nickname(found: &Found<'_>) -> Option<usize> {
@@ -841,7 +925,7 @@ pub(crate) static SECRETS: LazyLock<Vec<Rule>> = LazyLock::new(|| {
         secret(r"://[^\s:/@]+:([^\s@/]+)(@)", 1, Free, whole),
         secret(r#"(?i:password|passwd|passphrase|passcode|pwd|secret|token|api[_ -]?key|access[_ -]?key|密码|口令|密钥)[A-Za-z_-]{0,20}["'`]?\s*(?:[:=：]|=>|是|为)\s*["'`]?([!-~]{4,})"#, 1, Free, secret_value),
         secret(r"(?i:password|passphrase|passcode|token|secret|api key)(?i: is| was)? +([!-~]{4,})", 1, Free, secret_loose),
-        secret(r"(?:密码|口令)[^!-~，。；！？\n]{0,4}([!-~]{4,})", 1, Free, secret_loose),
+        secret(r"(?:密码|口令)[^!-~，。；！？\n]{0,4}([!-~]{4,})", 1, Free, secret_after_word),
         secret(r"(?i:验证码|动态码|取件码|verification code|one-time code|security code)[^0-9A-Za-z，。；\n]{0,4}(?i:is )?([0-9]{4,8})", 1, Boundary::Digit, whole),
     ]
 });
@@ -873,8 +957,8 @@ pub(crate) static PATTERNS: LazyLock<Vec<Rule>> = LazyLock::new(|| {
         rule(Kind::Phone, r"07[0-9]{3}[ -]?[0-9]{3}[ -]?[0-9]{3}", 0, Digit, whole),
         rule(Kind::Phone, r"(?i:电话|手机|座机|联系方式|号码|phone|mobile|cell|tel)(?i:号码|号| number| no\.?)?[^0-9A-Za-z，。；\n]{0,4}(?i:is )?([0-9][0-9 -]{5,14}[0-9])", 1, Digit, told_phone),
         rule(Kind::Address, concat!("[", han!(), "0-9]{2,30}(?:路|街|道|巷|胡同|弄) ?[0-9]{1,5}(?:[-之][0-9]{1,4})? ?(?:弄|号)(?: ?[0-9]{1,5} ?号)?(?: ?[", han!(), "0-9A-Za-z-]{0,20}? ?[0-9]{1,5} ?(?:室|房|户|单元|号楼|栋|幢|座|层|楼))*(?: ?[0-9]{3,5})?"), 0, Digit, chinese_address),
-        rule(Kind::Address, concat!("[", han!(), "]{2,16}(?:小区|花园|公寓|家园|新村|苑|大厦|校区|宿舍|公馆|山庄|村) ?(?:[0-9]{1,3}-[0-9]{1,3}(?:-[0-9]{2,5})?|(?:[A-Za-z0-9]{1,4} ?(?:号楼|栋|幢|座|单元|号院|号|楼|期) ?){1,3}(?:[0-9]{2,5} ?(?:室|房|户)?)?)"), 0, Digit, whole),
-        rule(Kind::Address, r"(?:(?:Flat|Apt|Unit) [0-9A-Z]{1,4}, )?[0-9]{1,5}[A-Za-z]? (?:(?:N|S|E|W)\.? )?(?:[A-Z][A-Za-z']+ ){1,3}(?:Street|St|Road|Rd|Avenue|Ave|Lane|Ln|Drive|Dr|Boulevard|Blvd|Court|Ct|Square|Sq|Way|Close|Terrace|Place|Pl)(?:\.?,? (?:Apt|Apartment|Unit|Suite|Ste|Flat|Room)\.? ?[A-Za-z0-9-]{1,6})?", 0, Word, whole),
+        rule(Kind::Address, concat!("[", han!(), "]{2,16}(?:小区|花园|公寓|家园|新村|苑|大厦|校区|宿舍|公馆|山庄|村) ?(?:[0-9]{1,3}-[0-9]{1,3}(?:-[0-9]{2,5})?|(?:[A-Za-z0-9]{1,4} ?(?:号楼|栋|幢|座|单元|号院|号|楼|期) ?){1,3}(?:[0-9]{2,5} ?(?:室|房|户)?)?)"), 0, Digit, compound_address),
+        rule(Kind::Address, r"(?:(?:Flat|Apt|Unit) [0-9A-Z]{1,4}, )?[0-9]{1,5}[A-Za-z]? (?:(?:N|S|E|W)\.? )?(?:[A-Z][A-Za-z']+ ){1,3}(?:Street|St|Road|Rd|Avenue|Ave|Lane|Ln|Drive|Dr|Boulevard|Blvd|Court|Ct|Square|Sq|Way|Close|Terrace|Place|Pl)(?:\.?,? (?:Apt|Apartment|Unit|Suite|Ste|Flat|Room)\.? ?[A-Za-z0-9-]{1,6})?", 0, Word, street_address),
         rule(Kind::Address, r"[0-9]{1,5}[a-z]? [a-z]{3,} (?:street|avenue|boulevard)", 0, Word, whole),
         rule(Kind::Address, r"[A-PR-UWYZ]{1,2}[0-9][A-Z0-9]? [0-9][ABD-HJLNP-UW-Z]{2}", 0, Word, postcode),
         rule(Kind::Address, r", ((?:A[KLRZ]|C[AOT]|D[CE]|FL|GA|HI|I[ADLN]|K[SY]|LA|M[ADEINOST]|N[CDEHJMVY]|O[HKR]|PA|RI|S[CD]|T[NX]|UT|V[AT]|W[AIVY]) [0-9]{5}(?:-[0-9]{4})?)", 1, Word, whole),

@@ -60,7 +60,24 @@
     {"id": "secret-key-cut-off", "terms": [], "input": "-----BEGIN PRIVATE KEY-----\nMIIEvQIBADANBgkq", "redacted": "⟦SECRET_1⟧", "restored": "⟦SECRET_1⟧"},
     {"id": "ip-nobody", "terms": [], "input": "127.0.0.1 与 192.168.1.20 不抹，版本 4.2.0.1 不抹，8.8.4.4 抹", "redacted": "127.0.0.1 与 192.168.1.20 不抹，版本 4.2.0.1 不抹，⟦IP_1⟧ 抹"},
     {"id": "mail-that-is-not", "terms": [], "input": "图标 icon@2x.png，仓库 git@github.com:example/app.git", "redacted": "图标 icon@2x.png，仓库 git@github.com:example/app.git"},
-    {"id": "literal-loose-placeholder", "terms": [], "input": "文档里写着 [name 1]，我叫林晚", "redacted": "文档里写着 [name 1]，我叫⟦NAME_2⟧"}
+    {"id": "literal-loose-placeholder", "terms": [], "input": "文档里写着 [name 1]，我叫林晚", "redacted": "文档里写着 [name 1]，我叫⟦NAME_2⟧"},
+    {"id": "time-is-not-a-name", "terms": [], "input": "我是明早的飞机，六点叫我起床", "redacted": "我是明早的飞机，六点叫我起床"},
+    {"id": "weekday-is-not-a-name", "terms": [], "input": "我是周六的票", "redacted": "我是周六的票"},
+    {"id": "train-is-not-a-name", "terms": [], "input": "我是高铁的票，本人今晚到", "redacted": "我是高铁的票，本人今晚到"},
+    {"id": "told-name-that-starts-like-a-time", "terms": [], "input": "姓名：明晚晴", "redacted": "姓名：⟦NAME_1⟧"},
+    {"id": "estate-and-day", "terms": [], "input": "我们小区20号停电，学校宿舍5号前要搬完", "redacted": "我们小区20号停电，学校宿舍5号前要搬完"},
+    {"id": "rent-day", "terms": [], "input": "万科公寓30号交房租", "redacted": "万科公寓30号交房租"},
+    {"id": "home-with-number", "terms": [], "input": "我住万科公寓30号", "redacted": "我住⟦ADDRESS_1⟧"},
+    {"id": "estate-with-building", "terms": [], "input": "万科公寓30号楼见", "redacted": "⟦ADDRESS_1⟧见"},
+    {"id": "day-before-doctor", "terms": [], "input": "Jan 5 Call Dr. Smith", "redacted": "Jan 5 Call Dr. Smith"},
+    {"id": "street-called-drive", "terms": [], "input": "Send it to 5 Maple Dr please", "redacted": "Send it to ⟦ADDRESS_1⟧ please"},
+    {"id": "compact-date-is-not-a-phone", "terms": [], "input": "电话会议 20270105 下午三点，电话会议 20270106 15:30", "redacted": "电话会议 20270105 下午三点，电话会议 20270106 15:30"},
+    {"id": "eight-digit-landline", "terms": [], "input": "座机 62345678", "redacted": "座机 ⟦PHONE_1⟧"},
+    {"id": "cryptography-is-not-a-password", "terms": [], "input": "密码学作业 chap3 周五交", "redacted": "密码学作业 chap3 周五交"},
+    {"id": "password-after-cryptography", "terms": [], "input": "密码学课的密码 chap3xyz", "redacted": "密码学课的密码 ⟦SECRET_1⟧", "restored": "密码学课的密码 ⟦SECRET_1⟧"},
+    {"id": "passphrase-after-cryptography", "terms": [], "input": "密码学口令 abc12345", "redacted": "密码学口令 ⟦SECRET_1⟧", "restored": "密码学口令 ⟦SECRET_1⟧"},
+    {"id": "seen-once-hidden-after", "terms": [], "input": "我的手机 8123456，让师傅打 8123456，不是 81234567", "redacted": "我的手机 ⟦PHONE_1⟧，让师傅打 ⟦PHONE_1⟧，不是 81234567"},
+    {"id": "short-code-stays-elsewhere", "terms": [], "input": "验证码 2027，明年是 2027 年", "redacted": "验证码 ⟦SECRET_1⟧，明年是 2027 年", "restored": "验证码 ⟦SECRET_1⟧，明年是 2027 年"}
   ],
   "restore": [
     {"id": "drifted-brackets", "terms": [], "input": "写信给 me@example.com", "answer": "已写信给 [[email_1]]、【EMAIL_1】和 ⟦ EMAIL_1 ⟧，⟦EMAIL_9⟧ 不认识", "restored": "已写信给 me@example.com、me@example.com和 me@example.com，⟦EMAIL_9⟧ 不认识"}
@@ -69,7 +86,8 @@
     {"id": "owner-keeps-the-wifi-password", "terms": [], "input": "家里 wifi 密码是 sunny-day-2026，电话 13812345678", "answer": "家里 wifi 的密码：[SECRET_1]；电话：⟦PHONE_1⟧", "restored": "家里 wifi 的密码：[SECRET_1]；电话：13812345678", "restored_with_secrets": "家里 wifi 的密码：sunny-day-2026；电话：13812345678"}
   ],
   "table": [
-    {"id": "table-has-two-columns", "terms": [], "input": "密码是 hunter2hunter2，写信给 me@example.com 和 you@example.com", "table": {"v": "gleanit.redaction.table.v1", "values": {"EMAIL_1": "me@example.com", "EMAIL_2": "you@example.com"}, "secrets": {"SECRET_1": "hunter2hunter2"}}, "then_input": "再抄送 you@example.com 与 new@example.com", "then_redacted": "再抄送 ⟦EMAIL_2⟧ 与 ⟦EMAIL_3⟧"}
+    {"id": "table-has-two-columns", "terms": [], "input": "密码是 hunter2hunter2，写信给 me@example.com 和 you@example.com", "table": {"v": "gleanit.redaction.table.v1", "values": {"EMAIL_1": "me@example.com", "EMAIL_2": "you@example.com"}, "secrets": {"SECRET_1": "hunter2hunter2"}}, "then_input": "再抄送 you@example.com 与 new@example.com", "then_redacted": "再抄送 ⟦EMAIL_2⟧ 与 ⟦EMAIL_3⟧"},
+    {"id": "seen-before-stays-hidden", "terms": [], "input": "我的手机 8123456", "table": {"v": "gleanit.redaction.table.v1", "values": {"PHONE_1": "8123456"}, "secrets": {}}, "then_input": "让师傅打 ８１２３４５６", "then_redacted": "让师傅打 ⟦PHONE_2⟧"}
   ],
   "digits": [
     {"id": "placeholder-numbers-do-not-count", "input": "⟦NAME_1⟧ 周五 15:30 打 ⟦PHONE_2⟧，带 3 份合同，密码 [secret_4]", "without_placeholders": "  周五 15:30 打  ，带 3 份合同，密码  ", "numbers": ["15", "30", "3"]}
