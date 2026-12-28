@@ -239,7 +239,8 @@ debug 构建设置 `GLEANIT_SYNC_DIAGNOSTIC=stages` 后，把同步阶段、计�
 - `glit jellit connect` 接上 JellIt，`glit jellit link` 核对六位数。之后把他记得的、关于用户的几类封好交过去（`product_giving.rs`），
   并把用户在 JellIt 里做完或放下的事各记成一条往事（`jellit_pull.rs`）。用户在 JellIt 里删掉的卡片不再送。
 - 账号加密之后（快照 `meta.sealed` 为 `causally.vault.v1`），本机作为用户的一台设备加入，自己打开（`sayit_vault.rs`，协议见 SayIt 的 `docs/READ_API.md` §3.8）。
-  核对过六位数、用户在自己的设备上放行之前不收加密的内容，游标也不推进；设备钥匙与产品令牌同样封存，目录只读。
+  核对过六位数、用户在自己的设备上放行之前不收加密的内容，游标也不推进；删除不用读内容，照样先处理。设备钥匙与产品令牌同样封存，目录只读。
+  信封的 `r` 是代号的对照表（`gleanit.redaction.table.v1`）：只认用户自己的设备写的，连凭据一起换回原文；打不开时代号留着，这一条照收。
   密码学实现在 `vendor/causally-vault`，几款产品共用一份，来源提交记在它的 `SOURCE`。
 - SayIt 只读，不往回送：交回的实现与 JellIt 共用，正式版里 SayIt 那一侧的入口关着。
   产品连接的字段与失败处理见 [Product connections](contracts/product-connections.md)。

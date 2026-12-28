@@ -272,8 +272,8 @@ fn coalesce_changes(
     }
 }
 
-/// 按修订号升序排好待应用的来源，让“更早的修订先失败”可预测，也便于重建中途失败时不
-/// 把后面的来源先写进图。
+/// 删除排在最前：不用读内容，后面有一条读不了也不耽误它。其余按修订号升序，让“更早的修订
+/// 先失败”可预测，也便于重建中途失败时不把后面的来源先写进图。
 fn ordered_changes(
     coalesced: BTreeMap<SayItSourceKey, (u64, SayItChange)>,
 ) -> Vec<(SayItSourceKey, SayItChange)> {
@@ -281,7 +281,12 @@ fn ordered_changes(
         .into_iter()
         .map(|(key, (rev, change))| (rev, key, change))
         .collect();
-    pending.arrange_by(|a, b| a.0.cmp(&b.0).then_with(|| a.1.cmp(&b.1)));
+    let kept = |change: &SayItChange| !matches!(change, SayItChange::Deleted { .. });
+    pending.arrange_by(|a, b| {
+        (kept(&a.2), a.0)
+            .cmp(&(kept(&b.2), b.0))
+            .then_with(|| a.1.cmp(&b.1))
+    });
     pending
         .into_iter()
         .map(|(_, key, change)| (key, change))
@@ -404,6 +409,9 @@ impl SharedDaemonCore {
         // 只合进过图、还没落成往事的老连接，也从头取一遍补上。
         let known_memories = SayItMemories::load(&home)?;
         let backfill = known_memories.is_none() && !old_projections.is_empty();
+        // 账提前落盘以后，下次就不当作补建了。没有进度的本来就从头读，不受影响；
+        // 有进度的老连接要等补建全部读完，账才算有。
+        let keep_books = !backfill || no_progress;
         let mut memories = known_memories.unwrap_or_default();
         let mut rebuilt = fresh
             || target_head < state.cursor
@@ -477,6 +485,7 @@ impl SharedDaemonCore {
                 &mut memories,
                 &mut report,
                 true,
+                keep_books,
             )?;
         }
 
@@ -572,6 +581,7 @@ impl SharedDaemonCore {
         memories: &mut SayItMemories,
         report: &mut SayItPullReport,
         allow_resolve: bool,
+        keep_books: bool,
     ) -> Result<()> {
         match change {
             SayItChange::Sealed {
@@ -599,6 +609,7 @@ impl SharedDaemonCore {
                 memories,
                 report,
                 allow_resolve,
+                keep_books,
             ),
             SayItChange::Deleted { rev, .. } => {
                 let previous = staged_projections.get(key).cloned();
@@ -623,6 +634,10 @@ impl SharedDaemonCore {
                     now_unix_ms(),
                 )?;
                 memories.release(key, &outcome.erased_memory_ids);
+                // 往事已经抹了，账也当场记下：后面读不了时，这次拉取走不到末尾。
+                if keep_books {
+                    memories.save(home)?;
+                }
                 report.deletion.absorb(&outcome);
                 let had_projection = staged_projections.remove(key).is_some();
                 if had_projection || outcome.graph_erased || !outcome.erased_memory_ids.is_empty() {
@@ -696,6 +711,7 @@ impl SharedDaemonCore {
         memories: &mut SayItMemories,
         report: &mut SayItPullReport,
         allow_resolve: bool,
+        keep_books: bool,
     ) -> Result<()> {
         if let Some(existing) = staged_projections.get(key)
             && existing.rev >= rev
@@ -741,6 +757,7 @@ impl SharedDaemonCore {
                     memories,
                     report,
                     false,
+                    keep_books,
                 );
             }
             Err(error) => return Err(error.into()),

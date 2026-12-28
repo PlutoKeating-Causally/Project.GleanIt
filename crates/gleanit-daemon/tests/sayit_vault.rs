@@ -41,10 +41,12 @@ struct Cloud {
     past: Vec<Past>,
     join: Value,
     commit: String,
-    change: Value,
+    changes: Vec<Value>,
     rev: u64,
     snapshots: BTreeMap<String, Vec<u8>>,
     words: Map<String, Value>,
+    /// 代号的对照表，封好的。
+    masks: Value,
     cursors: Vec<u64>,
 }
 
@@ -124,7 +126,7 @@ fn serve(cloud: Shared<Cloud>) -> std::io::Result<product::Server> {
             ("GET", "/v1/me") => product::response(200, product::me(metadata, cloud.rev)),
             ("GET", "/v1/changes") => product::response(
                 200,
-                json!({"changes": if after < cloud.rev { vec![cloud.change.clone()] } else { vec![] }, "next": cloud.rev, "head_rev": cloud.rev}),
+                json!({"changes": cloud.changes.iter().filter(|c| c["rev"].as_u64() > Some(after)).collect::<Vec<_>>(), "next": cloud.rev, "head_rev": cloud.rev}),
             ),
             ("GET", "/v1/keys/directory") => product::response(
                 200,
@@ -169,8 +171,17 @@ fn serve(cloud: Shared<Cloud>) -> std::io::Result<product::Server> {
 
 /// 一条记录的快照；`phone` 有值时照保险箱的样子：字换成标记，向量是占位的。
 fn publish(cloud: &Shared<Cloud>, phone: Option<&Phone>, said: &str) -> TestResult {
+    publish_in(cloud, phone, SESSION, said)
+}
+
+fn publish_in(
+    cloud: &Shared<Cloud>,
+    phone: Option<&Phone>,
+    session: &str,
+    said: &str,
+) -> TestResult {
     let mut graph = SerpentineGraph::new(GraphOptions {
-        name: Some(format!("sayit:{SESSION}")),
+        name: Some(format!("sayit:{session}")),
         emb_model_id: String::from("sayit-embed-64d-v1"),
         emb_dim: 64,
         auto_split: false,
@@ -183,19 +194,19 @@ fn publish(cloud: &Shared<Cloud>, phone: Option<&Phone>, said: &str) -> TestResu
         ("section", "章节正文"),
     ] {
         let node = graph.add_branch(BranchOptions {
-            id: Some(format!("{role}_{SESSION}")),
+            id: Some(format!("{role}_{session}")),
             label: Some(String::from(text)),
             text: Some(String::from(text)),
-            data: Some(json!({ "role": role, "sessionId": SESSION })),
+            data: Some(json!({ "role": role, "sessionId": session })),
             parent,
             ..BranchOptions::default()
         })?;
         parent = Some(node.id);
     }
     graph.add(
-        json!({ "role": "fact", "sessionId": SESSION }),
+        json!({ "role": "fact", "sessionId": session }),
         ObserveOptions {
-            id: Some(format!("fact_{SESSION}")),
+            id: Some(format!("fact_{session}")),
             text: Some(String::from(said)),
             parent,
             ..ObserveOptions::default()
@@ -222,7 +233,7 @@ fn publish(cloud: &Shared<Cloud>, phone: Option<&Phone>, said: &str) -> TestResu
         }
         raw["meta"] = json!({"emb_model_id": null, "emb_dim": 0, "handoff_version": "2.1", "sealed": "causally.vault.v1"});
         // 服务端封字时不带作者标记。
-        let plain = json!({"d": texts, "r": null}).to_string();
+        let plain = json!({"d": texts, "r": lock(cloud)?.masks}).to_string();
         let vault = phone.vault()?;
         let library = vault.library(causally_vault::Product::Sayit);
         let sealed =
@@ -233,13 +244,29 @@ fn publish(cloud: &Shared<Cloud>, phone: Option<&Phone>, said: &str) -> TestResu
     let sha = hex_encode(&Sha256::digest(&bytes));
     let mut cloud = lock(cloud)?;
     cloud.rev += 1;
-    cloud.change = json!({
-        "op": if cloud.rev == 1 { "sealed" } else { "edited" }, "rev": cloud.rev,
-        "user_hash": "abc123", "slice_id": "2026-W52", "session_id": SESSION,
+    let known = cloud.changes.iter().any(|c| c["session_id"] == session);
+    cloud.changes.retain(|c| c["session_id"] != session);
+    let change = json!({
+        "op": if known { "edited" } else { "sealed" }, "rev": cloud.rev,
+        "user_hash": "abc123", "slice_id": "2026-W52", "session_id": session,
         "snapshot_sha256": sha, "compiled_at": 1_798_000_000_000_u64,
     });
+    cloud.changes.push(change);
     cloud.snapshots = BTreeMap::from([(sha, bytes)]);
     cloud.words = words;
+    Ok(())
+}
+
+/// 在 SayIt 里删掉那条记录。
+fn delete(cloud: &Shared<Cloud>) -> TestResult {
+    let mut cloud = lock(cloud)?;
+    cloud.rev += 1;
+    let gone = json!({
+        "op": "deleted", "rev": cloud.rev,
+        "user_hash": "abc123", "slice_id": "2026-W52", "session_id": SESSION,
+    });
+    cloud.changes.retain(|c| c["session_id"] != SESSION);
+    cloud.changes.push(gone);
     Ok(())
 }
 
@@ -302,6 +329,13 @@ fn graph_json(home: &Path) -> Result<Value, Box<dyn Error>> {
 
 fn everything(home: &Path) -> Result<String, Box<dyn Error>> {
     Ok(graph_json(home)?.to_string())
+}
+
+/// 有没有一条往事写着这句话。
+fn remembered(client: &IpcClient, said: &str) -> Result<bool, Box<dyn Error>> {
+    let view = ask(client, json!({"method": "sea_memories", "params": {}}))?;
+    assert_ne!(view["kind"], "error", "{view}");
+    Ok(view["data"]["items"].to_string().contains(said))
 }
 
 /// 手机上看到请求，点同意，等本机揭开；两边的数要一样。
@@ -466,6 +500,128 @@ fn different_digits_or_walking_away_opens_nothing() -> TestResult {
     }
     assert_eq!(pull(&client)?["kind"], "error");
     assert!(lock(&cloud)?.cursors.is_empty());
+    drop(client);
+    daemon.shutdown()?;
+    Ok(())
+}
+
+#[test]
+fn codes_turn_back_into_words_only_with_the_table_the_owner_wrote() -> TestResult {
+    const MAP: &str = "sayit/redaction/account/map";
+    let home = common::temp_root("sayit-vault-masks")?;
+    let cloud: Shared<Cloud> = Arc::default();
+    let server = serve(cloud.clone())?;
+    let mut mine = phone(&cloud)?;
+    let (mut daemon, client) = product::start(&home, &server)?;
+    product::connect(&home, &client, json!({"project_ids": null}));
+
+    let table = json!({
+        "v": "gleanit.redaction.table.v1",
+        "values": {"NAME_1": "林晚", "ADDRESS_1": "中山路 88 号"},
+        "secrets": {"SECRET_1": "sunny-day-2026"},
+    });
+    let written = mine.vault()?.write(MAP, &table, 1)?;
+    lock(&cloud)?.masks = written.clone();
+    publish(
+        &cloud,
+        Some(&mine),
+        "⟦NAME_1⟧周六去[address_1]，门口的密码是⟦SECRET_1⟧",
+    )?;
+    assert_eq!(pull(&client)?["kind"], "error");
+    open_it(&cloud, &mut mine, &client)?;
+    read_up_to(&cloud, 1)?;
+    let graph = everything(&home)?;
+    assert!(graph.contains("林晚周六去中山路 88 号，门口的密码是sunny-day-2026"));
+    assert!(!graph.contains("NAME_1"));
+
+    // 表不是用户的设备写的、位置不对、版本不认识：代号留着，这一条照收。
+    let plain = json!({"d": table, "r": null}).to_string();
+    let forged = {
+        let vault = mine.vault()?;
+        let library = vault.library(causally_vault::Product::Sayit);
+        causally_vault::seal(MAP, plain.as_bytes(), &[*library])?
+    };
+    let elsewhere = mine
+        .vault()?
+        .write("sayit/redaction/other/map", &table, 2)?;
+    let newer = mine.vault()?.write(
+        MAP,
+        &json!({"v": "gleanit.redaction.table.v9", "values": {"NAME_1": "林晚"}, "secrets": {}}),
+        2,
+    )?;
+    for (day, masks) in [serde_json::from_slice(&forged)?, elsewhere, newer]
+        .into_iter()
+        .enumerate()
+    {
+        lock(&cloud)?.masks = masks;
+        let said = format!("⟦NAME_1⟧第 {day} 天又说了一句");
+        publish(&cloud, Some(&mine), &said)?;
+        assert_eq!(pull(&client)?["data"]["updated"], 1);
+        assert!(everything(&home)?.contains(&said));
+    }
+    drop(client);
+    daemon.shutdown()?;
+    Ok(())
+}
+
+#[test]
+fn deletions_arrive_even_while_the_words_are_still_locked() -> TestResult {
+    let home = common::temp_root("sayit-vault-deleted")?;
+    let cloud: Shared<Cloud> = Arc::default();
+    let server = serve(cloud.clone())?;
+    let mut mine = phone(&cloud)?;
+    publish(&cloud, None, "后来删掉的这一句")?;
+    let (mut daemon, client) = product::start(&home, &server)?;
+    product::connect(&home, &client, json!({"project_ids": null}));
+    assert_eq!(pull(&client)?["data"]["added"], 1);
+
+    // 锁着的那条修订更早，删除在它后面。
+    publish_in(&cloud, Some(&mine), "s-2", WORDS)?;
+    delete(&cloud)?;
+    assert_eq!(pull(&client)?["kind"], "error");
+    assert!(!everything(&home)?.contains("后来删掉的这一句"));
+    assert_eq!(lock(&cloud)?.cursors.last(), Some(&1), "没读完就不推进");
+    assert_eq!(pull(&client)?["kind"], "error");
+
+    open_it(&cloud, &mut mine, &client)?;
+    read_up_to(&cloud, 3)?;
+    let graph = everything(&home)?;
+    assert!(graph.contains(WORDS));
+    assert!(!graph.contains("后来删掉的这一句"));
+
+    // 在那边找回来：重新成为一条往事。
+    publish(&cloud, Some(&mine), "又找回来的这一句")?;
+    assert_eq!(pull(&client)?["data"]["added"], 1);
+    assert!(remembered(&client, "又找回来的这一句")?);
+    drop(client);
+    daemon.shutdown()?;
+    Ok(())
+}
+
+/// 一条记录写成往事之后，同一次拉取里后面那条读不了；它在那边删掉、又找回来，还得是一条往事。
+#[test]
+fn a_record_deleted_after_a_broken_pull_can_come_back() -> TestResult {
+    let home = common::temp_root("sayit-vault-broken-pull")?;
+    let cloud: Shared<Cloud> = Arc::default();
+    let server = serve(cloud.clone())?;
+    let mine = phone(&cloud)?;
+    let (mut daemon, client) = product::start(&home, &server)?;
+    product::connect(&home, &client, json!({"project_ids": null}));
+    publish(&cloud, None, "先写成往事的这一句")?;
+    let first = lock(&cloud)?.snapshots.clone();
+    publish_in(&cloud, Some(&mine), "s-2", WORDS)?;
+    lock(&cloud)?.snapshots.extend(first);
+    assert_eq!(pull(&client)?["kind"], "error");
+    assert!(remembered(&client, "先写成往事的这一句")?);
+
+    delete(&cloud)?;
+    assert_eq!(pull(&client)?["kind"], "error");
+    assert!(!remembered(&client, "先写成往事的这一句")?);
+
+    lock(&cloud)?.changes.retain(|c| c["session_id"] == SESSION);
+    publish(&cloud, None, "又找回来的这一句")?;
+    assert_eq!(pull(&client)?["data"]["added"], 1);
+    assert!(remembered(&client, "又找回来的这一句")?);
     drop(client);
     daemon.shutdown()?;
     Ok(())

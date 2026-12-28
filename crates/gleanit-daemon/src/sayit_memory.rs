@@ -58,9 +58,9 @@ impl SayItMemories {
     /// 来源没有了（删除，或不在授权范围内），连带的往事也已经抹掉。
     pub(crate) fn release(&mut self, key: &SayItSourceKey, erased: &[String]) {
         let base = base_id(key);
-        if let Some(mark) = self.0.get_mut(&base)
-            && erased.iter().any(|id| *id == entry_id(&base, mark.serial))
-        {
+        // 写成往事之后那次拉取没走到末尾，账上可能还没有它。
+        let mark = self.0.entry(base.clone()).or_default();
+        if erased.iter().any(|id| *id == entry_id(&base, mark.serial)) {
             *mark = Mark {
                 serial: mark.serial + 1,
                 written: false,
