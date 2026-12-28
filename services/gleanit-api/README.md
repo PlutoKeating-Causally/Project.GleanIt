@@ -193,7 +193,7 @@ npm run start:node
 npm ci
 npm test           # node:sqlite 单测 + 一条真实 workerd/Miniflare D1 删除/隔离测试
 npm run typecheck
-npx wrangler deploy --dry-run   # 只验证打包，不发布
+npx wrangler deploy -c wrangler.production.jsonc --dry-run   # 用正式配置只验证打包，不发布
 ```
 
 `npm run dev` 会把 `APP_ENV` 覆盖为 `development`，让 `localhost` / `127.0.0.1` 通过 Host allowlist；
