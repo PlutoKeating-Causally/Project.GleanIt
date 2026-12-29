@@ -342,7 +342,7 @@ impl KeyPage {
                                         && p != "."
                                         && p != ".."
                                         && p.bytes().all(|c| {
-                                            c.is_ascii_alphanumeric() || b"-_.".contains(&c)
+                                            c.is_ascii_alphanumeric() || b"-_.@".contains(&c)
                                         })
                                 })
                         })

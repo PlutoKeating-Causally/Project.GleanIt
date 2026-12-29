@@ -195,7 +195,7 @@ max_hlc, min_hlc, padded_len, uncompressed_blake3, v
 
 - `info`：`quetzalcoatl/v2/device-sealed-secret`
 - `aad`：`quetzalcoatl/device-secret|<agent>|<device>|<name>`
-- 条目钥匙名：`sea.entry-key/<层>/<编号>`
+- 条目钥匙名：`sea.entry-key/<层>/<编号>`。改过的条目，旧的那版编号是 `<编号>@<失效时刻>`，重了再加 `_<序号>`
 - 纪元钥匙名：`epoch-key/<纪元>`
 
 ### 9.1a 几台设备之间怎么合

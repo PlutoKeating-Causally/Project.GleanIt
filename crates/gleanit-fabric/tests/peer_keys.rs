@@ -1601,6 +1601,19 @@ fn strict_dtos_reject_missing_nulls_unknown_nested_fields_and_secret_names() -> 
         }
         assert!(bad.validate().is_err(), "{name}");
     }
+    // 改过的往事：旧的那版编号带着失效时刻，同一毫秒里再改一次还会带序号。
+    for name in [
+        "sea.entry-key/memory/mem-08b89f63@1798409550691",
+        "sea.entry-key/value/val-1@1798409550691_1",
+    ] {
+        let sealed = seal_for_device(req.agent_id, &b.public_record(), name, &[8; 32])?;
+        let mut dated = page.clone();
+        dated.items = vec![KeyItem::Secret(SecretItem {
+            name: name.into(),
+            sealed: sealed.into(),
+        })];
+        dated.validate()?;
+    }
     let mut over = page.clone();
     if let KeyItem::Secret(item) = &mut over.items[0] {
         item.sealed.ciphertext_hex = "00".repeat(gleanit_fabric::peer_keys::MAX_PAGE_BYTES);
