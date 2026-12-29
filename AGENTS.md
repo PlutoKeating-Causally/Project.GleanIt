@@ -60,6 +60,6 @@ GleanIt 属于 eWave 产品系列：读取 SayIt 的授权结构记录与 JellIt
 ## Git 与发布
 
 - 默认分支 `main`。推送 `main` 要维护者当下明确授权；强推要二次确认。
-- 推送 `main` 会触发 Cloudflare 自动部署官网和 `gleanit-api`。GitHub Actions 只有一份 `release-accept.yml`：release-kit 生成，手动触发，验 Windows 安装包。
+- 推送 `main` 会触发 Cloudflare 自动部署官网和 `gleanit-api`。不用 GitHub Actions。Windows 安装包由 release-kit 在自己的 Windows 虚拟机上验收。
 - 安装包在开发机上用 release-kit 发布，标签 `gleanit-X.Y.Z`，步骤见 `docs/RELEASE.md`，需要维护者授权。
 - 提交信息用中文写清真实意图，一件事一个提交，不带任何 AI 署名。收尾时工作区干净。
