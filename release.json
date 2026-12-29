@@ -1,46 +1,46 @@
 {
   "_note": "发行声明（release-kit 规范 §3，平台、文件名与包身份见 release-kit.json）：version 等于 Cargo.toml 的 workspace 版本，versionCode 为 主×10000+次×100+修订（scripts/releases/check.mjs 核对）；包的大小与摘要只在封存批次里。",
   "linuxx64": {
-    "version": "4.6.3",
-    "versionCode": 40603,
+    "version": "4.7.0",
+    "versionCode": 40700,
     "minSupportedCode": 20304,
     "date": "2026-12-29",
     "notes": [
-      "修复：往事改过之后，几台设备之间就不再同步",
-      "同步卡住的，两边都升级后会自己补齐"
+      "他说话更像他自己：开场和每句话带入的内容，全换成他自己的话",
+      "问他今天做了什么，他想得起来"
     ],
     "minGlibc": "2.35"
   },
   "linuxarm64": {
-    "version": "4.6.3",
-    "versionCode": 40603,
+    "version": "4.7.0",
+    "versionCode": 40700,
     "minSupportedCode": 20304,
     "date": "2026-12-29",
     "notes": [
-      "修复：往事改过之后，几台设备之间就不再同步",
-      "同步卡住的，两边都升级后会自己补齐"
+      "他说话更像他自己：开场和每句话带入的内容，全换成他自己的话",
+      "问他今天做了什么，他想得起来"
     ],
     "minGlibc": "2.35"
   },
   "macos": {
-    "version": "4.6.3",
-    "versionCode": 40603,
+    "version": "4.7.0",
+    "versionCode": 40700,
     "minSupportedCode": 40401,
     "date": "2026-12-29",
     "notes": [
-      "修复：往事改过之后，几台设备之间就不再同步",
-      "同步卡住的，两边都升级后会自己补齐"
+      "他说话更像他自己：开场和每句话带入的内容，全换成他自己的话",
+      "问他今天做了什么，他想得起来"
     ],
     "minMacos": "14"
   },
   "windows": {
-    "version": "4.6.3",
-    "versionCode": 40603,
+    "version": "4.7.0",
+    "versionCode": 40700,
     "minSupportedCode": 40401,
     "date": "2026-12-29",
     "notes": [
-      "修复：往事改过之后，几台设备之间就不再同步",
-      "同步卡住的，两边都升级后会自己补齐"
+      "他说话更像他自己：开场和每句话带入的内容，全换成他自己的话",
+      "问他今天做了什么，他想得起来"
     ],
     "minWindows": "10"
   }

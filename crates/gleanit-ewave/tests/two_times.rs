@@ -94,23 +94,23 @@ fn an_interview_ahead_is_told_as_past_the_day_after() -> TestResult {
         )
     };
     let before = brought(&conscience, &graph, "2026-10-20")?;
-    assert!(
-        before.contains("将要发生（2 天后，2026-10-22）"),
-        "{before}"
-    );
+    assert!(before.contains("（2 天后，2026-10-22）"), "{before}");
     let after = brought(&conscience, &graph, "2026-10-23")?;
-    assert!(after.contains("已经发生（1 天前，2026-10-22）"), "{after}");
-    assert!(!after.contains("将要发生"), "{after}");
+    assert!(after.contains("（昨天，2026-10-22）"), "{after}");
+    assert!(!after.contains("天后"), "{after}");
 
     // 从检索图里找到的同一条也一样写明。
     graph.align_with_conscience(&conscience, day("2026-10-15")?)?;
     let after = brought(&conscience, &graph, "2026-10-23")?;
-    assert!(after.contains("已经发生（1 天前，2026-10-22）"), "{after}");
+    assert!(after.contains("（昨天，2026-10-22）"), "{after}");
 
     // 有始有终的事过了日子就是不成立。
     conscience.memories[0].happens_from_ms = Some(day("2026-10-01")?);
     let over = brought(&conscience, &graph, "2026-10-23")?;
-    assert!(over.contains("已经不成立（1 天前结束"), "{over}");
+    assert!(
+        over.contains("到 2026-10-22 为止，现在已经不是这样了"),
+        "{over}"
+    );
     Ok(())
 }
 

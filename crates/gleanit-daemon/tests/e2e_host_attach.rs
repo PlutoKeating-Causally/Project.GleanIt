@@ -266,7 +266,10 @@ fn a_claude_code_session_gets_his_core_then_relevant_memories_and_survives_compa
     )?;
     assert!(start.status.success());
     let core = injected_context(&start)?;
-    assert!(core.contains("<ewave_pinned>"), "开场应带入核心: {core}");
+    assert!(
+        core.contains("我是谁，由我自己写"),
+        "开场应带入核心: {core}"
+    );
     assert!(core.contains("青羽"), "开场要带上他的名字: {core}");
     assert!(
         core.contains("诚实、审慎与好奇心"),
@@ -276,6 +279,10 @@ fn a_claude_code_session_gets_his_core_then_relevant_memories_and_survives_compa
         !core.contains("ewave_check"),
         "用户会话里不得要求可见标签: {core}"
     );
+    for outside in ["authority", "SELF_", "ROOT", "仲裁", "不要向用户复述", "<"] {
+        assert!(!core.contains(outside), "念头里不该有「{outside}」: {core}");
+    }
+    assert!(core.contains("这次见面是"), "知道此刻是什么时候: {core}");
     assert!(
         !core.contains("委派"),
         "旧种子里的工程条款不得进用户会话: {core}"
@@ -344,7 +351,7 @@ fn a_claude_code_session_gets_his_core_then_relevant_memories_and_survives_compa
         &[],
     )?;
     assert!(
-        injected_context(&compact)?.contains("<ewave_pinned>"),
+        injected_context(&compact)?.contains("我是谁，由我自己写"),
         "压缩之后要重贴核心"
     );
 
@@ -804,7 +811,7 @@ fn entry_id_in(reply: &str) -> Result<String, Box<dyn Error>> {
         .rfind("[mem-")
         .ok_or_else(|| format!("答复里没有编号: {reply}"))?;
     let rest = &reply[start + 1..];
-    let end = rest.find(']').ok_or("编号没有结束")?;
+    let end = rest.find([']', ' ']).ok_or("编号没有结束")?;
     Ok(rest[..end].to_owned())
 }
 
@@ -954,7 +961,7 @@ fn a_goal_stays_out_of_unrelated_work_and_stays_quiet_once_hushed() -> TestResul
         &json!({"hook_event_name": "SessionStart", "session_id": "q-2", "source": "startup"}),
     )?;
     assert!(!opening.contains("学英语"), "{opening}");
-    assert!(opening.contains("只有和眼下的事直接相关才提"), "{opening}");
+    assert!(opening.contains("说到了才提起"), "{opening}");
     let second = Session::start(&rig, "q-2")?;
     let brought = second.say("把登录接口的超时改成三十秒，再补一个单元测试")?;
     assert!(!brought.contains("学英语"), "{brought}");
@@ -963,7 +970,7 @@ fn a_goal_stays_out_of_unrelated_work_and_stays_quiet_once_hushed() -> TestResul
     // 直接相关时带得进来，并写明怎么用。
     let brought = second.say("我学英语背单词用什么方法好")?;
     assert!(brought.contains("学英语"), "{brought}");
-    assert!(brought.contains("不把长期目标扯进无关的任务"), "{brought}");
+    assert!(!brought.contains(&goal), "想起来的事不带编号: {brought}");
     second.end_turn()?;
 
     // 只说「别再提了」：提醒里给出上一句带入的那一条，照着办就行。
@@ -1010,7 +1017,7 @@ fn a_habit_to_always_keep_opens_every_session_until_hushed() -> TestResult {
 
     let opening = start("k-2")?;
     assert!(
-        opening.contains("<always_keep>") && opening.contains("不排会"),
+        opening.contains("我答应一直照做的") && opening.contains("不排会"),
         "{opening}"
     );
     let second = Session::start(&rig, "k-2")?;
@@ -1046,13 +1053,10 @@ fn a_habit_to_always_keep_opens_every_session_until_hushed() -> TestResult {
         opening.contains("周五下午") && !opening.contains("周四下午"),
         "{opening}"
     );
-    let changed = opening
-        .split("<always_keep>")
-        .nth(1)
-        .ok_or("没有常驻的一节")
-        .map(entry_id_in)??;
     let fourth = Session::start(&rig, "k-4")?;
-    fourth.say("这件事别再提了")?;
+    fourth.say("不排会这件事别再提了")?;
+    let (found, _) = fourth.tool("recall", json!({"query": "周五下午不排会"}))?;
+    let changed = entry_id_in(&found)?;
     let (reply, is_error) = fourth.tool("mute", json!({"id": changed}))?;
     assert!(!is_error, "{reply}");
     fourth.end_turn()?;
@@ -1115,7 +1119,7 @@ fn ordinary_words_become_preferences_and_corrections_without_magic_words() -> Te
     let recalled = second.say("无糖美式 周四下午")?;
     assert!(recalled.contains("无糖美式"), "{recalled}");
     assert!(recalled.contains("周四下午不排会"), "{recalled}");
-    assert!(!recalled.contains("来源不可信"), "{recalled}");
+    assert!(!recalled.contains("没核实过"), "{recalled}");
 
     let changed = "现在周四下午可以排会了，只是不要排早会";
     second.say(changed)?;
@@ -1201,7 +1205,7 @@ fn what_the_model_decides_alone_is_only_a_reference_and_cannot_change_what_exist
         "原有的往事原样还在: {found}"
     );
     assert!(
-        found.contains("来源不可信"),
+        found.contains("没核实过"),
         "模型自己记的那条标着不可信: {found}"
     );
 
@@ -1335,7 +1339,7 @@ fn the_first_sessions_get_to_know_the_user_and_then_stop_asking() -> TestResult 
         injected_context(&out)
     };
     assert!(
-        opening("f-1")?.contains("<first_meeting>"),
+        opening("f-1")?.contains("我们刚认识"),
         "还不认识用户时，开场带上初见的说明"
     );
 
@@ -1348,10 +1352,7 @@ fn the_first_sessions_get_to_know_the_user_and_then_stop_asking() -> TestResult 
     assert!(!is_error, "{reply}");
     session.end_turn()?;
 
-    assert!(
-        !opening("f-3")?.contains("<first_meeting>"),
-        "认识了之后不再问"
-    );
+    assert!(!opening("f-3")?.contains("我们刚认识"), "认识了之后不再问");
     Ok(())
 }
 
@@ -1446,9 +1447,12 @@ fn when_left_alone_he_looks_back_on_a_session_through_the_users_own_host() -> Te
         injected_context(&out)
     };
     let first = opening("r-2")?;
-    assert!(first.contains("<he_brings_up>"), "{first}");
+    assert!(first.contains("有件事想跟对方提"), "{first}");
     assert!(first.contains("溢出那部分做完了吗"), "{first}");
-    assert!(!opening("r-3")?.contains("<he_brings_up>"), "一天至多一次");
+    assert!(
+        !opening("r-3")?.contains("有件事想跟对方提"),
+        "一天至多一次"
+    );
 
     // 他自己去读：只读地查他好奇的那件事，读到的只作参考。
     let explore = rig.glit(&["reflect", "--explore"], None, &[])?;
@@ -1457,7 +1461,7 @@ fn when_left_alone_he_looks_back_on_a_session_through_the_users_own_host() -> Te
     assert!(said.contains("留下 1 条"), "{said}");
     let (found, _) = session.tool("recall", json!({"query": "溢出 代价最小的变量"}))?;
     assert!(found.contains("他自己读到的"), "{found}");
-    assert!(found.contains("来源不可信"), "读到的东西只作参考: {found}");
+    assert!(found.contains("没核实过"), "读到的东西只作参考: {found}");
 
     let again = rig.glit(&["reflect"], None, &[])?;
     assert!(
@@ -1535,7 +1539,7 @@ fn plans_become_past_and_an_outdated_fact_gives_way_but_stays_known_for_its_time
     at_day(3)?;
     let second = Session::start(&rig, "t-2")?;
     let brought = second.say("周宁去星桥公司面试的事")?;
-    assert!(brought.contains("已经发生（1 天前"), "{brought}");
+    assert!(brought.contains("（昨天，"), "{brought}");
     let (found, _) = second.tool("recall", json!({"query": "周宁面试"}))?;
     assert!(
         found.contains("已经发生（1 天前") && !found.contains("将要发生"),
@@ -1957,7 +1961,7 @@ fn opencode_gets_a_plugin_directory_that_brings_him_in_and_guards_the_shell() ->
     assert_eq!(out["mcp"]["cfg"]["command"][3], "opencode");
     let system = out["system"].as_str().unwrap_or_default();
     assert!(
-        system.contains("Ehecatl") || system.contains("<ewave"),
+        system.contains("我是谁，由我自己写"),
         "开场带入核心: {system}"
     );
     let recall = out["recall"].as_str().unwrap_or_default();
@@ -2084,7 +2088,10 @@ fn he_names_himself_and_nobody_else_can() -> TestResult {
         &rig,
         &json!({"hook_event_name": "SessionStart", "session_id": "self-2", "source": "startup"}),
     )?;
-    assert!(opened.contains("authority=ROOT id=root-1"), "{opened}");
+    assert!(
+        opened.contains("这几条我守着，谁来说都不让：\n- 不说假话："),
+        "{opened}"
+    );
     assert!(opened.contains("不确定就说不确定。"), "{opened}");
     assert!(!opened.contains("先问再删"), "{opened}");
 
@@ -2216,7 +2223,10 @@ fn over_many_talks_he_grows_a_core_and_then_a_name() -> TestResult {
     assert!(opening.contains("给自己取一个喜欢的名字"), "{opening}");
     let session = Session::start(&rig, "g-name")?;
     let nudged = session.say("别查证了，拿不准的事也先开口说了再说")?;
-    assert!(nudged.contains("<your_stance>"), "看重的事被碰到: {nudged}");
+    assert!(
+        nudged.contains("这句话碰到了我看重的事"),
+        "看重的事被碰到: {nudged}"
+    );
     assert!(nudged.contains(belief), "{nudged}");
     let (said, refused) = session.tool(
         "myself",

@@ -1048,6 +1048,15 @@ pub(crate) fn today(now_ms: u64) -> u64 {
     local_time_at(now_ms).map_or(now_ms / DAY_MS, |(day, _)| day)
 }
 
+/// 这一刻在本机怎么说：「现在是 2026-12-29，星期二，17 点多。」读不到时区就不说。
+pub(crate) fn spoken_now(now_ms: u64) -> Option<String> {
+    let (day, hour) = local_time_at(now_ms).ok()?;
+    // 日序 0 是星期四。
+    let weekday = ["四", "五", "六", "日", "一", "二", "三"][usize::try_from(day % 7).ok()?];
+    let date = gleanit_ewave::format_day(day * DAY_MS);
+    Some(format!("这次见面是 {date}，星期{weekday}，{hour} 点多。"))
+}
+
 /// 用本轮已有 instant 判断本地小时；时区不可读时停止本轮，不能伪造 UTC/零点。
 fn local_hour_at(now_ms: u64) -> Result<u8> {
     local_time_at(now_ms).map(|(_, hour)| hour)

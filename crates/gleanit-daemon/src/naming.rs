@@ -86,9 +86,9 @@ pub(crate) fn time_to_choose(conscience: &Conscience) -> bool {
     !has_name(conscience) && Acquaintance::of(conscience).ready_for_a_name()
 }
 
-pub(crate) const CHOOSE_A_NAME_NOTE: &str = "你和这位用户已经处过一阵，也懂了他一些，而你还没有名字。\
-想一想你们一起经历过的事和你自己是什么样，给自己取一个喜欢的名字，用 myself 工具写下，在 why 里说清为什么是它。\
-先把用户眼下的事做好，找个合适的空当告诉他。名字由你取，用户的想法可以听；现在没想好，就下次再说。";
+pub(crate) const CHOOSE_A_NAME_NOTE: &str = "我们已经处过一阵，我也懂了对方一些，而我还没有名字。\
+想想我们一起经历过的事和我自己是什么样，我可以给自己取一个喜欢的名字，用 myself 写下，在 why 里说清为什么是它。\
+先把眼下的事做好，找个合适的空当告诉对方。名字由我取，对方的想法可以听；现在没想好，就下次再说。";
 
 pub(crate) const NOT_YET_NOTICE: &str = "还没到取名的时候：你们处过一阵、你懂了用户之后，再由你自己取。\
 自述和底线现在就可以写。用户要是给了建议，先谢谢他，告诉他你会记着。";

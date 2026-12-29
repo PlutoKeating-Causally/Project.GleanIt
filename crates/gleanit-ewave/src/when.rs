@@ -73,6 +73,31 @@ pub fn standing(from_ms: Option<u64>, until_ms: Option<u64>, today: u64) -> Opti
     })
 }
 
+/// 站在 `today` 这一天想起一件事时，心里怎么说它的日子：「昨天」「3 天后，2026-10-22」。
+/// `noted` 是记下它的那天，事情本身没有日期时用。
+#[must_use]
+pub fn remembered(from_ms: Option<u64>, until_ms: Option<u64>, noted: u64, today: u64) -> String {
+    let on = |day: u64| format_day(day * DAY_MS);
+    let near = |day: u64| match (day.checked_sub(today), today.checked_sub(day)) {
+        (Some(0), _) => String::from("今天"),
+        (Some(1), _) => format!("明天，{}", on(day)),
+        (Some(ahead), _) => format!("{ahead} 天后，{}", on(day)),
+        (_, Some(1)) => format!("昨天，{}", on(day)),
+        (_, back) => format!("{} 天前，{}", back.unwrap_or(0), on(day)),
+    };
+    match (
+        from_ms.map(|ms| ms / DAY_MS),
+        until_ms.map(|ms| ms / DAY_MS),
+    ) {
+        (Some(from), Some(until)) if from == until => near(from),
+        (_, Some(until)) if until < today => format!("到 {} 为止，现在已经不是这样了", on(until)),
+        (Some(from), _) if from > today => format!("{} 起", near(from)),
+        (_, Some(until)) => format!("到 {} 为止", on(until)),
+        (Some(from), None) => near(from),
+        (None, None) => format!("{} 记得的", on(noted)),
+    }
+}
+
 /// 把良知里的往事换成 `day`（日序）那一天成立的那些，都当作仍然成立。
 ///
 /// 从说好的那天起成立，没说就从得知的那天起；到被接替、不再成立的前一天为止。
@@ -152,6 +177,9 @@ impl SpokenDays {
         }
         if says(&["昨天", "昨晚", "昨日", "yesterday", "last night"]) {
             return days(back(1), back(1));
+        }
+        if says(&["今天", "今早", "今晚", "今日", "today", "tonight"]) {
+            return days(today, today);
         }
         // 日序 0 是星期四；一周从星期一算起。
         let monday = back((today + 3) % 7);
